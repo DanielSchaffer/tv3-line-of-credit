@@ -329,6 +329,63 @@ test("auto-draw after a month-turn payment pushes cash below trigger", function(
   eq(s3.batches[#s3.batches].drawMonth, MAR + 1)
 end)
 
+test("auto-draw batches have no grace; manual draws keep the line's grace", function()
+  local s = mustOk(L.setAutoDraw(line({ graceMonths = 6, ratePct = 0, termMonths = 10 }), true, 5 * M, 20 * M))
+  s = mustOk(L.draw(s, MAR, 10 * M))
+  s = mustOk(L.autoDraw(s, MAR, 0))
+  s = mustOk(L.draw(s, MAR, 1 * M))
+  s = mustOk(L.autoDraw(s, MAR, 1 * M))
+  eq(#s.batches, 2)
+  local manual, auto = s.batches[1], s.batches[2]
+  eq(manual.auto, nil); eq(manual.graceMonths, 6); eq(manual.firstPayMonth, MAR + 7)
+  eq(manual.principalRemaining, 11 * M)
+  eq(auto.auto, true); eq(auto.graceMonths, 0); eq(auto.firstPayMonth, MAR + 1)
+  eq(auto.principalRemaining, 39 * M)
+  local _, e = mustOk(L.advanceTo(s, MAR + 1))
+  eq(#e, 1); eq(e[1].batchId, auto.id)
+  eq(L.nextGraceExit(s), MAR + 1)
+end)
+
+test("auto-draw warning: flags a draw caused by LoC payments; rolling count", function()
+  local s = mustOk(L.setAutoDraw(line({ ratePct = 0, termMonths = 10 }), true, 5 * M, 6 * M))
+  s = mustOk(L.draw(s, MAR, 20 * M))
+  eq(L.autoDrawWarning(s).count, 0)
+  -- 2M payment takes cash from 6M to 4M: covered
+  local cash = 6 * M
+  local s2, e = mustOk(L.advanceTo(s, MAR + 1))
+  cash = cash - sum(e, "payment")
+  local s3, e2 = mustOk(L.autoDraw(s2, MAR + 1, cash))
+  eq(e2[1].coversLoCPayments, true)
+  local w = L.autoDrawWarning(s3)
+  eq(w.active, true); eq(w.count, 1); eq(w.window, 12)
+  -- a later daily check in the same month is not attributed to payments
+  local _, e3 = mustOk(L.autoDraw(s3, MAR + 1, 1 * M))
+  eq(e3[1].coversLoCPayments, nil)
+  -- advanceTo + autoDraw in one call also detects it
+  local s4, e4 = mustOk(L.autoDraw(s3, MAR + 2, 6 * M - 2 * M))
+  eq(e4[1].kind, "payment")
+  local d = e4[#e4]
+  eq(d.kind, "draw"); eq(d.coversLoCPayments, true)
+  eq(L.autoDrawWarning(s4).count, 2)
+  -- the warning clears next month and the count rolls off after the window
+  local s5 = mustOk(L.advanceTo(s4, MAR + 3))
+  eq(L.autoDrawWarning(s5).active, false); eq(L.autoDrawWarning(s5).count, 2)
+  local s6 = mustOk(L.advanceTo(s5, MAR + 13))
+  eq(L.autoDrawWarning(s6).count, 1)
+  local s7 = mustOk(L.advanceTo(s6, MAR + 14))
+  eq(L.autoDrawWarning(s7).count, 0); eq(#s7.autoDrawCover.months, 0)
+end)
+
+test("auto-draw warning: not flagged when cash was below trigger anyway", function()
+  local s = mustOk(L.setAutoDraw(line({ ratePct = 0, termMonths = 10 }), true, 5 * M, 6 * M))
+  s = mustOk(L.draw(s, MAR, 20 * M))
+  local s2, e = mustOk(L.advanceTo(s, MAR + 1))
+  local cash = 3 * M - sum(e, "payment") -- 3M + 2M payment < 5M trigger
+  local s3, e2 = mustOk(L.autoDraw(s2, MAR + 1, cash))
+  eq(e2[1].coversLoCPayments, nil)
+  eq(L.autoDrawWarning(s3).count, 0)
+end)
+
 -- rollover -------------------------------------------------------------------
 
 local function rolloverFixture()
@@ -396,19 +453,55 @@ end)
 
 -- credit history -------------------------------------------------------------
 
-test("history: +1 per limit multiple of LoC principal repaid, at month turn", function()
+test("history: +1 per limit of net LoC principal repaid, at month turn", function()
   local s = line({ limit = 10 * M, ratePct = 0, termMonths = 1 })
   s = mustOk(L.draw(s, MAR, 10 * M))
   s = mustOk(L.repay(s, MAR, 9 * M, 100 * M))
+  s = mustOk(L.advanceTo(s, MAR + 1)) -- 1M billed: repaid 10M, drawn 10M, net 0
   eq(s.history.points, 0)
-  s = mustOk(L.advanceTo(s, MAR + 1)) -- 1M billed -> 10M repaid total
-  eq(s.history.points, 1)
-  s = mustOk(L.draw(s, MAR + 1, 10 * M))
-  s = mustOk(L.repay(s, MAR + 1, 10 * M, 100 * M))
-  s = mustOk(L.advanceTo(s, MAR + 2))
-  eq(s.history.points, 2)
+  eq(s.history.locPrincipalRepaid, 10 * M); eq(s.history.locPrincipalDrawn, 10 * M)
+  eq(s.history.locNetRepaidSincePoint, 0)
   s = mustOk(L.recordBaseLoanRepaid(s))
-  eq(s.history.points, 3); eq(s.history.baseLoansRepaid, 1)
+  eq(s.history.points, 1); eq(s.history.baseLoansRepaid, 1)
+end)
+
+test("history: gross repayment from cycling the line earns nothing", function()
+  local s = line({ limit = 10 * M, ratePct = 0, termMonths = 1 })
+  for m = MAR, MAR + 11 do
+    s = mustOk(L.draw(s, m, 10 * M))
+    s = mustOk(L.repay(s, m, 10 * M, 100 * M))
+    s = mustOk(L.advanceTo(s, m + 1))
+  end
+  eq(s.history.locPrincipalRepaid, 120 * M)
+  eq(s.history.points, 0)
+end)
+
+test("history: point awarded once net repayment reaches the limit; remainder carries", function()
+  local s = line({ limit = 10 * M, ratePct = 0, termMonths = 10 })
+  -- Seed net credit as if a debt drawn before the last point is being paid down.
+  s.history.locNetRepaidSincePoint = 5 * M
+  s = mustOk(L.draw(s, MAR, 8 * M))              -- net -3M
+  s = mustOk(L.repay(s, MAR, 8 * M, 100 * M))    -- net 5M
+  s = mustOk(L.advanceTo(s, MAR + 1))
+  eq(s.history.points, 0)
+  s.history.locNetRepaidSincePoint = s.history.locNetRepaidSincePoint + 7 * M -- 12M
+  s = mustOk(L.advanceTo(s, MAR + 2))
+  eq(s.history.points, 1); eq(s.history.locNetRepaidSincePoint, 2 * M)
+end)
+
+test("history: auto-draw funding scheduled payments earns nothing", function()
+  local s = mustOk(L.setAutoDraw(line({ limit = 20 * M, ratePct = 0, termMonths = 2 }), true, 5 * M, 6 * M))
+  s = mustOk(L.draw(s, MAR, 20 * M))
+  local cash = 5 * M
+  for m = MAR + 1, MAR + 24 do
+    local e
+    s, e = mustOk(L.advanceTo(s, m))
+    cash = cash - sum(e, "payment")
+    s, e = mustOk(L.autoDraw(s, m, cash))
+    cash = cash + sum(e, "draw")
+  end
+  ok(s.history.locPrincipalRepaid >= 20 * M)
+  eq(s.history.points, 0)
 end)
 
 -- state / migration ----------------------------------------------------------
@@ -429,6 +522,8 @@ test("migration from version 1 and nil; rejects future versions", function()
   local partial = mustOk(L.migrate({ version = 1, batches = {}, history = { points = 4 } }))
   eq(partial.history.points, 4); eq(partial.history.locPrincipalRepaid, 0)
   eq(partial.autoDraw.enabled, false); eq(partial.nextBatchId, 1)
+  eq(partial.history.locNetRepaidSincePoint, 0); eq(#partial.autoDrawCover.months, 0)
+  eq(partial.lastTurn.autoChecked, true)
   local unversioned = mustOk(L.migrate({ batches = {} }))
   eq(unversioned.version, L.STATE_VERSION)
   fails("newer", L.migrate({ version = L.STATE_VERSION + 1 }))

@@ -15,6 +15,7 @@ local config = require "loc.config"
 local M = {}
 
 M.STATE_VERSION = config.STATE_VERSION
+M.AUTO_DRAW_COVER_WINDOW = 12 -- months
 
 local floor = math.floor
 
@@ -43,14 +44,22 @@ function M.newState()
     version = M.STATE_VERSION,
     month = nil,          -- last month index processed
     line = nil,           -- { limit, ratePct, termMonths, graceMonths, tier }
-    batches = {},         -- oldest first; the current month's batch (if any) is last
+    batches = {},         -- oldest first; this month's manual and auto batches (if any) are last
     nextBatchId = 1,
     autoDraw = { enabled = false, triggerBelow = 0, targetBalance = 0 },
+    -- Month turn that most recently billed LoC payments, for detecting
+    -- auto-draw refilling cash those payments drained.
+    lastTurn = { month = nil, payments = 0, autoChecked = true },
+    -- Months in which auto-draw covered LoC payments (rolling window).
+    autoDrawCover = { months = {} },
     history = {
       points = 0,                -- credit-history points (§3.8)
       baseLoansRepaid = 0,
       locPrincipalRepaid = 0,    -- cumulative principal repaid on any LoC
-      locLimitMultiples = 0,     -- multiples of the limit already credited
+      locPrincipalDrawn = 0,     -- cumulative principal drawn on any LoC
+      -- Principal repaid minus principal drawn since the last LoC point;
+      -- negative while drawing faster than repaying.
+      locNetRepaidSincePoint = 0,
     },
   }
 end
@@ -82,8 +91,10 @@ function M.migrate(state)
   for k, v in pairs(fresh.history) do
     if s.history[k] == nil then s.history[k] = v end
   end
-  for k, v in pairs(fresh.autoDraw) do
-    if s.autoDraw[k] == nil then s.autoDraw[k] = v end
+  for _, k in ipairs({ "autoDraw", "lastTurn", "autoDrawCover" }) do
+    for kk, v in pairs(fresh[k]) do
+      if s[k][kk] == nil then s[k][kk] = v end
+    end
   end
   return s
 end
@@ -188,15 +199,20 @@ end
 
 -- ------------------------------------------------------------- month turn --
 
+-- Only net repayment earns points, so cycling the line (e.g. auto-draw
+-- funding its own payments) earns nothing.
 local function creditHistory(s)
   local h = s.history
-  if s.line and s.line.limit > 0 then
-    local multiples = floor(h.locPrincipalRepaid / s.line.limit)
-    if multiples > h.locLimitMultiples then
-      h.points = h.points + (multiples - h.locLimitMultiples)
-      h.locLimitMultiples = multiples
-    end
+  if s.line and s.line.limit > 0 and h.locNetRepaidSincePoint >= s.line.limit then
+    local n = floor(h.locNetRepaidSincePoint / s.line.limit)
+    h.points = h.points + n
+    h.locNetRepaidSincePoint = h.locNetRepaidSincePoint - n * s.line.limit
   end
+end
+
+local function recordRepaid(s, principal)
+  s.history.locPrincipalRepaid = s.history.locPrincipalRepaid + principal
+  s.history.locNetRepaidSincePoint = s.history.locNetRepaidSincePoint + principal
 end
 
 -- One month turn into month `m` (§3.4 steps 1-3; step 4, auto-draw, needs
@@ -207,13 +223,15 @@ local function monthTurn(s, m, effects)
   s.month = m
   -- 2. Bill every batch out of grace, oldest first.
   local keep = {}
+  local billed = 0
   for _, b in ipairs(s.batches) do
     if b.firstPayMonth <= m then
       local amount, p, i = M.batchPayment(b)
       b.principalRemaining = b.principalRemaining - p
       b.interestRemaining = b.interestRemaining - i
       b.monthsRemaining = b.monthsRemaining - 1
-      s.history.locPrincipalRepaid = s.history.locPrincipalRepaid + p
+      recordRepaid(s, p)
+      billed = billed + amount
       if amount > 0 then
         effects[#effects + 1] = { kind = "payment", amount = amount, principal = p, interest = i, batchId = b.id, month = m }
       end
@@ -223,6 +241,12 @@ local function monthTurn(s, m, effects)
     end
   end
   s.batches = keep
+  s.lastTurn = { month = m, payments = billed, autoChecked = false }
+  local recent = {}
+  for _, cm in ipairs(s.autoDrawCover.months) do
+    if cm > m - M.AUTO_DRAW_COVER_WINDOW then recent[#recent + 1] = cm end
+  end
+  s.autoDrawCover.months = recent
   -- 3. Credit history.
   creditHistory(s)
 end
@@ -250,34 +274,42 @@ local function prepare(state, now)
   return s, effects
 end
 
-local function currentBatch(s)
-  local last = s.batches[#s.batches]
-  if last and last.drawMonth == s.month then return last end
+-- Auto-draws go into their own batch with no grace, so auto-draw cannot
+-- defer payments by refinancing them through grace.
+local function currentBatch(s, auto)
+  for i = #s.batches, 1, -1 do
+    local b = s.batches[i]
+    if b.drawMonth ~= s.month then break end
+    if (b.auto or false) == auto then return b end
+  end
   local line = s.line
+  local grace = auto and 0 or line.graceMonths
   local b = {
     id = s.nextBatchId,
     drawMonth = s.month,
     principalRemaining = 0,
     interestRemaining = 0,
     monthsRemaining = line.termMonths,
-    firstPayMonth = s.month + 1 + line.graceMonths,
+    firstPayMonth = s.month + 1 + grace,
     ratePct = line.ratePct,
     termMonths = line.termMonths,
-    graceMonths = line.graceMonths,
+    graceMonths = grace,
+    auto = auto or nil,
   }
   s.nextBatchId = s.nextBatchId + 1
   s.batches[#s.batches + 1] = b
   return b
 end
 
--- opts.drawFeePct: fraction charged as an expense on top of the draw.
-function M.draw(state, now, amount, opts)
+local function doDraw(state, now, amount, opts, auto)
   if not state.line then return nil, "no line of credit open" end
   if not isPositiveInt(amount) then return nil, "amount must be a positive whole number" end
   local s, effects = prepare(state, now)
   if not s then return nil, effects end
   if amount > M.available(s) then return nil, "amount exceeds available credit" end
-  local b = currentBatch(s)
+  local b = currentBatch(s, auto)
+  s.history.locPrincipalDrawn = s.history.locPrincipalDrawn + amount
+  s.history.locNetRepaidSincePoint = s.history.locNetRepaidSincePoint - amount
   b.principalRemaining = b.principalRemaining + amount
   b.interestRemaining = b.interestRemaining + round(b.ratePct * amount)
   effects[#effects + 1] = { kind = "draw", amount = amount, principal = amount, interest = 0, batchId = b.id }
@@ -287,6 +319,11 @@ function M.draw(state, now, amount, opts)
     if fee > 0 then effects[#effects + 1] = { kind = "fee", amount = fee, principal = 0, interest = 0 } end
   end
   return s, effects
+end
+
+-- opts.drawFeePct: fraction charged as an expense on top of the draw.
+function M.draw(state, now, amount, opts)
+  return doDraw(state, now, amount, opts, false)
 end
 
 -- Applies `amount` to the oldest batches first. A fully repaid batch is
@@ -313,7 +350,7 @@ function M.repay(state, now, amount, cash)
     end
   end
   s.batches = keep
-  s.history.locPrincipalRepaid = s.history.locPrincipalRepaid + amount
+  recordRepaid(s, amount)
   effects[#effects + 1] = { kind = "repay", amount = amount, principal = amount, interest = 0 }
   return s, effects
 end
@@ -343,20 +380,53 @@ function M.autoDrawAmount(state, cash)
   return amt > 0 and amt or 0
 end
 
--- Draws per auto-draw settings. Returns the state unchanged and no effects
--- when nothing is drawn.
+-- Draws per auto-draw settings. `cash` must already include the payments of
+-- any month turn this call (or an earlier advanceTo) processed. Returns the
+-- state and no new effects when nothing is drawn.
+--
+-- The first auto-draw check after a month turn that billed LoC payments
+-- flags its draw `coversLoCPayments = true` when cash was only below the
+-- trigger because of those payments, and records the month in the rolling
+-- window read by M.autoDrawWarning.
 function M.autoDraw(state, now, cash, opts)
   local s, effects = prepare(state, now)
   if not s then return nil, effects end
   local amt = M.autoDrawAmount(s, cash)
+  local turn = s.lastTurn
+  local firstCheckAfterTurn = turn.month == s.month and not turn.autoChecked
+  turn.autoChecked = true
   if amt <= 0 then return s, effects end
-  local s2, e2 = M.draw(s, s.month, amt, opts)
+  local covers = firstCheckAfterTurn and turn.payments > 0
+    and cash + turn.payments >= s.autoDraw.triggerBelow
+  local s2, e2 = doDraw(s, s.month, amt, opts, true)
   if not s2 then return nil, e2 end
   for _, e in ipairs(e2) do
-    if e.kind == "draw" then e.auto = true end
+    if e.kind == "draw" then
+      e.auto = true
+      if covers then e.coversLoCPayments = true end
+    end
     effects[#effects + 1] = e
   end
+  if covers then
+    local months = s2.autoDrawCover.months
+    months[#months + 1] = s2.month
+  end
   return s2, effects
+end
+
+-- Derived UI warning: `active` when auto-draw covered LoC payments this
+-- month; `count` = months it did so within the last `window` months.
+function M.autoDrawWarning(state, window)
+  window = window or M.AUTO_DRAW_COVER_WINDOW
+  local cur = state.month
+  local count, active = 0, false
+  if cur then
+    for _, m in ipairs(state.autoDrawCover.months) do
+      if m > cur - window and m <= cur then count = count + 1 end
+      if m == cur then active = true end
+    end
+  end
+  return { active = active, count = count, window = window }
 end
 
 -- ------------------------------------------------- open / close / rollover --
