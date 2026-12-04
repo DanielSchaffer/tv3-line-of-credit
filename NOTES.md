@@ -152,3 +152,55 @@ Notes:
 7. Can mods be enabled for campaign missions? `mission.gs` state in a free game.
 8. A notification type from a `.script.lua` with a base icon.
 9. A private Mod Hub upload: console approval status.
+
+---
+
+## Addendum: building with cash ≤ 0, funded from the LoC
+
+**Verdict.**
+- No documented way exists to override or remove the engine's "not enough money" check, or to intercept a build command before cost validation.
+- A plain overdraft poller that keeps cash just above zero does **not** let the player build: the check runs against cash *before* the purchase, so cash near zero still blocks any build that costs more than the margin. Polling only covers running costs that push cash negative.
+- What can work is **pre-funding at preview time**. The builder sends a `builder.proposalCreate` event that carries the proposal's cost. A GUI-side game script can react by asking the engine script to draw the shortfall before the player clicks Build. **Medium** confidence; it needs the LIVE checks below. Vehicle purchases have no such event, so they can only be funded from the auto-draw buffer.
+
+### What exists
+
+- **Proposal events:** `builder.proposalCreate` (preview) and `builder.proposalApply` (built).
+  - Their payload is `ProposalEventData { proposal, data : ProposalData, result }` (`api/tealdef/api/type.d.tl:2808`).
+  - `ProposalData` has `costs : integer` ("Total cost of the proposal") and `errorState { critical, messages, warnings, infos }` ("the proposal cannot be built while `messages` is not empty").
+  - The mission framework handles these events GUI-side (`TaskScript.guiHandleProposal`). Its answer `ProposalHandlerResult { error, warning, priority, isWhitelist }` can only **add** a blocking error or a warning. Nothing documented lets a handler remove an engine error such as insufficient funds. **High** that the events exist; **Medium** that a free-game mod's `guiHandleEvent` receives them, because the documented consumer is the mission script, which uses `subscribeToAllEvents`.
+- **`api.gui.fireGuiScriptEvent`** returns values "like an error string to prevent the operation" (for example `construction_react_util.tl:1531` fires `company.lockPermits` and collects error messages). This is again add-only: base GUI code asks scripts for *extra* reasons to block. It can't grant permission.
+- **No command interception.** `api.cmd` has factories and `sendCommand`, with no pre-execution hook, listener or filter. Commands that the base builder sends from C++/GUI never pass through mod code.
+- **`makeWorldBuildProposalCmd(proposal, context, ignoreErrors, playerInitiated)`.** Its data has `withCostRep` ("tells to ignore costs if set to true"), and `ignoreErrors` only skips *non-critical* errors.
+  - In theory a mod could rebuild the player's proposal itself, with costs ignored, and book the cost through the journal (`CONSTRUCTION`).
+  - In practice it can't stop the base builder's own attempt or replay its exact proposal (snapping, modules, parallel strips), and building for free while booking the cost by hand would break the cost and asset statistics. **Not viable.**
+- **Replacing the construction GUI recipes** (`ReplaceRecipe` on `construction_react_util` or the builder tools) to drop the money error is invasive. The builder's error state is computed by the engine, not by the recipe, so it probably wouldn't work, and it would conflict with other mods. **Not viable.**
+- `BaseConfig.noCosts` makes everything free globally. That isn't a per-purchase switch.
+
+### Recommended mechanism: just-in-time draw on preview
+
+1. A GUI-side game script (`guiHandleEvent` of `line_of_credit.gs`) sees `builder.proposalCreate`. It reads `param.data.costs` and the current cash.
+2. If `cost > cash` and the shortfall fits within `available`, it sends `makeScriptingSendEventCmd("", "LineOfCredit", "LineOfCredit_EnsureCash", { target = cost + margin })`. The engine script draws `min(target - cash, available)`, recomputing cash at execution time, so repeated events while the player drags are idempotent and never over-draw. Debounce in the GUI state (send again only when the cost changes by more than X, at most once every N frames).
+3. GUI commands run "in the next simulation step … noticeable after a few frames", so the money normally arrives before the click.
+4. Cancelled previews: if no `builder.proposalApply` follows within T seconds, optionally repay the unused draw. The draw sits in the current open batch, which bears no interest until the month closes, so a same-month repayment costs nothing (minus any `drawFeePct`, so waive the fee for these draws or charge it only on apply).
+5. Gate all of this behind a setting (`fundBuildsFromLoC`), only when auto-draw is allowed and the line is open.
+
+LIVE checks (add to the checklist above):
+- (a) A mod's `guiHandleEvent` in a free game receives `builder.proposalCreate`/`builder.proposalApply` (with or without `subscribeToEvent`, or with `subscribeToAllEvents`), and `param.data.costs` matches the displayed cost.
+- (b) Does insufficient money appear in `errorState.messages` at preview time, and does the error clear by itself once cash rises, or only after the mouse moves?
+- (c) Is the rule `cost > balance` or `balance ≤ 0`?
+- (d) How fast does a draw arrive after a preview, measured in frames?
+
+### Fallback: overdraft poller (negative-cash guard only)
+
+- **Frequency:** `update` runs every simulation step (missions guide: `onUpdate` runs every step; `dt == 0` when paused). The step length isn't documented; tf3-lua-bridge measures an engine round trip of about 440 ms, "one simulation step plus handling". At high game speed, more game time passes per step. **LIVE:** log the `dt` and `gameTime` delta per `update` at 1×, 2× and 4× speed. Polling every step is fine.
+- **Tick cost:** one `getPlayersBalance(player)` call and a comparison, plus a `state:get()` that copies the script state into Lua. tf3-lua-bridge measures reading a game script state at about 17 µs per frame. Keep the ledger compact, or cache a "guard armed" flag and the thresholds per Lua state, and call `state:set()` **only when a draw happens**. Expected cost: tens of µs per step, negligible.
+- **Behaviour:** when cash < `floor` (default 0), draw up to `floor + buffer`, capped by `available`.
+  - Use hysteresis: the buffer is about one month of running costs, or the auto-draw `targetBalance`. Without it, cash hovering at zero would produce one tiny `LOAN` journal entry per step.
+  - Draws go into the current month batch like any other draw.
+  - Aggregate notifications to one per game day.
+- **Interaction with the per-day auto-draw:** the two are one mechanism with two triggers. The daily check (and the post-month-turn check) refills to `targetBalance` when cash < `triggerBelow`; the per-step guard fires only when cash < `floor`.
+  - Since `floor < triggerBelow`, the guard is the safety net between daily checks, and both use the same draw path in the engine script.
+  - Engine-side commands apply immediately and every draw recomputes from the live balance, so the same step can't double-draw.
+  - If both fire on the same day, the second sees the already-raised balance and draws nothing or less.
+  - When the line is exhausted (`available == 0`), stop trying and post one notification.
+- **Limitation, stated in the UI:** the guard can't fund a purchase larger than current cash. Only the preview pre-funding above, or a large auto-draw target, can do that.
