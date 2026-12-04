@@ -57,9 +57,11 @@ function M.newState()
       baseLoansRepaid = 0,
       locPrincipalRepaid = 0,    -- cumulative principal repaid on any LoC
       locPrincipalDrawn = 0,     -- cumulative principal drawn on any LoC
-      -- Principal repaid minus principal drawn since the last LoC point;
-      -- negative while drawing faster than repaying.
-      locNetRepaidSincePoint = 0,
+      -- Principal repaid after it was outstanding through a month turn, minus
+      -- principal drawn by auto-draw. Points come from passing multiples of
+      -- the current limit; locLimitMultiples is the highest multiple credited.
+      locCreditableRepaid = 0,
+      locLimitMultiples = 0,
     },
   }
 end
@@ -199,20 +201,24 @@ end
 
 -- ------------------------------------------------------------- month turn --
 
--- Only net repayment earns points, so cycling the line (e.g. auto-draw
--- funding its own payments) earns nothing.
+-- Repaying the current month's batch and auto-draw funding its own
+-- payments earn nothing (see recordRepaid and doDraw).
 local function creditHistory(s)
   local h = s.history
-  if s.line and s.line.limit > 0 and h.locNetRepaidSincePoint >= s.line.limit then
-    local n = floor(h.locNetRepaidSincePoint / s.line.limit)
-    h.points = h.points + n
-    h.locNetRepaidSincePoint = h.locNetRepaidSincePoint - n * s.line.limit
+  if s.line and s.line.limit > 0 then
+    local multiples = floor(h.locCreditableRepaid / s.line.limit)
+    if multiples > h.locLimitMultiples then
+      h.points = h.points + (multiples - h.locLimitMultiples)
+      h.locLimitMultiples = multiples
+    end
   end
 end
 
-local function recordRepaid(s, principal)
+-- `creditable` = the part of `principal` that was outstanding through at
+-- least one month turn.
+local function recordRepaid(s, principal, creditable)
   s.history.locPrincipalRepaid = s.history.locPrincipalRepaid + principal
-  s.history.locNetRepaidSincePoint = s.history.locNetRepaidSincePoint + principal
+  s.history.locCreditableRepaid = s.history.locCreditableRepaid + creditable
 end
 
 -- One month turn into month `m` (§3.4 steps 1-3; step 4, auto-draw, needs
@@ -230,7 +236,7 @@ local function monthTurn(s, m, effects)
       b.principalRemaining = b.principalRemaining - p
       b.interestRemaining = b.interestRemaining - i
       b.monthsRemaining = b.monthsRemaining - 1
-      recordRepaid(s, p)
+      recordRepaid(s, p, p) -- billed batches are always closed
       billed = billed + amount
       if amount > 0 then
         effects[#effects + 1] = { kind = "payment", amount = amount, principal = p, interest = i, batchId = b.id, month = m }
@@ -309,7 +315,9 @@ local function doDraw(state, now, amount, opts, auto)
   if amount > M.available(s) then return nil, "amount exceeds available credit" end
   local b = currentBatch(s, auto)
   s.history.locPrincipalDrawn = s.history.locPrincipalDrawn + amount
-  s.history.locNetRepaidSincePoint = s.history.locNetRepaidSincePoint - amount
+  if auto then
+    s.history.locCreditableRepaid = s.history.locCreditableRepaid - amount
+  end
   b.principalRemaining = b.principalRemaining + amount
   b.interestRemaining = b.interestRemaining + round(b.ratePct * amount)
   effects[#effects + 1] = { kind = "draw", amount = amount, principal = amount, interest = 0, batchId = b.id }
@@ -336,6 +344,7 @@ function M.repay(state, now, amount, cash)
   if amount > M.totalOwed(s) then return nil, "amount exceeds total owed" end
   if cash == nil or amount > cash then return nil, "amount exceeds cash" end
   local left = amount
+  local creditable = 0
   local keep = {}
   for _, b in ipairs(s.batches) do
     if left > 0 and b.principalRemaining > 0 then
@@ -344,13 +353,14 @@ function M.repay(state, now, amount, cash)
       b.principalRemaining = P - A
       b.interestRemaining = round(b.interestRemaining * ((P - A) / P))
       left = left - A
+      if b.drawMonth < s.month then creditable = creditable + A end
     end
     if b.principalRemaining > 0 or b.interestRemaining > 0 then
       keep[#keep + 1] = b
     end
   end
   s.batches = keep
-  recordRepaid(s, amount)
+  recordRepaid(s, amount, creditable)
   effects[#effects + 1] = { kind = "repay", amount = amount, principal = amount, interest = 0 }
   return s, effects
 end

@@ -453,43 +453,53 @@ end)
 
 -- credit history -------------------------------------------------------------
 
-test("history: +1 per limit of net LoC principal repaid, at month turn", function()
-  local s = line({ limit = 10 * M, ratePct = 0, termMonths = 1 })
-  s = mustOk(L.draw(s, MAR, 10 * M))
-  s = mustOk(L.repay(s, MAR, 9 * M, 100 * M))
-  s = mustOk(L.advanceTo(s, MAR + 1)) -- 1M billed: repaid 10M, drawn 10M, net 0
-  eq(s.history.points, 0)
-  eq(s.history.locPrincipalRepaid, 10 * M); eq(s.history.locPrincipalDrawn, 10 * M)
-  eq(s.history.locNetRepaidSincePoint, 0)
+test("history: drawing 1/3 of the limit and repaying it three times earns a point", function()
+  local s = line({ limit = 30 * M, ratePct = 0, termMonths = 60 })
+  local m = MAR
+  for round = 1, 3 do
+    s = mustOk(L.draw(s, m, 10 * M))
+    s = mustOk(L.advanceTo(s, m + 1))
+    s = mustOk(L.repay(s, m + 1, L.totalOwed(s), 100 * M))
+    s = mustOk(L.advanceTo(s, m + 2))
+    eq(s.history.points, round == 3 and 1 or 0, "round " .. round)
+    m = m + 2
+  end
+  eq(s.history.locLimitMultiples, 1)
   s = mustOk(L.recordBaseLoanRepaid(s))
-  eq(s.history.points, 1); eq(s.history.baseLoansRepaid, 1)
+  eq(s.history.points, 2); eq(s.history.baseLoansRepaid, 1)
 end)
 
-test("history: gross repayment from cycling the line earns nothing", function()
+test("history: scheduled payments count toward points", function()
   local s = line({ limit = 10 * M, ratePct = 0, termMonths = 1 })
+  s = mustOk(L.draw(s, MAR, 10 * M))
+  s = mustOk(L.advanceTo(s, MAR + 1))
+  eq(s.history.locCreditableRepaid, 10 * M); eq(s.history.points, 1)
+end)
+
+test("history: same-month draw and repay earns nothing", function()
+  local s = line({ limit = 10 * M, ratePct = 0, termMonths = 60 })
   for m = MAR, MAR + 11 do
     s = mustOk(L.draw(s, m, 10 * M))
     s = mustOk(L.repay(s, m, 10 * M, 100 * M))
     s = mustOk(L.advanceTo(s, m + 1))
   end
   eq(s.history.locPrincipalRepaid, 120 * M)
+  eq(s.history.locCreditableRepaid, 0)
   eq(s.history.points, 0)
 end)
 
-test("history: point awarded once net repayment reaches the limit; remainder carries", function()
-  local s = line({ limit = 10 * M, ratePct = 0, termMonths = 10 })
-  -- Seed net credit as if a debt drawn before the last point is being paid down.
-  s.history.locNetRepaidSincePoint = 5 * M
-  s = mustOk(L.draw(s, MAR, 8 * M))              -- net -3M
-  s = mustOk(L.repay(s, MAR, 8 * M, 100 * M))    -- net 5M
+test("history: repay spanning closed and open batches counts only the closed part", function()
+  local s = line({ limit = 100 * M, ratePct = 0, termMonths = 60 })
+  s = mustOk(L.draw(s, MAR, 4 * M))
   s = mustOk(L.advanceTo(s, MAR + 1))
-  eq(s.history.points, 0)
-  s.history.locNetRepaidSincePoint = s.history.locNetRepaidSincePoint + 7 * M -- 12M
-  s = mustOk(L.advanceTo(s, MAR + 2))
-  eq(s.history.points, 1); eq(s.history.locNetRepaidSincePoint, 2 * M)
+  local billed = s.history.locCreditableRepaid
+  s = mustOk(L.draw(s, MAR + 1, 6 * M))
+  s = mustOk(L.repay(s, MAR + 1, L.totalOwed(s), 100 * M))
+  eq(s.history.locCreditableRepaid, 4 * M)
+  ok(billed > 0)
 end)
 
-test("history: auto-draw funding scheduled payments earns nothing", function()
+test("history: auto-draw funding its own payments earns nothing", function()
   local s = mustOk(L.setAutoDraw(line({ limit = 20 * M, ratePct = 0, termMonths = 2 }), true, 5 * M, 6 * M))
   s = mustOk(L.draw(s, MAR, 20 * M))
   local cash = 5 * M
@@ -500,7 +510,8 @@ test("history: auto-draw funding scheduled payments earns nothing", function()
     s, e = mustOk(L.autoDraw(s, m, cash))
     cash = cash + sum(e, "draw")
   end
-  ok(s.history.locPrincipalRepaid >= 20 * M)
+  ok(s.history.locPrincipalRepaid >= 40 * M, "gross repaid passed two limits")
+  ok(s.history.locCreditableRepaid <= 20 * M)
   eq(s.history.points, 0)
 end)
 
@@ -522,7 +533,7 @@ test("migration from version 1 and nil; rejects future versions", function()
   local partial = mustOk(L.migrate({ version = 1, batches = {}, history = { points = 4 } }))
   eq(partial.history.points, 4); eq(partial.history.locPrincipalRepaid, 0)
   eq(partial.autoDraw.enabled, false); eq(partial.nextBatchId, 1)
-  eq(partial.history.locNetRepaidSincePoint, 0); eq(#partial.autoDrawCover.months, 0)
+  eq(partial.history.locCreditableRepaid, 0); eq(partial.history.locLimitMultiples, 0); eq(#partial.autoDrawCover.months, 0)
   eq(partial.lastTurn.autoChecked, true)
   local unversioned = mustOk(L.migrate({ batches = {} }))
   eq(unversioned.version, L.STATE_VERSION)
