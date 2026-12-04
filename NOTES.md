@@ -204,3 +204,71 @@ LIVE checks (add to the checklist above):
   - If both fire on the same day, the second sees the already-raised balance and draws nothing or less.
   - When the line is exhausted (`available == 0`), stop trying and post one notification.
 - **Limitation, stated in the UI:** the guard can't fund a purchase larger than current cash. Only the preview pre-funding above, or a large auto-draw target, can do that.
+
+---
+
+## Addendum: "two pools" model (park the whole undrawn limit in the engine balance)
+
+**Verdict: technically feasible, and the only researched option that lets the player build with real cash ≤ 0 without any hook.** The engine's money check sees `balance = real cash + undrawn credit`, so builds and vehicle purchases simply succeed, and the mod reclassifies the shortfall as a draw afterwards. The costs are real, though:
+- Every balance display and reader outside our UI shows the inflated number. Only the game-bar figure can be fixed, and only at high mod-conflict risk.
+- The debt chart overstates debt by the undrawn amount.
+- Removing the mod hands the player the entire undrawn limit as free cash, which is an exploit.
+
+**Recommendation:** don't park the whole limit. Use a **hybrid**: park a bounded **buffer**, e.g. `min(undrawn, bufferTarget)` with `bufferTarget` around the auto-draw target or 1–2 months of spending, and top it up per step. This keeps "build with real cash ≤ 0" for purchases up to the buffer, caps the removal exploit and the display distortion at the buffer size, and reuses the same draw detection. The full-limit variant should be an opt-in setting at most.
+
+### (1) Journal category for the parked credit
+
+- Every journal booking changes `balance`; there is no memo or off-balance category (`JournalEntry.Type` = LOAN, INTEREST, CONSTRUCTION, ACQUISITION, MAINTENANCE, INCOME, OTHER, SUBSIDY). **High.** Nothing nets out everywhere.
+- **`LOAN` comes closest to netting out.**
+  - The company value is `totalAssets + balance − debt` (`CompanyValue.totalAssets` doc), and the engine keeps a debt series (`CompanyValue.debt`, `api.engine.util.finance.getDebtChart`, `FinanceData.loan`/`loanBorrowing`/`loanRepayment`).
+  - Base loans move debt only through `LOAN` journal entries (§1), so parking `+X` as `LOAN` most likely raises balance and debt together, leaving company value unchanged. **Medium; LIVE.**
+  - The side effects: the debt chart and `loanBorrowing` show the parked amount as borrowed. Debt is overstated by the undrawn credit, so "owed" in the charts equals limit − principal repaid instead of what was actually drawn.
+- **`OTHER` (or `INCOME`) is worse.** It shows the parked credit as income in the Finances tab and inflates company value and probably earnings. Avoid it.
+- **Bookings over the line's life:**
+  - On open, `LOAN +parked`.
+  - A draw needs **no** journal entry. The money was already booked, and the draw is only an internal move from undrawn to drawn principal.
+  - Repayments and interest are booked as in the standard design: `LOAN −principal`, `INTEREST −interest`. Principal repaid moves back into undrawn credit, but don't re-park it, or debt and cash would be counted twice. Under the hybrid, the buffer top-up re-parks it explicitly.
+  - On a limit decrease, rollover to a smaller limit, or close: `LOAN −Δundrawn`. This reverses the parked money and the debt together.
+  - On a limit increase: `LOAN +Δ`.
+  - Under the hybrid the same rules apply to the buffer instead of the whole undrawn limit.
+
+### (2) Showing real cash and credit in the game bar
+
+- The money display is **not** its own recipe. It sits inside `game_bar.GameBar` (`Recipe<GameBarParam>`), switched by `param.setup.money.show`/`editable`, which `gui/main/game.tl:421` fills. `game_bar_widgets` exports only the speed control, the calendar, the camera and music buttons, `GameBarInfoDisplay`, and `GameBarInfoDisplayExtension`. **High.**
+- **Option A, recommended: a plugin only.** Add a `react-plugin ::GameBarInfoDisplayExtension` that shows "Cash $X · Credit $Y" (real cash = balance − parked; credit = undrawn), the same way the base earnings plugin works. The original money figure stays, showing the inflated balance. Conflict risk: **none**, since plugins are additive. Its tooltip can explain the difference. This is enough under the hybrid, where the inflation is just the buffer.
+- **Option B: wrap the game bar to hide the original.** `ReplaceRecipe(game_bar.GameBar, wrapper)`, where the wrapper calls `react.CallOriginalRecipe(game_bar.GameBar, paramWithMoneyShowFalse)`, combined with the plugin from option A. Risks:
+  - `CallOriginalRecipe` "calls the original recipe even if a replacement is registered … ignoring replacement configurations". With two mods replacing `GameBar`, only one wins (sorted by `order`), and its call to the original skips the other's change. The game bar is a likely target for UI mods, so the risk is **high**.
+  - GameBar is mounted with a node ref (`react.ref{gameBarRef, ...}`), and the replacement "must be fully compatible … provide the same API". It's unclear whether a wrapper passes the ref and API through. **LIVE.**
+  - It only fixes the game bar. The radial menu "Finances" entry, the Finances window overview and balance chart, and the savegame list (`GameMetadata.balance`) still show the inflated balance. Fixing those would take further replacements of large recipes.
+- Not viable: relabelling the original figure, which isn't exposed, and changing `setup.money` without replacing `GameBar`, since `game.tl` builds the param.
+
+### (3) Other balance readers that would be misled, and mod removal
+
+- **Base game UI:** the game-bar money figure, the Finances overview and balance chart (logbook), the radial menu, the savegame list and metadata (`GameMetadata.balance`), and the company-value chart if the parked credit isn't booked as `LOAN`. Every affordability check would pass, including the vehicle store's `notEnoughMoney`, construction cost checks, base loan repay buttons, and the subsidy and perk costs. That is the point of the model, but it also means the player can repay **base loans out of LoC credit** (it counts as a draw).
+- **Rank and progression:** unaffected. Company XP is world population (`company_progression_util`, tf3-planner §12.2), not money. **High.**
+- **AI:** TF3 has no AI competitor companies in the docs (the company state is keyed by player and the base scripts only use `getPlayer()`). **Medium.**
+- **The game's negative-cash rules:** they never trigger until real cash + buffer runs out, which changes the meaning of the brief's non-goal ("the game's own rules for negative cash apply").
+- **Achievements:** no money-based achievement shows up in the docs. **Low**, and moot: `cosmetic: false` already disables achievements.
+- **Other mods:** anything calling `getPlayersBalance` or reading `ACCOUNT.balance` (planners, auto-buy or auto-replace mods, finance overlays such as tf3-planner's export) sees the inflated balance. We can't fix that; document it.
+- **Mod removal:** there's no uninstall hook. The parked money stays in the balance as free cash, the `LOAN` debt stays in the charts forever, and drawn principal is never repaid.
+  - Standard design: only the outstanding drawn balance is forgiven.
+  - Full-pool design: the whole undrawn limit is also gifted. The exploit is open line → save → remove mod → keep the limit (up to 8× the largest base loan at tier 5).
+  - `severityRemove: Critical` only warns. Mitigations: the hybrid buffer, which caps the gift at the buffer; a "Close line" button that unparks before removal; and a clear warning in the description.
+
+### (4) Detecting draws
+
+- **No journal event exists.** None of the documented engine events (ticket price, line usage, arrivals, construction and proposal events) covers journal bookings or balance changes, and nothing subscribes to the journal. `calculateBalance(entities, t0, t1, ...)` can reconcile after the fact, but it isn't an event. **Medium-High.**
+- **Per-step polling in the engine `update`** works and is cheap: one `getPlayersBalance` call plus the state read (about 17 µs, see the previous addendum).
+  - `deficit = parked − balance`. If it's > 0, the draw is `min(deficit, parked)`: move it from parked to the current month's batch principal, and `state:set()` only then.
+  - It's a pure function of the current balance, so it is idempotent: no double counting across steps or Lua states. Lag is at most one step.
+  - Booking-wise nothing is posted at draw time, so GUI-side purchases, which apply in the next step, are caught on the following poll.
+- **Edge cases:**
+  - Intra-step netting: an expense and income in the same step leave only the net shortfall visible. That's economically fine.
+  - Expenses above `balance` (balance < 0): the credit is fully drawn and the rest is real negative cash, so the game's own rules apply.
+  - Scheduled LoC payments when real cash is short become new draws, so the line capitalises its own payments. Decide whether to allow that or block payments from the parked pool; the default is to allow it and show a warning.
+  - Under the hybrid, the per-step top-up re-parks `min(undrawn, bufferTarget) − parked` with `LOAN +`. Use hysteresis (top up only when the buffer falls below, say, 50 % of the target) so it doesn't post one journal entry per step.
+- **LIVE:**
+  - Does `LOAN +X` raise `CompanyValue.debt` and leave company value flat?
+  - Do earnings in the game bar exclude `LOAN`?
+  - Does wrapping `GameBar` with `CallOriginalRecipe` keep its ref and API working?
+  - Measure the `dt` per step.
