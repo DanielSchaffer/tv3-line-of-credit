@@ -1,0 +1,43 @@
+# AGENTS.md
+
+Guidance for coding agents working on the Line of Credit mod for Transport Fever 3.
+
+## Sources of truth
+
+- **Product brief:** `BRIEF.md` in the project's agent store (`/cursor/stores/self/uploads/BRIEF.md` for project agents). It covers the mechanics spec (§3), mod settings (§4), architecture (§5), testing (§9) and build order (§11). Read the relevant sections before changing behavior.
+- **Engine findings:** `NOTES.md` at the repo root (lands with Phase 0, [PR #2](https://github.com/DanielSchaffer/tv3-line-of-credit/pull/2)). It covers journal categories, rank and base-loan reads, tick timing, existing saves, campaign and notifications. Items tagged **LIVE** still need checking in a running game.
+- Where this file and the brief disagree, this file records decisions made after the brief was written.
+
+## Architecture rules
+
+- **Pure modules** (`res/scripts/loc/ledger.lua`, `config.lua`, and later `standing.lua` and `offers.lua`) must not reference `api`, `game` or any other engine global. A test checks this. Only `engine_adapter.lua` and the game script talk to the engine.
+- Pure functions take `(state, now, ...)`, where `now` is a month index. They never mutate their input, and return either `newState, effects` or `nil, errorMessage`. `effects` is a list of `{kind = "draw"|"payment"|"fee"|"repay", amount, principal, interest}`. The adapter books them through the journal: draws and repayments as `LOAN`, interest as `INTEREST`, fees as `OTHER` (see NOTES.md §1).
+- **Money is whole dollars stored as integers.** Round with `ledger.round`, and give the last payment of a batch the remainder so totals are exact.
+- **State** lives only in game-script state (`state:get()`/`state:set()`) and carries `version`. Bump `config.STATE_VERSION` and add a step to `migrations` in `ledger.lua` for every incompatible change. `migrate` also fills in missing fields with defaults. Module-level variables can only be caches, because game scripts run in several Lua states.
+- **The game script is the only writer of the ledger.** The GUI only reads state and sends script events.
+- **Event names are global.** Prefix every event with `LineOfCredit_` (for example `LineOfCredit_Draw`, `LineOfCredit_Repay`, `LineOfCredit_SetAutoDraw`) so they can't collide with base events such as `Repay`.
+- Month turns are processed one at a time and idempotently, from the stored last processed month up to the current one (NOTES.md §4: base on game time, not the calendar).
+- Target **Lua 5.2**. The code must also run on 5.1 and LuaJIT, so avoid `goto`, `//`, bitwise operators and 5.3+ library functions. Use `unpack or table.unpack` where needed.
+
+## Tests
+
+```bash
+lua5.2 tests/run.lua     # also: lua5.1, luajit
+```
+
+The runner is dependency-free. Add specs to `tests/*_spec.lua` and register new spec files in `tests/run.lua`. Assert failures with `T.fails("pattern", fn(...))`, putting the call last so all of its return values reach the assertion. CI (`.github/workflows/test.yml`) runs all three runtimes and must stay green.
+
+## Design decisions so far
+
+- **Batches:** draws in the same month share one batch, which snapshots the line's rate, term and grace. Payments start at `firstPayMonth = drawMonth + 1 + graceMonths`. Each payment is `round(P/m) + round(I/m)`, and the last payment takes the remainder.
+- **Month turn:** `advanceTo` covers §3.4 steps 1–3. Auto-draw (step 4) needs the cash balance, so the adapter books the payments and then calls `autoDraw(state, now, cashAfterPayments)`.
+- **Rollover:** `firstPayMonth` never changes. The current month's open batches are re-priced like any other batch.
+- **Auto-draw guardrails:**
+  - Auto-draws go into their own batch for the month with `graceMonths = 0`, whatever the line's grace. Manual draws keep the line's grace.
+  - The first auto-draw check after a month turn marks its draw `coversLoCPayments = true` when that turn's LoC payments were what pushed cash below the trigger. `ledger.autoDrawWarning(state)` returns `{active, count, window}`, with `count` covering the last 12 months, for the UI warning.
+- **Credit-history rule (LoC part of §3.8):** `history.locCreditableRepaid` counts gross principal repaid, scheduled and manual, with two exceptions:
+  - A manual repayment counts only for principal in batches whose snapshotted `firstPayMonth <= now`, i.e. batches out of grace. Same-month draw-and-repay therefore earns nothing.
+  - Every auto-draw subtracts its principal, so a line that funds its own payments earns nothing.
+
+  At each month turn, the line earns +1 point each time this total passes another multiple of the current limit, tracked by `locLimitMultiples` as a high-water mark. For example, drawing ⅓ of the limit and repaying it three times earns 1 point. Base-loan payoffs earn +1 each via `recordBaseLoanRepaid`. A net-repayment rule was rejected as too strict.
+- **Mod folder:** `danielschaffer_line_of_credit` is a placeholder `modId`.
