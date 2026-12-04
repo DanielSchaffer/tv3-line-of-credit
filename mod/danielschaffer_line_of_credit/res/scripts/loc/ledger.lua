@@ -57,8 +57,8 @@ function M.newState()
       baseLoansRepaid = 0,
       locPrincipalRepaid = 0,    -- cumulative principal repaid on any LoC
       locPrincipalDrawn = 0,     -- cumulative principal drawn on any LoC
-      -- Principal repaid after it was outstanding through a month turn, minus
-      -- principal drawn by auto-draw. Points come from passing multiples of
+      -- Principal repaid from batches that have left grace (scheduled
+      -- payments always qualify), minus principal drawn by auto-draw. Points come from passing multiples of
       -- the current limit; locLimitMultiples is the highest multiple credited.
       locCreditableRepaid = 0,
       locLimitMultiples = 0,
@@ -201,7 +201,7 @@ end
 
 -- ------------------------------------------------------------- month turn --
 
--- Repaying the current month's batch and auto-draw funding its own
+-- Repaying a batch still in grace and auto-draw funding its own
 -- payments earn nothing (see recordRepaid and doDraw).
 local function creditHistory(s)
   local h = s.history
@@ -214,8 +214,8 @@ local function creditHistory(s)
   end
 end
 
--- `creditable` = the part of `principal` that was outstanding through at
--- least one month turn.
+-- `creditable` = the part of `principal` repaid from batches whose
+-- firstPayMonth has been reached.
 local function recordRepaid(s, principal, creditable)
   s.history.locPrincipalRepaid = s.history.locPrincipalRepaid + principal
   s.history.locCreditableRepaid = s.history.locCreditableRepaid + creditable
@@ -353,7 +353,7 @@ function M.repay(state, now, amount, cash)
       b.principalRemaining = P - A
       b.interestRemaining = round(b.interestRemaining * ((P - A) / P))
       left = left - A
-      if b.drawMonth < s.month then creditable = creditable + A end
+      if b.firstPayMonth <= s.month then creditable = creditable + A end
     end
     if b.principalRemaining > 0 or b.interestRemaining > 0 then
       keep[#keep + 1] = b

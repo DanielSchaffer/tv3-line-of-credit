@@ -488,7 +488,32 @@ test("history: same-month draw and repay earns nothing", function()
   eq(s.history.points, 0)
 end)
 
-test("history: repay spanning closed and open batches counts only the closed part", function()
+test("history: grace 3 - repaying during grace earns nothing, after grace counts", function()
+  local s = line({ limit = 10 * M, ratePct = 0, termMonths = 60, graceMonths = 3 })
+  s = mustOk(L.draw(s, MAR, 10 * M))           -- firstPayMonth = MAR + 4
+  eq(s.batches[1].firstPayMonth, MAR + 4)
+  s = mustOk(L.advanceTo(s, MAR + 3))          -- closed, still in grace
+  s = mustOk(L.repay(s, MAR + 3, 5 * M, 100 * M))
+  eq(s.history.locCreditableRepaid, 0)
+  s = mustOk(L.advanceTo(s, MAR + 4))          -- left grace, first payment billed
+  local billed = s.history.locCreditableRepaid
+  ok(billed > 0, "scheduled payment counts")
+  s = mustOk(L.repay(s, MAR + 4, L.totalOwed(s), 100 * M))
+  eq(s.history.locCreditableRepaid, 5 * M)
+  s = mustOk(L.advanceTo(s, MAR + 5))
+  eq(s.history.points, 0)
+end)
+
+test("history: grace snapshot per batch, not the line's current grace", function()
+  local s = line({ limit = 100 * M, ratePct = 0, termMonths = 60, graceMonths = 3 })
+  s = mustOk(L.draw(s, MAR, 10 * M))
+  s = mustOk(L.rollover(s, MAR, { limit = 100 * M, ratePct = 0, termMonths = 60, graceMonths = 0 }))
+  s = mustOk(L.advanceTo(s, MAR + 1))
+  s = mustOk(L.repay(s, MAR + 1, 10 * M, 100 * M))
+  eq(s.history.locCreditableRepaid, 0)
+end)
+
+test("history: repay spanning a batch out of grace and the open batch counts only the former", function()
   local s = line({ limit = 100 * M, ratePct = 0, termMonths = 60 })
   s = mustOk(L.draw(s, MAR, 4 * M))
   s = mustOk(L.advanceTo(s, MAR + 1))
