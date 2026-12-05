@@ -2,7 +2,7 @@
 
 A script mod that adds a revolving **Line of Credit (LoC)** next to the base game's loans. Once your company reaches a configurable rank, you can open one line at a time, draw on it whenever you need cash (by hand or automatically), and repay it to free up credit. A better company rank and a good credit history unlock better offers.
 
-Status: early development. The money ledger and its tests are in place. The game script, UI, offers and Mod Hub release are still to come.
+Status: the repository contains the money ledger and its tests. It doesn't yet contain the game script, UI, offer generation or `mod.json`, so the mod can't be loaded in game.
 
 ## How it works (for players)
 
@@ -16,7 +16,7 @@ Status: early development. The money ledger and its tests are in place. The game
 ## Repository layout
 
 ```
-mod/danielschaffer_line_of_credit/     the mod folder (named after the modId; placeholder until release)
+mod/danielschaffer_line_of_credit/     the mod folder, named after the modId
   res/scripts/loc/
     ledger.lua                         pure: batches, draw, repay, month turns, rollover, auto-draw, ladders
     config.lua                         pure: tier table, defaults, mod-param mapping
@@ -25,10 +25,8 @@ tests/
   *_spec.lua                           specs for the pure modules
 .github/workflows/test.yml             CI: runs the tests on Lua 5.2, 5.1 and LuaJIT
 AGENTS.md                              guidance for coding agents and contributors
-NOTES.md                               Phase 0 engine findings (PR #2)
+NOTES.md                               engine findings
 ```
-
-Planned additions: `standing.lua`, `offers.lua`, `engine_adapter.lua`, the game script, the GUI (react-plugin), `mod.json` and localization strings.
 
 ## Running the tests
 
