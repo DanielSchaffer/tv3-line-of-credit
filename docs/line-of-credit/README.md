@@ -1,6 +1,6 @@
 # Line of Credit mod — engine integration
 
-How this repository’s mod uses Transport Fever 3 APIs. Generic API facts live under [`../api/`](../api/README.md). Pure ledger rules and batch math are in [`AGENTS.md`](../../AGENTS.md) at the repo root; [`NOTES.md`](../../NOTES.md) on branch `cursor/phase0-notes-e346` holds additional engine findings.
+How this repository’s Line of Credit mod uses Transport Fever 3 APIs. Generic API facts live under [`../api/`](../api/README.md). Pure ledger rules and batch math are in [`AGENTS.md`](../../AGENTS.md); engine findings are in [`NOTES.md`](../../NOTES.md). The package lives at [`mods/line-of-credit/`](../../mods/line-of-credit/).
 
 ## Documents
 

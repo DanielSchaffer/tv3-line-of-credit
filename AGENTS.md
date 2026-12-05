@@ -1,14 +1,21 @@
 # AGENTS.md
 
-Guidance for coding agents working on the Line of Credit mod for Transport Fever 3.
+Guidance for coding agents working in this Transport Fever 3 mods monorepo.
 
-## Sources of truth
+## Layout
 
-- **Engine findings:** `NOTES.md` on branch `cursor/phase0-notes-e346` (not always on the default branch). It covers journal categories, rank and base-loan reads, tick timing, existing saves, campaign and notifications. Items tagged **LIVE** still need checking in a running game.
-- **Generic API reference:** [`docs/api/README.md`](docs/api/README.md) — engine APIs with file references into base game sources (not LoC-specific).
-- **LoC engine integration:** [`docs/line-of-credit/README.md`](docs/line-of-credit/README.md) — how this mod uses those APIs (events, disables, GUI, build pre-fund).
+- **`mods/<mod-id>/`** — one package per mod. The publishable game folder inside is named after that mod's `modId` (for Line of Credit: `mods/line-of-credit/danielschaffer_line_of_credit/`).
+- **`docs/api/`** — shared generic TF3 API reference (not mod-specific).
+- **`docs/<mod-id>/`** — how that mod uses the APIs.
+- **`NOTES.md`** — engine findings for Line of Credit (journal categories, rank, ticks, saves, campaign, notifications). Items tagged **LIVE** still need checking in a running game.
 
-## Architecture rules
+## Sources of truth (Line of Credit)
+
+- **Engine findings:** [`NOTES.md`](NOTES.md)
+- **Generic API reference:** [`docs/api/README.md`](docs/api/README.md)
+- **LoC engine integration:** [`docs/line-of-credit/README.md`](docs/line-of-credit/README.md)
+
+## Architecture rules (Line of Credit)
 
 - **Pure modules** (everything under `res/scripts/loc/` except `engine_adapter.lua`) must not reference `api`, `game` or any other engine global. A test checks this. Only `engine_adapter.lua` and the game script talk to the engine.
 - Pure functions take `(state, now, ...)`, where `now` is a month index. They never mutate their input, and return either `newState, effects` or `nil, errorMessage`. `effects` is a list of `{kind = "draw"|"payment"|"fee"|"repay", amount, principal, interest}`. The adapter books them through the journal: draws and repayments as `LOAN`, interest as `INTEREST`, fees as `OTHER` (see NOTES.md §1).
@@ -22,12 +29,12 @@ Guidance for coding agents working on the Line of Credit mod for Transport Fever
 ## Tests
 
 ```bash
-lua5.2 tests/run.lua     # also: lua5.1, luajit
+lua5.2 mods/line-of-credit/tests/run.lua     # also: lua5.1, luajit
 ```
 
-The runner is dependency-free. Add specs to `tests/*_spec.lua` and register new spec files in `tests/run.lua`. Assert failures with `T.fails("pattern", fn(...))`, putting the call last so all of its return values reach the assertion. CI (`.github/workflows/test.yml`) runs all three runtimes and must stay green.
+The runner is dependency-free. Add specs to `mods/line-of-credit/tests/*_spec.lua` and register new spec files in `mods/line-of-credit/tests/run.lua`. Assert failures with `T.fails("pattern", fn(...))`, putting the call last so all of its return values reach the assertion. CI (`.github/workflows/test.yml`) runs all three runtimes and must stay green.
 
-## Current design
+## Current design (Line of Credit)
 
 - **Batches:** draws in the same month share one batch, which snapshots the line's rate, term and grace. Payments start at `firstPayMonth = drawMonth + 1 + graceMonths`. Each payment is `round(P/m) + round(I/m)`, and the last payment takes the remainder.
 - **Month turn:** `advanceTo` closes the month's batches, bills batches out of grace (oldest first), and updates credit history. Auto-draw needs the cash balance, so the adapter books those payments and then calls `autoDraw(state, now, cashAfterPayments)`.
@@ -40,4 +47,4 @@ The runner is dependency-free. Add specs to `tests/*_spec.lua` and register new 
   - Every auto-draw subtracts its principal, so a line that funds its own payments earns nothing.
 
   At each month turn, the line earns +1 point each time this total passes another multiple of the current limit, tracked by `locLimitMultiples` as a high-water mark. For example, drawing ⅓ of the limit and repaying it three times earns 1 point. Base-loan payoffs earn +1 each via `recordBaseLoanRepaid`.
-- **Mod folder:** `mod/danielschaffer_line_of_credit/`, named after the `modId` `danielschaffer_line_of_credit`.
+- **Mod folder:** `mods/line-of-credit/danielschaffer_line_of_credit/`, named after the `modId` `danielschaffer_line_of_credit`.

@@ -1,6 +1,12 @@
 -- Minimal dependency-free test runner (Lua 5.1 / 5.2 / LuaJIT).
--- Usage: lua tests/run.lua   (from the repository root)
-package.path = "mod/danielschaffer_line_of_credit/res/scripts/?.lua;tests/?.lua;" .. package.path
+-- Usage from repository root:
+--   lua5.2 mods/line-of-credit/tests/run.lua
+-- Or from this package directory:
+--   lua5.2 tests/run.lua
+local here = (arg and arg[0] and arg[0]:match("^(.*[/\\])")) or "./"
+package.path = here .. "../danielschaffer_line_of_credit/res/scripts/?.lua;"
+  .. here .. "?.lua;"
+  .. package.path
 
 local T = { cases = {} }
 _G.T = T

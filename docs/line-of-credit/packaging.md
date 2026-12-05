@@ -5,22 +5,26 @@ Generic `mod.json` fields: [../api/mod-packaging.md](../api/mod-packaging.md).
 ## Identity
 
 - **`modId`:** `danielschaffer_line_of_credit`
-- **Folder:** `mod/danielschaffer_line_of_credit/`
+- **Package:** `mods/line-of-credit/`
+- **Folder to stage:** `mods/line-of-credit/danielschaffer_line_of_credit/`
 
 ## Planned layout
 
 ```text
-mod/danielschaffer_line_of_credit/
-  mod.json
-  _metadata/modinfo.json
-  _content.json
-  content/
-    line_of_credit.gs.lua
-    mod.script.lua
-    … react plugins, notification types …
-  res/scripts/loc/
-    ledger.lua, config.lua
-    engine_adapter.lua   (engine bridge; not yet in tree)
+mods/line-of-credit/
+  danielschaffer_line_of_credit/
+    mod.json
+    _metadata/modinfo.json
+    _content.json
+    content/
+      line_of_credit.gs.lua
+      mod.script.lua
+      … react plugins, notification types …
+    res/scripts/loc/
+      ledger.lua, config.lua
+      engine_adapter.lua   (engine bridge; not yet in tree)
+  tests/
+    run.lua, *_spec.lua
 ```
 
 Commit `_metadata/mod.io_fileid.txt` after first Hub upload. Bump `revision` per release.

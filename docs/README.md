@@ -3,7 +3,7 @@
 | Tree | Audience |
 |------|----------|
 | [`api/`](api/README.md) | Generic Transport Fever 3 scripting and modding API reference |
-| [`line-of-credit/`](line-of-credit/README.md) | How this repository’s Line of Credit mod uses those APIs (design and integration) |
+| [`line-of-credit/`](line-of-credit/README.md) | How the Line of Credit package (`mods/line-of-credit/`) uses those APIs |
 
 **Sources for `api/`:** base game Teal in `base/content/*.zip`, stubs in `api/tealdef/api/*.d.tl` and `base/tealdef/**`. Items that still need a running game are marked **LIVE**.
 

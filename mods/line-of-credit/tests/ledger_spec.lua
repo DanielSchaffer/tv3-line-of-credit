@@ -568,8 +568,10 @@ end)
 -- purity -----------------------------------------------------------------------
 
 test("pure modules reference no engine globals", function()
+  local here = (arg and arg[0] and arg[0]:match("^(.*[/\\])")) or "./"
+  local scriptDir = here .. "../danielschaffer_line_of_credit/res/scripts/loc/"
   for _, name in ipairs({ "ledger", "config" }) do
-    local f = assert(io.open("mod/danielschaffer_line_of_credit/res/scripts/loc/" .. name .. ".lua"))
+    local f = assert(io.open(scriptDir .. name .. ".lua"))
     local src = f:read("*a"):gsub("%-%-[^\n]*", "")
     f:close()
     for _, g in ipairs({ "api", "game" }) do

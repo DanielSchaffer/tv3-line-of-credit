@@ -15,4 +15,4 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: sudo apt-get update && sudo apt-get install -y ${{ matrix.lua }}
-      - run: ${{ matrix.lua }} tests/run.lua
+      - run: ${{ matrix.lua }} mods/line-of-credit/tests/run.lua
