@@ -1,0 +1,17 @@
+# Transport Fever 3 modding API reference
+
+Engine and GUI APIs traced from shipped base sources and `api/tealdef` stubs. Not tied to any single mod.
+
+## Topics
+
+| Doc | Contents |
+|-----|----------|
+| [finance-journal-loans.md](finance-journal-loans.md) | Journal categories, booking commands, player `Account`, base loan script |
+| [company-rank.md](company-rank.md) | Company progression state, ranks, XP, bundled Tycoon interaction |
+| [game-script-lifecycle.md](game-script-lifecycle.md) | `GameScript` / `GameScriptWithGui`, state, subscriptions, lifecycle events |
+| [events.md](events.md) | `makeScriptingSendEventCmd`, subscriptions, engine vs GUI delivery |
+| [time-and-ticks.md](time-and-ticks.md) | `GAME_TIME`, default durations, `update` / `dt` |
+| [gui-react-plugins.md](gui-react-plugins.md) | React extension points, tools, recipe replacement limits |
+| [builder-proposals.md](builder-proposals.md) | `builder.proposal*` events, costs, return values |
+| [notifications.md](notifications.md) | Notification types, `Notifications` events |
+| [mod-packaging.md](mod-packaging.md) | `mod.json`, run hooks, params, `_content.json` |

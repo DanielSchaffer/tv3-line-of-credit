@@ -26,12 +26,15 @@ tests/
 .github/workflows/test.yml             CI: runs the tests on Lua 5.2, 5.1 and LuaJIT
 AGENTS.md                              guidance for coding agents and contributors
 NOTES.md                               engine findings (branch cursor/phase0-notes-e346)
-docs/                                  TF3 API reference for mod integration (see docs/README.md)
+docs/                                  documentation index (see docs/README.md)
+  api/                                 generic TF3 modding API reference
+  line-of-credit/                      how this mod uses those APIs
 ```
 
-## API reference
+## Documentation
 
-Engine APIs used by the mod (journal, rank, events, GUI extension points, and related topics) are documented under [`docs/`](docs/README.md). Sources are the game's shipped Teal sources and public `api/tealdef` stubs.
+- [`docs/api/`](docs/api/README.md) — generic Transport Fever 3 scripting API reference (base game sources and `api/tealdef`).
+- [`docs/line-of-credit/`](docs/line-of-credit/README.md) — Line of Credit engine integration and packaging for this mod.
 
 ## Running the tests
 

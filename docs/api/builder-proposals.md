@@ -1,0 +1,54 @@
+# Builder proposal events
+
+## Event names
+
+Subscribe from game script (`initNewGame` / `handleLegacy` or lazy in `update`):
+
+| `name` | When |
+|--------|------|
+| `builder.proposalCreate` | Construction preview; cost known |
+| `builder.proposalPrepareForApply` | Just before apply (company reserves permits) |
+| `builder.proposalApply` | Construction applied |
+
+GUI-initiated commands from events after `proposalCreate` still execute on the **next simulation step**, so cash credited there arrives before a later apply click under normal pacing, not necessarily before synchronous apply in the same frame.
+
+## Payload
+
+Positional table, not named fields:
+
+```text
+param as { Proposal, ProposalData [, {Entity} result ] }
+proposal = param[1]
+data     = param[2]
+```
+
+(`company.script.tl:561–563`, `mission_sim.script.tl:270–283`.)
+
+- **Cost:** `data.costs`
+- **Errors:** `data.errorState.critical`, `messages`, `warnings`, `infos`
+
+**LIVE:** whether `data.costs` always matches UI; whether money errors clear when cash rises after a failed apply.
+
+## Handler thread
+
+Base `company.script` subscribes in engine `handleEvent`, handles permits in **`guiHandleEvent`**. Mod scripts with `guiHandleEventScript` and the same subscriptions receive events on the GUI path.
+
+```text
+guiHandleEvent(userParams, stateReadOnly, guiState, src, id, name, param) → any
+```
+
+## Return value (`proposalCreate`)
+
+```text
+{ errorMessages = { [localizedString] = true }, skipRender = boolean }
+```
+
+Same idea as `api.gui.fireGuiScriptEvent("", "company.lockPermits", …)`. **Add-only** — cannot override engine "not enough money".
+
+## Affordability
+
+No script in base sources implements fund checks; insufficient cash is **engine-native**. `api.cmd` has no pre-execution hook. `makeWorldBuildProposalCmd(..., ignoreErrors, ...)` is not a substitute for normal player builds.
+
+## Permits
+
+`proposalCreate` uses `getCompanyProgressionState` and `guiState.reservedCountPerType`; `proposalPrepareForApply` reserves counts; `proposalApply` clears them (`company.script.tl:559–585`).
