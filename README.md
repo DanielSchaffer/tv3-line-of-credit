@@ -25,8 +25,13 @@ tests/
   *_spec.lua                           specs for the pure modules
 .github/workflows/test.yml             CI: runs the tests on Lua 5.2, 5.1 and LuaJIT
 AGENTS.md                              guidance for coding agents and contributors
-NOTES.md                               engine findings
+NOTES.md                               engine findings (branch cursor/phase0-notes-e346)
+docs/                                  TF3 API reference for mod integration (see docs/README.md)
 ```
+
+## API reference
+
+Engine APIs used by the mod (journal, rank, events, GUI extension points, and related topics) are documented under [`docs/`](docs/README.md). Sources are the game's shipped Teal sources and public `api/tealdef` stubs.
 
 ## Running the tests
 
