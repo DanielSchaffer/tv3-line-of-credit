@@ -178,7 +178,7 @@ Confidence: **High** = read in the base sources or definitions. **Medium** = str
 - The engine's "not enough money" check can't be overridden or bypassed. It's engine-native: no script in the base sources contains it.
 - No API intercepts a build before cost validation.
 - An overdraft poller that keeps cash near zero can't fund builds, because the check compares the cost with cash before the purchase.
-- Two routes work: pre-funding at preview time (below), or the [two-pools model](#two-pools-model-credit-parked-in-the-engine-balance).
+- The route that works with manual draws plus auto-draw is pre-funding at preview time (below).
 
 ### Hooks that exist
 
@@ -211,57 +211,14 @@ Confidence: **High** = read in the base sources or definitions. **Medium** = str
 
 ---
 
-## Two-pools model (credit parked in the engine balance)
+## Two-pools model (technically possible; not used)
 
-The mod books the undrawn credit into the engine balance and tracks real cash = balance − parked. Whenever the balance falls below the parked amount, the difference is a draw.
+Booking undrawn credit into the engine balance as `LOAN` is technically possible: the engine's money check would see it, and draws could be detected by polling `balance − parked` every step, since no journal or balance event exists. Its drawbacks:
+- Every base balance display and every other mod's balance reader would show the inflated figure.
+- The debt chart would overstate debt by the parked amount.
+- Removing the mod would leave the parked credit behind as free cash.
 
-**Verdict:**
-- Feasible, and it lets the player build with real cash ≤ 0 without any hook: the engine check sees `balance = real cash + parked`.
-- **Recommended form: a hybrid that parks a bounded buffer** (`min(undrawn, bufferTarget)`, sized to about `targetBalance` or 1–2 months of spending, topped up with hysteresis), not the whole limit. That caps the display distortion and the removal exploit at the buffer size. Parking the full limit should be an opt-in at most.
-
-### Journal category
-
-- No category nets out everywhere, because every booking changes the balance.
-- **`LOAN` is the right category.** Debt is derived from `LOAN` entries ([§1](#1-journal-booking)), so parking raises balance and debt together, and company value (`totalAssets + balance − debt`) stays flat. The side effect: "New Loans" and the debt chart include the parked amount, which overstates debt by the undrawn credit.
-- `OTHER` or `INCOME` would show the parked credit as income and inflate company value. Don't use them.
-- Bookings over the line's life:
-
-  | Event | Booking |
-  |---|---|
-  | Open | `LOAN +parked` |
-  | Draw | none (an internal move from parked to drawn) |
-  | Principal repayment | `LOAN −principal` |
-  | Interest | `INTEREST −interest` |
-  | Limit decrease or close | `LOAN −Δparked` |
-  | Limit increase, or buffer top-up | `LOAN +Δ` |
-
-### Display
-
-- Recommended: a `GameBarInfoDisplayExtension` plugin showing "Cash $X · Credit $Y". It's additive, so there's no conflict risk; the base money figure keeps showing the full balance.
-- Hiding the base figure means replacing `GameBar` (see [GUI integration](#gui-integration)), which carries a high conflict risk. Even then, the radial menu, the Finances window and the savegame list (`GameMetadata.balance`) still show the full balance.
-
-### Other readers, and mod removal
-
-- **Misled:**
-  - Every base money display.
-  - Every affordability check, including the vehicle store, construction and perks. Base loan Repay (`remainingPrincipal <= balance`) can then be paid from credit, which counts as a draw.
-  - Other mods that read `getPlayersBalance` or `ACCOUNT.balance`.
-  - The game's negative-cash rules, which apply only once real cash plus the parked amount is exhausted.
-- **Unaffected:**
-  - Rank: XP is world population.
-  - AI: the company state is player-only.
-  - Achievements: already off, because `cosmetic` is false.
-- **Removal:** there's no uninstall hook. The parked money stays as free cash, and the `LOAN` debt stays in the charts. With the full limit parked, a player could open a line, save, remove the mod and keep the limit. Mitigations:
-  - the hybrid buffer;
-  - a "Close line" action that unparks the credit;
-  - `severityRemove: Critical` with a clear description.
-
-### Draw detection
-
-- There's no journal or balance-change event. Poll in the engine `update` every step:
-  - `deficit = parked − balance`; if it's > 0, draw `min(deficit, parked)` into the current month batch and `state:set()`.
-  - It's idempotent, lags at most one step, and costs tens of µs.
-- When real cash is short, scheduled LoC payments become new draws, so the line capitalises its own payments. **Decision needed:** allow this (default, with a warning) or block it.
+The LoC uses manual draws plus auto-draw instead.
 
 ---
 
@@ -290,4 +247,3 @@ These need a running game. tf3-lua-bridge isn't installed on the dev machine yet
 5. Can mods be enabled for campaign missions? Is the `mission.gs` state empty in a free game?
 6. Console approval after a private Mod Hub upload.
 7. What is the `dt` and game-time delta per `update` step at 1×, 2× and 4× speed?
-8. For two-pools: do game-bar earnings exclude `LOAN` entries?
