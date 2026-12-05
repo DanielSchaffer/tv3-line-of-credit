@@ -1,0 +1,67 @@
+# Game script lifecycle and state
+
+Types: `scripts/gamescript.d.tl`. Mods ship a **game script** resource (`*.gs.lua` / `.gs` + `.script`).
+
+## Interfaces
+
+### `GameScript<StateT>`
+
+| Callback | When |
+|----------|------|
+| `update(userParams, state, dt)` | Each simulation step (`dt == 0` when paused) |
+| `postUpdate(...)` | After all `update` calls |
+| `handleEvent(userParams, state, src, id, name, param)` | Subscribed events (engine thread) |
+
+### `GameScriptWithGui<StateT, GuiStateT>`
+
+| Callback | When |
+|----------|------|
+| `guiUpdate(userParams, stateReadOnly, guiState)` | GUI frame |
+| `guiHandleEvent(userParams, stateReadOnly, guiState, src, id, name, param)` | GUI-delivered events |
+
+In `guiHandleEvent`, engine `state` is **read-only**; `guiState` is writable (debounce, UI-only caches).
+
+## State API
+
+`GameScriptState<T>`:
+
+| Method | Purpose |
+|--------|---------|
+| `get()` / `set(T)` | Persisted script state |
+| `get_native()` / `set_native()` | Raw table interop |
+| `hasEventSubscriptions()` | Any subscription registered |
+| `subscribeToEvent(name)` | Subscribe by global event **name** |
+| `subscribeToAllEvents()` / `subscribeToNoEvents()` | Broad control |
+
+Module-level globals can exist in multiple Lua VM copies; durable data belongs in `state:get()` / `set()`.
+
+## Lifecycle events (`id == ""`)
+
+| `name` | Typical base behavior |
+|--------|----------------------|
+| `initNewGame` | New free game; reset / subscribe |
+| `initNewGameFromMap` | Map-based new game |
+| `initMission` | Mission start; stricter resets (e.g. notifications paused) |
+| `initTutorial` | Tutorial flow |
+| `handleLegacy` | Save upgrade or mod added mid-save; migrate, subscribe |
+
+**Adding a mod to an existing save:** `initNewGame` does not run. Base pattern: init in `update` when state empty; subscribe when `not state:hasEventSubscriptions()` (`loan.script.tl:38–41`).
+
+## Mission framework signal
+
+`::/mission/mission.gs` holds `MissionState` (e.g. `tasks`). `initMission` fires at mission start; it is **not** re-sent when reloading a mission save.
+
+## Infinite money
+
+`getPlayersBalance(player) == nil` → infinite money. `BaseConfig.noCosts` can be set in mod `preRunFn` (`urbangames_no_costs`).
+
+## Resource identity
+
+Game script resource names derive from file paths. Renaming after release breaks saves unless migrated.
+
+## Entity lookup
+
+```text
+api.engine.system.gameScriptSystem.getEntityForGameScript(resName) → Entity
+api.engine.getComponent(entity, api.type.ComponentType.GAME_SCRIPT)
+```

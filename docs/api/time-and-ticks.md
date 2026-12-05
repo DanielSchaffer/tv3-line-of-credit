@@ -1,0 +1,46 @@
+# Time, ticks, and scheduling
+
+## `GAME_TIME` component
+
+```text
+api.engine.getComponent(api.engine.util.getWorld(), api.type.ComponentType.GAME_TIME)
+```
+
+`Engine.Component.GameTime` (`api/tealdef/api/engine.d.tl`):
+
+| Field | Semantics |
+|-------|-----------|
+| `gameTime` | Simulation time (ms) |
+| `gameTime0` | Previous step's `gameTime` |
+| `dates` | Calendar mapping |
+| `timeOfDaySec` | Time-of-day |
+| `tickCount` | Every frame (even paused) |
+| `updateCount` | Simulation updates (paused when sim frozen) |
+
+Display: `api.engine.util.getCalendarDate(timestamp)` + `api.util.formatDate` (`scripts/util.tl`).
+
+## Default durations
+
+`api/tealdef/api/util.d.tl`: `getDefaultDayDuration()`, `getDefaultMonthDuration()`, `getDefaultYearDuration()` — all in ms.
+
+Common derived indices:
+
+```text
+monthIndex = floor(gameTime / getDefaultMonthDuration())
+dayIndex   = floor(gameTime / getDefaultDayDuration())
+```
+
+## `update(dt)`
+
+- `dt == 0` → paused; base loan script returns early (`loan.script.tl:43–45`).
+- **LIVE:** exact `dt` units per step; prefer `gameTime` for scheduling, not accumulating `dt`.
+
+Calendar speed (`makeGameSetCalendarSpeedCmd`) can differ from simulation speed; base loan billing keys off `gameTime`.
+
+## Base loan billing (reference)
+
+Per-loan `timeStep = duration / numberOfMonths`; payment when `lastPayDay + timeStep <= gameTime`; anchor at obtain time. Skips work when paused or `getPlayersBalance == nil`.
+
+## Notifications
+
+Auto-dismiss compares `gameTime` to `timestamp + autoDismissDuration` (`notifications.script.tl:89–91`). `autoDismissDuration` uses game-time ms (`notification_util.defaultAutoDismissDurationMs`).

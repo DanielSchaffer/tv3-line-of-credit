@@ -25,8 +25,16 @@ tests/
   *_spec.lua                           specs for the pure modules
 .github/workflows/test.yml             CI: runs the tests on Lua 5.2, 5.1 and LuaJIT
 AGENTS.md                              guidance for coding agents and contributors
-NOTES.md                               engine findings
+NOTES.md                               engine findings (branch cursor/phase0-notes-e346)
+docs/                                  documentation index (see docs/README.md)
+  api/                                 generic TF3 modding API reference
+  line-of-credit/                      how this mod uses those APIs
 ```
+
+## Documentation
+
+- [`docs/api/`](docs/api/README.md) — generic Transport Fever 3 scripting API reference (base game sources and `api/tealdef`).
+- [`docs/line-of-credit/`](docs/line-of-credit/README.md) — Line of Credit engine integration and packaging for this mod.
 
 ## Running the tests
 

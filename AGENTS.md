@@ -4,7 +4,9 @@ Guidance for coding agents working on the Line of Credit mod for Transport Fever
 
 ## Sources of truth
 
-- **Engine findings:** `NOTES.md` at the repo root. It covers journal categories, rank and base-loan reads, tick timing, existing saves, campaign and notifications. Items tagged **LIVE** still need checking in a running game.
+- **Engine findings:** `NOTES.md` on branch `cursor/phase0-notes-e346` (not always on the default branch). It covers journal categories, rank and base-loan reads, tick timing, existing saves, campaign and notifications. Items tagged **LIVE** still need checking in a running game.
+- **Generic API reference:** [`docs/api/README.md`](docs/api/README.md) — engine APIs with file references into base game sources (not LoC-specific).
+- **LoC engine integration:** [`docs/line-of-credit/README.md`](docs/line-of-credit/README.md) — how this mod uses those APIs (events, disables, GUI, build pre-fund).
 
 ## Architecture rules
 
