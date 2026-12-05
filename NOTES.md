@@ -272,3 +272,32 @@ LIVE checks (add to the checklist above):
   - Do earnings in the game bar exclude `LOAN`?
   - Does wrapping `GameBar` with `CallOriginalRecipe` keep its ref and API working?
   - Measure the `dt` per step.
+
+---
+
+## Bundled "No Costs" mod (`urbangames_no_costs`)
+
+Source: the shipped files as quoted in the community docs (getting-started "A minimal mod", mod-structure, scripting "Base config"), plus the `BaseConfig.noCosts` and `getPlayersBalance` definitions. **High** unless marked otherwise.
+
+- **Files:** `mods/release/urbangames_no_costs/` holds `mod.json`, `_metadata/modinfo.json` (translation keys `MOD_NO_COSTS_NAME`, `..._SUMMARY`, `..._DESCRIPTION`; tag `"Script Mod"`; author Urban Games) and `content/mod.script.tl`. It has no game script, GUI code, resources or runtime code.
+- **`mod.json`:** `modId: "urbangames_no_costs_1"`, `revision: 1`, `params: null`, `dependencies`/`incompatibilities`/`options: null`, `preRunScript: "urbangames_no_costs_1::/mod.script@preRunFn"`, empty `runScript`/`postRunScript`, **`severityAdd: "None"`, `severityRemove: "None"`**. It sets neither `cosmetic` nor `visible`, so the defaults apply (`visible` true; `cosmetic` presumably false).
+- **The whole mechanism** (`content/mod.script.tl`):
+
+  ```teal
+  mod.preRunFn = function(captureParams, configDict, allModParams, baseConfig : BaseConfig)
+      baseConfig.noCosts = true
+  end
+  ```
+
+  `BaseConfig.noCosts` is "whether building and buying is free". The cost pipeline and the money check are engine-native and gated by this one global, load-time flag. The mod has no hook into the "not enough money" check, no proposal or command interception, and no per-purchase cost change.
+- **`getPlayersBalance` returning `nil`** is engine behaviour. The definition says "balance or nil, if player has won the lottery and money is infinite", and nothing in the mod sets it. `noCosts` is the only documented switch that leads to it. **Medium** that `noCosts` is the sole trigger. The base GUI branches on `balance == nil`, e.g. `account.tl:16` and the game bar.
+- **Changing it at runtime:** `BaseConfig` is filled in `preRunFn`/`postRunFn` (load time). Game scripts read it with `api.res.getBaseConfig()`, and no command or setter changes it while the game runs.
+  - Toggling `noCosts` mid-game (for example "free while cash ≤ 0", then booking the cost ourselves) has no documented route and would make *everything* free while it is on. **Not viable.**
+  - **LIVE**, only out of curiosity: does writing `api.res.getBaseConfig().noCosts` in a running game have any effect?
+- **What the LoC can reuse:**
+  - Detect infinite money the way the base game does: `getPlayersBalance(player) == nil`, plus `api.res.getBaseConfig().noCosts == true` as a second check. In either case the feature is disabled and the UI hidden (BRIEF §3.1).
+  - The minimal-mod layout (three files; `preRunFn` with the `(captureParams, configDict, allModParams, baseConfig)` signature, where `allModParams` carries our params) is the template for any load-time config we need.
+  - The `_1` suffix in its `modId` doesn't apply to us. The wiki says new mods take no suffix and versions go in `revision`.
+  - Its `severityRemove: "None"` doesn't apply to us either: it keeps no saved state, whereas the LoC keeps a ledger and booked debt, so `Critical` stays.
+- **Related bundled mods:** `urbangames_sandbox` (sets `baseConfig.sandboxMode = true`, which enables the money editor `isMoneyEditable` / `setup.money.editable` and the sandbox editor plugins) and `urbangames_tycoon` have the same three-file shape. Neither adds a money-check hook.
+- **Effect on the build-with-LoC question:** this confirms the earlier verdict. The only engine-level way to waive the money check is the global `noCosts` flag, set at load time. A per-purchase override doesn't exist in the shipped mods either.
