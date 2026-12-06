@@ -6,6 +6,7 @@ Guidance for coding agents working in this Transport Fever 3 mods monorepo.
 
 - **`mods/<mod-id>/`** — one package per mod. The publishable game folder inside is named after that mod's `modId` (for Line of Credit: `mods/line-of-credit/danielschaffer_line_of_credit/`).
 - **`docs/api/`** — shared generic TF3 API reference (not mod-specific).
+- **`docs/api/modding-best-practices.md`** — official / community / Lua guidance for TF3 mods (not LoC-specific).
 - **`docs/<mod-id>/`** — how that mod uses the APIs.
 - **`NOTES.md`** — engine findings for Line of Credit (journal categories, rank, ticks, saves, campaign, notifications). Items tagged **LIVE** still need checking in a running game.
 
@@ -13,6 +14,7 @@ Guidance for coding agents working in this Transport Fever 3 mods monorepo.
 
 - **Engine findings:** [`NOTES.md`](NOTES.md)
 - **Generic API reference:** [`docs/api/README.md`](docs/api/README.md)
+- **Modding best practices (generic):** [`docs/api/modding-best-practices.md`](docs/api/modding-best-practices.md)
 - **LoC engine integration:** [`docs/line-of-credit/README.md`](docs/line-of-credit/README.md)
 
 ## Architecture rules (Line of Credit)

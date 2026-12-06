@@ -5,6 +5,8 @@
 | [`api/`](api/README.md) | Generic Transport Fever 3 scripting and modding API reference |
 | [`line-of-credit/`](line-of-credit/README.md) | How the Line of Credit package (`mods/line-of-credit/`) uses those APIs |
 
+Cross-cutting (not tied to one mod): [api/modding-best-practices.md](api/modding-best-practices.md) — official wiki, community TF2/TF3 gotchas, and Lua performance guidance, with source labels.
+
 **Sources for `api/`:** base game Teal in `base/content/*.zip`, stubs in `api/tealdef/api/*.d.tl` and `base/tealdef/**`. Items that still need a running game are marked **LIVE**.
 
 **macOS Steam paths**
