@@ -5,6 +5,7 @@ Monorepo for Transport Fever 3 script mods. Each package under `mods/<mod-id>/` 
 Shared documentation:
 
 - [`docs/api/`](docs/api/README.md) — generic TF3 scripting and modding API reference
+- [`docs/api/modding-best-practices.md`](docs/api/modding-best-practices.md) — official, community, and Lua performance guidance
 - Per-mod docs under `docs/<mod-id>/` when that mod needs integration notes beyond the package itself
 
 ## Mods in this repository
