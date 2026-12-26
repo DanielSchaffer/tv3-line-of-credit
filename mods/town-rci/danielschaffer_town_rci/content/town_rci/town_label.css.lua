@@ -21,6 +21,36 @@ function data()
     i = { 0.65, 0.38, 0.06, 1 },
   }
 
+  -- The base rules for the label's contents are keyed on "R::TownHudIcon". The original recipe now runs
+  -- inside TownRciHudIcon, so repeat the content rules (not the root rules) under the new name.
+  local colorGameplay = api.gui.genericRep.get(api.gui.genericRep.find("::/gui/entity_window/gameplay_colors.gres")).data
+
+  a("R::TownRciHudIcon BoxLayout", {
+    innerSpacing = { 2, 2 },
+  })
+  a("R::TownRciHudIcon BoxLayout!town-population", {
+    innerSpacing = { 0, 0 },
+  })
+  a("R::TownRciHudIcon BoxLayout!town-growth-progress-container", {
+    innerSpacing = { 0, 1 },
+  })
+  a([[R::TownRciHudIcon ProgressBar!town-growth-progress,
+      R::TownRciHudIcon R::Component!fake-space-progressbar]], {
+    size = { -1, 2 },
+  })
+  a("R::TownRciHudIcon ProgressBar!town-growth-progress", {
+    color = colorGameplay.TownGrowth,
+    backgroundImage1 = { fileName = "" },
+    backgroundColor1 = colorDefault.Invisible,
+    backgroundColor = colorDefault.BaseDark,
+    mask = { fileName = "" },
+  })
+  a([[HudIconManager::Button!hud-lod-far R::TownRciHudIcon ProgressBar,
+      HudIconManager::Button!hud-lod-far R::TownRciHudIcon BoxLayout!town-population > ImageView,
+      HudIconManager::Button!hud-lod-far R::TownRciHudIcon BoxLayout!town-population > TextView]], {
+    visibility = "none",
+  })
+
   a("R::TownRciHudIcon BoxLayout!rci-wrapper", {
     innerSpacing = { 0, -overlap },
   })
@@ -29,7 +59,7 @@ function data()
   a("R::TownRciHudIcon R::Component!rci-tab", {
     gravity = { 0.5, 0 },
     innerSpacing = { 0, 0 },
-    padding = { 3, 8, 3, 8 },
+    padding = { 3, 8, 7, 8 },
     backgroundImage1 = {
       fileName = "::/gui/builtin/button/default_surface.tga",
       horizontal = { 0, 9, 21, 30 },
@@ -49,7 +79,8 @@ function data()
   a("R::TownRciHudIcon TextView!rci-pill", {
     color = white,
     fontWeight = "Bold",
-    padding = { 1, 6, 1, 6 },
+    size = { 20, 20 },
+    textAlignment = { 0.5, 0.5 },
     backgroundImage1 = {
       fileName = "::/gui/builtin/button/default_surface.tga",
       horizontal = { 0, 9, 21, 30 },
