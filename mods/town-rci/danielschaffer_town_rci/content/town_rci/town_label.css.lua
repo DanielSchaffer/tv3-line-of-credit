@@ -88,6 +88,11 @@ function data()
     },
   })
 
+  a("R::TownRciHudIcon TextView!rci-pill!rci-pill-wide", {
+    size = { -1, 20 },
+    padding = { 0, 6, 0, 6 },
+  })
+
   for key, color in pairs(colors) do
     a("R::TownRciHudIcon TextView!rci-pill-" .. key, { backgroundColor1 = color })
   end

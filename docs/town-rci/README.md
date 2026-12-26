@@ -14,6 +14,7 @@ Adds a row of three pills under each town's floating label: residential (green),
 | Constant | Default | Meaning |
 |----------|---------|---------|
 | `TARGET_MODE` | `"weighted"` | `"weighted"` or `"unweighted"` target |
+| `DEBUG_COMPARE` | `false` | `true` makes each pill read `<demand>/<demand against the other target>` |
 | `REFRESH_SECONDS` | `5` | Seconds between recomputations per town label |
 
 ## Layout and tests

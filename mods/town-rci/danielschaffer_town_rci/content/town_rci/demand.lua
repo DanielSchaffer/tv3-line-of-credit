@@ -32,9 +32,13 @@ function M.demand(targetPerType, builtPerType)
 end
 
 -- {"120", "45", "-3"}: one text per land use, in R, C, I order.
-function M.texts(demand)
+-- With `other` (demand against the other target) each text is "<demand>/<other>".
+function M.texts(demand, other)
   local out = {}
-  for landUse = 1, #M.LAND_USES do out[landUse] = tostring(demand[landUse]) end
+  for landUse = 1, #M.LAND_USES do
+    out[landUse] = tostring(demand[landUse])
+    if other then out[landUse] = out[landUse] .. "/" .. tostring(other[landUse]) end
+  end
   return out
 end
 

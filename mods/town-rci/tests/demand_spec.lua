@@ -32,6 +32,13 @@ test("demand: texts are one string per land use", function()
   eq(x[1], "120"); eq(x[2], "45"); eq(x[3], "-3")
 end)
 
+test("demand: texts with the other target are demand/other", function()
+  local x = D.texts({ 2, 4, 3 }, { 9, -1, 0 })
+  eq(x[1], "2/9"); eq(x[2], "4/-1"); eq(x[3], "3/0")
+end)
+
+test("config: debug compare is off by default", function() eq(C.DEBUG_COMPARE, false) end)
+
 test("config: target mode is weighted or unweighted", function()
   T.ok(C.TARGET_MODE == "weighted" or C.TARGET_MODE == "unweighted")
   T.ok(C.REFRESH_SECONDS > 0)

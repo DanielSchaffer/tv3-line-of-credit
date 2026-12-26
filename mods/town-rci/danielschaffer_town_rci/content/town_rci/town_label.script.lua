@@ -11,13 +11,13 @@ local demand = ug_require "danielschaffer_town_rci::/town_rci/demand.lua"
 local function readDemand(entity)
   local ok, result = pcall(function()
     local util = api.engine.util.town
-    local target
+    local built = util.computeActualTownBuildingCapacityPerType(entity)
+    local weighted = demand.demand(util.computeWeightedTargetTownBuildingCapacityPerType(entity), built)
+    local unweighted = demand.demand(util.computeUnweightedTargetTownBuildingCapacityPerType(entity), built)
     if config.TARGET_MODE == "unweighted" then
-      target = util.computeUnweightedTargetTownBuildingCapacityPerType(entity)
-    else
-      target = util.computeWeightedTargetTownBuildingCapacityPerType(entity)
+      return { main = unweighted, other = weighted }
     end
-    return demand.demand(target, util.computeActualTownBuildingCapacityPerType(entity))
+    return { main = weighted, other = unweighted }
   end)
   if ok then return result end
   return nil
@@ -31,10 +31,10 @@ local TownRciHudIcon = react.RegisterRecipe("TownRciHudIcon", function(params, s
 
   react.setMouseTransparent(true)
   local pills = {}
-  for landUse, text in ipairs(demand.texts(current)) do
+  for landUse, text in ipairs(demand.texts(current.main, config.DEBUG_COMPARE and current.other or nil)) do
     pills[landUse] = builtin.TextView{
       text = text,
-      meta = { class = "rci-pill, rci-pill-" .. demand.LAND_USES[landUse]:lower() },
+      meta = { class = "rci-pill, rci-pill-" .. demand.LAND_USES[landUse]:lower() .. (config.DEBUG_COMPARE and ", rci-pill-wide" or "") },
     }
   end
   -- Pills sit in their own container (a "tab") that hangs from the label's bottom edge.
