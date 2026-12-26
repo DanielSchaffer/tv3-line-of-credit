@@ -44,10 +44,11 @@ local TownRciHudIcon = react.RegisterRecipe("TownRciHudIcon", function(params, s
   }
 end)
 
-local M = {}
-
-function M.doReplace(replacementApi)
-  replacementApi.ReplaceRecipe(town_hud_react_util.TownHudIcon, TownRciHudIcon)
+-- A .script.lua file is a data() file: the engine calls data() and uses the returned table as the module.
+function data()
+  return {
+    doReplace = function(replacementApi)
+      replacementApi.ReplaceRecipe(town_hud_react_util.TownHudIcon, TownRciHudIcon)
+    end,
+  }
 end
-
-return M

@@ -37,3 +37,5 @@ Evidence tags: **files** = read from shipped sources and stubs, not yet run; **g
 - `require` and `ug_require` are the same function. It resolves a path only when it ends in `.lua` or `.tl`, relative to the requiring file or as `<modId>::/…`. **files** (`base/init.lua`; `package.searchers` is replaced by this one searcher)
 - A dotted name such as `require "town_rci.config"` is not resolved and fails at load with `module '…' not found`. **game** (that crash)
 - Shared state between files: use full `.lua` paths; a module should not rely on `package.path`. **files**
+- A `*.script.lua` or `*.res.lua` file is a data file: it must define `function data() return {...} end`. The engine calls `data()` and uses the returned table as the module, so `doReplaceFn` is a field of that table. A top-level `return M` fails at startup with `function data() not defined`. **game** (that crash); the base `.script.lua` files all follow this shape (**files**). Top-level `ug_require` calls above `data()` are fine. **files**
+- `.script.tl` files differ: they return the module table. **files** (`game_bar_display_earnings.script.tl`)

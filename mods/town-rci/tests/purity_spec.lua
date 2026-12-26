@@ -42,3 +42,15 @@ test("loading: pure modules do not require anything", function()
     ok(not src:find("require"), name .. " requires a module")
   end
 end)
+
+-- The engine treats *.script.lua and *.res.lua as data() files: it calls data() and uses the result.
+for _, name in ipairs(listFiles()) do
+  if name:match("%.script%.lua$") or name:match("%.res%.lua$") then
+    test("loading: " .. name .. " defines data() and does not return a module", function()
+      local f = assert(io.open(dir .. name, "r"))
+      local src = f:read("*a"); f:close()
+      ok(src:find("\nfunction data%(%)") or src:find("^function data%(%)"), name .. " lacks function data()")
+      ok(not src:find("\nreturn M%s*$"), name .. " returns a module table")
+    end)
+  end
+end
