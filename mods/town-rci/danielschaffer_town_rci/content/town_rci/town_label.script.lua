@@ -37,19 +37,25 @@ local TownRciHudIcon = react.RegisterRecipe("TownRciHudIcon", function(params, s
       meta = { class = "rci-pill, rci-pill-" .. demand.LAND_USES[landUse]:lower() },
     }
   end
+  -- Pills sit in their own container (a "tab") that hangs from the label's bottom edge.
   return builtin.BoxLayout{
     orientation = builtin.type.Orientation.Vertical,
     children = {
       original,
-      builtin.HudIconChildConfig{
-        selectorSupport = true,
-        item = builtin.BoxLayout{
-          orientation = builtin.type.Orientation.Horizontal,
-          children = pills,
-          meta = { class = "rci-row" },
+      builtin.BoxLayout{
+        orientation = builtin.type.Orientation.Vertical,
+        children = {
+          builtin.Component{ meta = { class = "rci-tab-spacer" } },
+          builtin.BoxLayout{
+            orientation = builtin.type.Orientation.Horizontal,
+            children = pills,
+            meta = { class = "rci-row" },
+          },
         },
+        meta = { class = "rci-tab" },
       },
     },
+    meta = { class = "rci-wrapper" },
   }
 end)
 
