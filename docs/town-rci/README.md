@@ -5,7 +5,7 @@ Adds a row of three pills under each town's floating label: residential (green),
 ## How it works
 
 - `town_label.res.lua` registers a `react-replacement-config`. Its `doReplace` replaces `TownHudIcon` with `TownRciHudIcon`.
-- `TownRciHudIcon` calls the original recipe with the same arguments, then stacks a container (the tab) below it in a vertical wrapper. The tab has the label's surface and colour, is centred, and holds the three `TextView` pills. The wrapper's negative `innerSpacing` pulls the tab up under the label's bottom edge, so the surface image's rounded top corners are hidden and only the bottom corners show. `town_label.css.lua` holds the styles and hides the tab at the zoomed-out level. If the capacity calls fail it returns the original unchanged.
+- `TownRciHudIcon` calls the original recipe with the same arguments, then stacks a container (the tab, a `Component` wrapping a `BoxLayout`) below it in a vertical wrapper. The tab has the label's surface and colour, is centred, and holds the three `TextView` pills. The wrapper's negative `innerSpacing` pulls the tab up under the label's bottom edge, so the surface image's rounded top corners are hidden and only the bottom corners show. `town_label.css.lua` holds the styles and hides the tab at the zoomed-out level. If the capacity calls fail it returns the original unchanged.
 - Demand per land use = target capacity minus built capacity, each summed over the four levels (`demand.lua`). A negative value means built above target. It is the gap between allotted and built capacity, not market demand.
 - The values are recomputed every `REFRESH_SECONDS` (5) per label, not every frame. The label's own 0.5 s refresh is unchanged.
 

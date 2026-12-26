@@ -26,7 +26,7 @@ function data()
   })
 
   -- Same surface and colour as the town label, centred under it.
-  a("R::TownRciHudIcon BoxLayout!rci-tab", {
+  a("R::TownRciHudIcon R::Component!rci-tab", {
     gravity = { 0.5, 0 },
     innerSpacing = { 0, 0 },
     padding = { 3, 8, 3, 8 },
@@ -62,7 +62,7 @@ function data()
   end
 
   -- Hidden at the same zoom level as the town population.
-  a("HudIconManager::Button!hud-lod-far R::TownRciHudIcon BoxLayout!rci-tab", {
+  a("HudIconManager::Button!hud-lod-far R::TownRciHudIcon R::Component!rci-tab", {
     visibility = "none",
   })
 

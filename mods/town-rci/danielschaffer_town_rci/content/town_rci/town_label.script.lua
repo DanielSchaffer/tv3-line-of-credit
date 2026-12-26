@@ -42,14 +42,16 @@ local TownRciHudIcon = react.RegisterRecipe("TownRciHudIcon", function(params, s
     orientation = builtin.type.Orientation.Vertical,
     children = {
       original,
-      builtin.BoxLayout{
-        orientation = builtin.type.Orientation.Vertical,
-        children = {
-          builtin.Component{ meta = { class = "rci-tab-spacer" } },
-          builtin.BoxLayout{
-            orientation = builtin.type.Orientation.Horizontal,
-            children = pills,
-            meta = { class = "rci-row" },
+      builtin.Component{
+        layout = builtin.BoxLayout{
+          orientation = builtin.type.Orientation.Vertical,
+          children = {
+            builtin.Component{ meta = { class = "rci-tab-spacer" } },
+            builtin.BoxLayout{
+              orientation = builtin.type.Orientation.Horizontal,
+              children = pills,
+              meta = { class = "rci-row" },
+            },
           },
         },
         meta = { class = "rci-tab" },
