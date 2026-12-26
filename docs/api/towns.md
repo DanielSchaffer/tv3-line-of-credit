@@ -29,4 +29,11 @@ Evidence tags: **files** = read from shipped sources and stubs, not yet run; **g
 - `react.CallOriginalRecipe(recipe, ...)` runs the original recipe function with the given arguments. It is variadic at runtime, so it works for three-argument recipes even though the stubs only declare overloads up to two arguments. It refuses builtins (such as `BoxLayout`), not ordinary recipes. **files** (`react.lua`, `base/tealdef/scripts/react.d.tl:283-288`)
 - It calls the original function directly, so it skips every replacement, including other mods'. Two mods replacing the same recipe: the last in `order` wins and the other's changes vanish. **files**
 - The replacement recipe must be registered with `react.RegisterRecipe(uniqueName, fn)` at script load. **files** (same pattern as the earnings plugin)
-- Whether a `.res.lua` under a mod's `content/` is discovered, and whether `ug_require` resolves `<modId>::/…` paths from a Lua script, is **LIVE**.
+
+## Loading modules from a mod
+
+- A `react-replacement-config` resource under the mod's `content/` is discovered, and its `doReplaceFn` is called at startup. **game** (2026-12-26 log: the mod's `town_label.script@doReplace` ran)
+- `ug_require "<modId>::/path/file.lua"` loads a mod file from a Lua script, and `ug_require "::/gui/main/…"` loads base files. **game** (same run: the script loaded the mod's `config.lua` and `demand.lua` and the base GUI modules)
+- `require` and `ug_require` are the same function. It resolves a path only when it ends in `.lua` or `.tl`, relative to the requiring file or as `<modId>::/…`. **files** (`base/init.lua`; `package.searchers` is replaced by this one searcher)
+- A dotted name such as `require "town_rci.config"` is not resolved and fails at load with `module '…' not found`. **game** (that crash)
+- Shared state between files: use full `.lua` paths; a module should not rely on `package.path`. **files**

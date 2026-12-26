@@ -13,3 +13,32 @@ for _, name in ipairs({ "config.lua", "demand.lua" }) do
     end
   end)
 end
+
+-- The game's require only resolves paths ending in .lua or .tl (relative to the requiring file, or
+-- "<modId>::/..."); a dotted name such as "town_rci.config" is not found. The runner's package.path
+-- would hide that, so check every module load in the mod.
+local function listFiles()
+  local p = assert(io.popen('ls "' .. dir .. '"'))
+  local out = {}
+  for name in p:lines() do if name:match("%.lua$") then out[#out + 1] = name end end
+  p:close()
+  return out
+end
+
+for _, name in ipairs(listFiles()) do
+  test("loading: " .. name .. " only requires .lua/.tl paths", function()
+    local f = assert(io.open(dir .. name, "r"))
+    local src = f:read("*a"); f:close()
+    for path in src:gmatch("require%s*%(?%s*[\"']([^\"']+)[\"']") do
+      ok(path:match("%.lua$") or path:match("%.tl$"), name .. " loads unresolvable path " .. path)
+    end
+  end)
+end
+
+test("loading: pure modules do not require anything", function()
+  for _, name in ipairs({ "config.lua", "demand.lua" }) do
+    local f = assert(io.open(dir .. name, "r"))
+    local src = f:read("*a"); f:close()
+    ok(not src:find("require"), name .. " requires a module")
+  end
+end)

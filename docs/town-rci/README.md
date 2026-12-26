@@ -18,9 +18,9 @@ Adds a row such as `R 120  C 45  I -3` under each town's floating label. Package
 
 ## Layout and tests
 
-`content/town_rci/`: `config.lua` and `demand.lua` are pure (no engine globals, checked by `purity_spec.lua`); `town_label.script.lua` is the only engine-facing file; `town_label.res.lua` is the resource. `lua5.2 mods/town-rci/tests/run.lua` (also `lua5.1`, `luajit`).
+`content/town_rci/`: `config.lua` and `demand.lua` are pure (no engine globals and no `require`, checked by `purity_spec.lua`, which also checks every module load uses a `.lua`/`.tl` path); `town_label.script.lua` is the only engine-facing file; `town_label.res.lua` is the resource. `lua5.2 mods/town-rci/tests/run.lua` (also `lua5.1`, `luajit`).
 
 ## Limits
 
 - Only one mod can replace `TownHudIcon`; the last by `order` wins.
-- Not tested in game: that the resource loads, how the row lays out and scales, which target matches built capacity, and the cost with many towns.
+- Not tested in game: how the row lays out and scales, which target matches built capacity, and the cost with many towns.

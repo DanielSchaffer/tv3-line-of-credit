@@ -1,17 +1,22 @@
--- PURE: demand arithmetic and label text. No engine globals.
-local config = require "town_rci.config"
-
+-- PURE: demand arithmetic and label text. No engine globals and no module loads,
+-- because the engine cannot resolve dotted module names.
 local M = {}
+
+-- Land-use order of the engine's per-type tables (index 1..3 = RESIDENTIAL, COMMERCIAL, INDUSTRIAL).
+M.LAND_USES = { "R", "C", "I" }
+
+-- Number of building levels in the engine's per-type tables.
+M.LEVELS = 4
 
 -- perType: {landUse -> {level -> capacity}} as returned by compute*TownBuildingCapacityPerType.
 -- Returns {r, c, i}: capacity summed over levels.
 function M.totals(perType)
   local out = {}
-  for landUse = 1, #config.LAND_USES do
+  for landUse = 1, #M.LAND_USES do
     local sum = 0
     local levels = perType[landUse]
     if levels then
-      for level = 1, config.LEVELS do sum = sum + (levels[level] or 0) end
+      for level = 1, M.LEVELS do sum = sum + (levels[level] or 0) end
     end
     out[landUse] = sum
   end
@@ -22,14 +27,14 @@ end
 function M.demand(targetPerType, builtPerType)
   local target, built = M.totals(targetPerType), M.totals(builtPerType)
   local out = {}
-  for landUse = 1, #config.LAND_USES do out[landUse] = target[landUse] - built[landUse] end
+  for landUse = 1, #M.LAND_USES do out[landUse] = target[landUse] - built[landUse] end
   return out
 end
 
 -- "R 120  C 45  I -3"
 function M.format(demand)
   local parts = {}
-  for landUse, name in ipairs(config.LAND_USES) do
+  for landUse, name in ipairs(M.LAND_USES) do
     parts[#parts + 1] = name .. " " .. tostring(demand[landUse])
   end
   return table.concat(parts, "  ")
