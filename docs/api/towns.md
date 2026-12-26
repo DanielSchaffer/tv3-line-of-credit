@@ -1,6 +1,6 @@
 # Towns: capacity targets and the town label
 
-Evidence tags: **files** = read from shipped sources and stubs, not yet run; **game** = tested in a running game. Nothing below is tagged **game** yet.
+Evidence tags: **files** = read from shipped sources and stubs, not yet run; **game** = tested in a running game.
 
 ## Town building capacity (GUI-callable)
 
@@ -12,7 +12,7 @@ Evidence tags: **files** = read from shipped sources and stubs, not yet run; **g
 | `api.engine.util.town.getTownCapacityUsage(town)` | capacity usage per land use | files (`:643`) |
 
 - Shape of the three `compute*` results: `{landUse -> {level -> integer}}`, with land use 1..3 = residential, commercial, industrial and level 1..4. **files** (the entity debug panel indexes `[landUseType 1..3][level 1..4]`, `gui/debug_panel/make_entity_debug_panel.tl:522-545`; the stubs declare four entries per row).
-- The GUI Lua state can call them. **files** (the debug panel does, in a GUI recipe).
+- The GUI Lua state can call the three `compute*` functions from a recipe. **game** (2026-12-26: a town label showed values from them; the debug panel also does, **files**)
 - Which target matches built capacity in a settled town is unknown. **LIVE**
 - Cost per call across many towns is unknown. **LIVE**
 
@@ -20,13 +20,14 @@ Evidence tags: **files** = read from shipped sources and stubs, not yet run; **g
 
 - `TownHudIcon` is a recipe taking `(params : HudIconParam, showGrowth, showCargo)` (`gui/main/town_hud_react_util.tl`). It returns a `BoxLayout` holding one `HudIconChildConfig`. Name, population and growth bar share one box; cargo icons sit on the name's row. **files**
 - Callers: `HudIconMasterBase` (`gui/main/hud_icon_toolbox.tl`) and the station/terminal icon, both as `town_hud_react_util.TownHudIcon(param, true, true)`. They place it, together with other hud children, inside a `BoxLayout`, so a nested `HudIconChildConfig` is an existing pattern. **files**
+- Wrapping it in a vertical `BoxLayout` with a second `HudIconChildConfig` row below renders: name, population and cargo icons stay as before and the row appears under them. **game**
 - It refreshes its own state every 0.5 s via `engine_react_util.useStepStateTimer`. **files**
 
 ## Replacing a recipe
 
 - A mod ships a resource `type = "react-replacement-config"`, `data = { filePath = "<modId>::/<script>", doReplaceFn = "<fn>", order = <n> }`. `bootstrap_game.tl` loads every such resource, sorts by `order`, and calls `doReplaceFn(replacementApi)`. **files**
 - `replacementApi.ReplaceRecipe(original, replacement)` swaps the recipe globally; it is ignored with a warning once recipe execution has started. **files** (`react.lua` `GloballyReplaceRecipeBeforeInitInternal`)
-- `react.CallOriginalRecipe(recipe, ...)` runs the original recipe function with the given arguments. It is variadic at runtime, so it works for three-argument recipes even though the stubs only declare overloads up to two arguments. It refuses builtins (such as `BoxLayout`), not ordinary recipes. **files** (`react.lua`, `base/tealdef/scripts/react.d.tl:283-288`)
+- `react.CallOriginalRecipe(recipe, ...)` runs the original recipe function with the given arguments. It is variadic at runtime, so it works for three-argument recipes even though the stubs only declare overloads up to two arguments. **game** for `TownHudIcon` with three arguments; the rest **files**. It refuses builtins (such as `BoxLayout`), not ordinary recipes. **files** (`react.lua`, `base/tealdef/scripts/react.d.tl:283-288`)
 - It calls the original function directly, so it skips every replacement, including other mods'. Two mods replacing the same recipe: the last in `order` wins and the other's changes vanish. **files**
 - The replacement recipe must be registered with `react.RegisterRecipe(uniqueName, fn)` at script load. **files** (same pattern as the earnings plugin)
 
@@ -39,3 +40,10 @@ Evidence tags: **files** = read from shipped sources and stubs, not yet run; **g
 - Shared state between files: use full `.lua` paths; a module should not rely on `package.path`. **files**
 - A `*.script.lua` or `*.res.lua` file is a data file: it must define `function data() return {...} end`. The engine calls `data()` and uses the returned table as the module, so `doReplaceFn` is a field of that table. A top-level `return M` fails at startup with `function data() not defined`. **game** (that crash); the base `.script.lua` files all follow this shape (**files**). Top-level `ug_require` calls above `data()` are fine. **files**
 - `.script.tl` files differ: they return the module table. **files** (`game_bar_display_earnings.script.tl`)
+
+## Styling a mod's recipe
+
+- A `*.css.lua` file is a data file like `*.res.lua`: `function data()` builds a rule list with `ssu = require "::/gui/main/stylesheetutil.lua"` and `ssu.makeAdder(result)`. Rules select a recipe as `R::<RecipeName>`, a class as `!<class>` and a child as `<Element>`. **files** (`hud_icon_master.css.lua`, `game_bar_display_earnings.css.lua`)
+- Whether a mod's `.css.lua` is loaded without a registering resource (the base earnings plugin keeps one beside its `.res.lua`) is **LIVE**.
+- Properties used by base rules: `color` (text), `backgroundColor1`, `backgroundImage1 = {fileName, horizontal, vertical}` (9-slice, tinted by `backgroundColor1`), `padding`, `innerSpacing`, `gravity`, `fontWeight` (`"Regular"`, `"Medium"`, `"Bold"`, `"MonoRegular"`), `visibility = "none"`. Colours are `{r, g, b, a}` floats in 0..1. **files**
+- `HudIconManager::Button!hud-lod-far` marks the zoomed-out level, where base rules hide the town population. **files**

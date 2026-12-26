@@ -27,8 +27,9 @@ test("demand: does not mutate its inputs", function()
   eq(target[1][4], 1); eq(built[2][1], 1)
 end)
 
-test("demand: format", function()
-  eq(D.format({ 120, 45, -3 }), "R 120  C 45  I -3")
+test("demand: texts are one string per land use", function()
+  local x = D.texts({ 120, 45, -3 })
+  eq(x[1], "120"); eq(x[2], "45"); eq(x[3], "-3")
 end)
 
 test("config: target mode is weighted or unweighted", function()

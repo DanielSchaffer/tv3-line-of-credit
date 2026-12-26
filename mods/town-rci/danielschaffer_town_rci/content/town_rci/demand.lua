@@ -31,13 +31,11 @@ function M.demand(targetPerType, builtPerType)
   return out
 end
 
--- "R 120  C 45  I -3"
-function M.format(demand)
-  local parts = {}
-  for landUse, name in ipairs(M.LAND_USES) do
-    parts[#parts + 1] = name .. " " .. tostring(demand[landUse])
-  end
-  return table.concat(parts, "  ")
+-- {"120", "45", "-3"}: one text per land use, in R, C, I order.
+function M.texts(demand)
+  local out = {}
+  for landUse = 1, #M.LAND_USES do out[landUse] = tostring(demand[landUse]) end
+  return out
 end
 
 return M

@@ -1,4 +1,5 @@
--- ENGINE: wraps the base TownHudIcon recipe and adds an RCI demand row under it.
+-- ENGINE: wraps the base TownHudIcon recipe and adds an RCI demand row (one coloured pill per land use) under it.
+-- Styles: town_label.css.lua.
 -- The only file in this mod that touches engine globals.
 local react = ug_require "::/gui/main/react.lua"
 local builtin = ug_require "::/gui/main/builtin.lua"
@@ -29,15 +30,23 @@ local TownRciHudIcon = react.RegisterRecipe("TownRciHudIcon", function(params, s
   if current == nil then return original end
 
   react.setMouseTransparent(true)
+  local pills = {}
+  for landUse, text in ipairs(demand.texts(current)) do
+    pills[landUse] = builtin.TextView{
+      text = text,
+      meta = { class = "rci-pill, rci-pill-" .. demand.LAND_USES[landUse]:lower() },
+    }
+  end
   return builtin.BoxLayout{
     orientation = builtin.type.Orientation.Vertical,
     children = {
       original,
       builtin.HudIconChildConfig{
         selectorSupport = true,
-        item = builtin.TextView{
-          text = demand.format(current),
-          meta = { class = "font-scale-annotation" },
+        item = builtin.BoxLayout{
+          orientation = builtin.type.Orientation.Horizontal,
+          children = pills,
+          meta = { class = "rci-row" },
         },
       },
     },

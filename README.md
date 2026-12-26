@@ -28,7 +28,7 @@ LoC docs: [`docs/line-of-credit/`](docs/line-of-credit/README.md). Engine findin
 
 ### Town RCI Display (`mods/town-rci/`)
 
-A read-only script mod that shows residential, commercial and industrial demand (target capacity minus built capacity) as a row under each town's floating label. It does not change town behaviour. Settings are constants in `config.lua`. Docs: [`docs/town-rci/`](docs/town-rci/README.md).
+A read-only script mod that shows residential, commercial and industrial demand (target capacity minus built capacity) as a row of colour-coded pills under each town's floating label. It does not change town behaviour. Settings are constants in `config.lua`. Docs: [`docs/town-rci/`](docs/town-rci/README.md).
 
 ## Repository layout
 
@@ -85,6 +85,6 @@ The suite also runs on `lua5.1` and `luajit`. The runner needs no other dependen
 
 1. Copy `mods/town-rci/danielschaffer_town_rci/` into the game's staging area (see Publishing above).
 2. Enable **Town RCI Display** for a save and load it.
-3. Check that each town label shows an `R … C … I …` row below the name, and that it scales with zoom.
+3. Check that each town label shows three pills below the name (green residential, blue commercial, amber industrial, bold white values), centred, and that they scale with zoom.
 4. In a settled town, with Debug Mode on, compare the row with the capacity table in the town's debug panel; set `TARGET_MODE` in `config.lua` to `"unweighted"` to compare.
 5. Load a map with many towns and watch the frame rate.
