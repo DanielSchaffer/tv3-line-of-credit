@@ -33,7 +33,7 @@ Mods call `react.RegisterExtensionPoint0(getOwningModId(), "Name")` in their GUI
 
 ## `ReplaceRecipe` / `CallOriginalRecipe`
 
-Replacements only during `react-replacement-config` (`bootstrap_game.tl`). Must stay compatible. `CallOriginalRecipe` does not chain other mods' replacements.
+Replacements only during `react-replacement-config` (`bootstrap_game.tl`). Must stay compatible. `CallOriginalRecipe` does not chain other mods' replacements. Resource format and runtime behaviour: [towns.md](towns.md#replacing-a-recipe).
 
 ## Map editor
 

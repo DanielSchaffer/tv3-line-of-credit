@@ -4,6 +4,7 @@
 |------|----------|
 | [`api/`](api/README.md) | Generic Transport Fever 3 scripting and modding API reference |
 | [`line-of-credit/`](line-of-credit/README.md) | How the Line of Credit package (`mods/line-of-credit/`) uses those APIs |
+| [`town-rci/`](town-rci/README.md) | How the Town RCI Display package (`mods/town-rci/`) uses those APIs |
 
 **Sources for `api/`:** base game Teal in `base/content/*.zip`, stubs in `api/tealdef/api/*.d.tl` and `base/tealdef/**`. Items that still need a running game are marked **LIVE**.
 

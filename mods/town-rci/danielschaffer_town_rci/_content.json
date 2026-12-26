@@ -1,0 +1,9 @@
+{
+    "archives": null,
+    "files": [
+        "town_rci/config.lua",
+        "town_rci/demand.lua",
+        "town_rci/town_label.res.lua",
+        "town_rci/town_label.script.lua"
+    ]
+}

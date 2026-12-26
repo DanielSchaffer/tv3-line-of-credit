@@ -9,6 +9,8 @@ Guidance for coding agents working in this Transport Fever 3 mods monorepo.
 - **`docs/<mod-id>/`** — how that mod uses the APIs.
 - **`NOTES.md`** — engine findings for Line of Credit (journal categories, rank, ticks, saves, campaign, notifications). Items tagged **LIVE** still need checking in a running game.
 
+- **`mods/town-rci/`** — Town RCI Display. Read-only. Pure modules (`config.lua`, `demand.lua`) take no engine globals; only `town_label.script.lua` talks to the engine. Docs: `docs/town-rci/`. Tests: `lua5.2 mods/town-rci/tests/run.lua`.
+
 ## Sources of truth (Line of Credit)
 
 - **Engine findings:** [`NOTES.md`](NOTES.md)
