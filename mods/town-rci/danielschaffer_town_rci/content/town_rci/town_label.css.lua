@@ -82,7 +82,8 @@ function data()
   -- Bars: every column is 2 * bars.STEPS + 1 cells of the same size (script: bars.cells), so the geometry is the same
   -- for every value; a cell only changes colour. Plain backgroundColor, no image: the base game draws its 1 px
   -- separators the same way (content_card.css.lua, R::Component with size and backgroundColor), and a 9-slice image has
-  -- rounded edges and a minimum size of its own.
+  -- rounded edges and a minimum size of its own. The cells are BAR_WIDTH wide and centred (gravity) in a column
+  -- as wide as the middle line (LINE_WIDTH), which is the same for every value, so the line sticks out equally each side.
   local barWidth = bars.BAR_WIDTH
   a("R::TownRciHudIcon BoxLayout!rci-bar", {
     innerSpacing = { 0, 0 },
@@ -90,11 +91,13 @@ function data()
   })
   a("R::TownRciHudIcon R::Component!rci-cell", {
     size = { barWidth, bars.STEP_PX },
+    gravity = { 0.5, 0 },
     backgroundColor = colorDefault.Invisible,
   })
   -- Middle line: in the land-use colour, so R, C and I can be told apart where a bar is empty.
   a("R::TownRciHudIcon R::Component!rci-axis", {
-    size = { barWidth, bars.AXIS_PX },
+    size = { bars.LINE_WIDTH, bars.AXIS_PX },
+    gravity = { 0.5, 0 },
   })
   for key, color in pairs(colors) do
     a("R::TownRciHudIcon R::Component!rci-cell!rci-on-" .. key, { backgroundColor = color })

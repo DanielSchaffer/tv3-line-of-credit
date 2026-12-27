@@ -103,6 +103,11 @@ test("bars: up cells are filled next to the line and grow up, down cells grow do
   eq(B.cells(-B.STEPS)[2 * B.STEPS + 1], "on")
 end)
 
+test("bars: the middle line is wider than the bar, by the same amount on both sides", function()
+  assert(B.LINE_WIDTH > B.BAR_WIDTH)
+  eq((B.LINE_WIDTH - B.BAR_WIDTH) % 2, 0)
+end)
+
 test("bars: tooltip lists target, built and signed gap per land use", function()
   local t = B.tooltip({ 120, 50 }, { 100, 60 }, { "R", "C" })
   eq(t, "R: target 120, built 100, gap +20\nC: target 50, built 60, gap -10")
