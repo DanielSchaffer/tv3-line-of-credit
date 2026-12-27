@@ -27,11 +27,11 @@ How [`../town-rci/README.md`](../town-rci/README.md) ("Where it builds") uses th
 
 | Use | Call | Evidence |
 | --- | --- | --- |
-| Stops near a town centre | `findEntitiesInCircle(centre, 600, ComponentType.STATION)`, one town per sample | **game**: works for `STATION` (cost not timed) |
+| Stops near a town centre | `findEntitiesInCircle(centre, 1200, ComponentType.STATION)`, one town per sample | **game**: works for `STATION` at 500 m; 1200 m and the cost are not tested |
 | Position of a stop | `entity_util.getPosition(station)` (`base/tealdef/scripts/entity_util.d.tl`, the call the mod already uses for towns and buildings) | **files**; not tried on a station |
 | Lines of a stop | `lineSystem.getLineStopsForStation(station)` | **game** |
 | Does a line run | `LINE.stops` (two or more), `getLineVehicles(line)` with a vehicle whose `TRANSPORT_VEHICLE.userStopped` is false, and no `NO_PATH`, `ZERO_OR_ONE_STATION` or `INCOMPATIBLE_STATIONS` in `getLineProblems()` | stops, vehicles, `userStopped` read: **game**; `getLineProblems` works but returned no problem for any line, so no problem value was seen |
 | Local line | `LINE.vehicleInfo.transportModes` has `BUS`, `TRAM` or `ELECTRIC_TRAM` (always local); `TRAIN` or `ELECTRIC_TRAIN` only when `isLineStoppingInTown` is true for exactly one town | modes: **game** (bus, tram and train lines); `isLineStoppingInTown`: **game**; a line with some stops outside every town reads as one town: not tried |
-| Room on a line | `getLineCapacityUsages(line, false)[passengerCargoId]` as 1 - used / capacity | **game** |
-| Stop full | `calculateStationUsage(station).overflow > 0`, read only when `terminalCapacity > 0` | **game** |
+| Room on a line | `getLineCapacityUsages(line, false)[passengerCargoId]` as 1 - used / capacity; a line counts only when that capacity is above 0 | **game** (a freight line's reading was not tried) |
+| Stop full | `calculateStationUsage(station).overflow > 0`; a stop counts only when `terminalCapacity > 0` | **game** |
 | Stop removed | `api.engine.entityExists(station)` false | **files**; the game's `calculateStationUsage` raised an error for a removed stop (**game**), `entityExists` was not tried on one |

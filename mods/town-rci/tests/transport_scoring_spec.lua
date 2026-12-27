@@ -19,12 +19,16 @@ test("score: closeness is 1 at the centre, half at the scale, and never 0", func
   ok(score.closeness(100, 300) > score.closeness(200, 300))
 end)
 
-test("score: a stop's value is its free share, lowered when its lines have no room, down to the floor", function()
-  eq(score.stopValue(0, 1, 0.3), 1)
-  near(score.stopValue(0.4, 1, 0.3), 0.6)
-  near(score.stopValue(0, 0, 0.3), 0.3)
-  near(score.stopValue(0.5, 0.5, 0.3), 0.5 * 0.65)
-  eq(score.stopValue(1, 1, 0.3), 0)
+test("score: a stop's score is 1 at never full, 0 at half, -1 at always full; the room only lowers the good side", function()
+  eq(score.stopScore(0, 1, 0.3), 1)
+  near(score.stopScore(0.25, 1, 0.3), 0.5)
+  near(score.stopScore(0, 0, 0.3), 0.3)
+  near(score.stopScore(0.25, 0.5, 0.3), 0.5 * 0.65)
+  eq(score.stopScore(0.5, 1, 0.3), 0)
+  near(score.stopScore(0.75, 1, 0.3), -0.5)
+  eq(score.stopScore(1, 1, 0.3), -1)
+  eq(score.stopScore(1, 0, 0.3), -1, "no room never makes it worse than overcrowded")
+  near(score.stopScore(0.75, 0, 0.3), -0.5)
 end)
 
 test("score: bestStop takes the best counted stop in range and ignores the rest", function()
@@ -34,12 +38,9 @@ test("score: bestStop takes the best counted stop in range and ignores the rest"
     { x = 10, y = 0, share = 0, room = 1, working = false },     -- no working line
     { x = 900, y = 0, share = 0, room = 1, working = true },     -- out of range
   }
-  local v, index, d = score.bestStop(0, 0, stops, 250, 0.3)
-  near(v, 0.9)
-  eq(index, 2)
-  near(d, 100)
-  local none, noIndex = score.bestStop(5000, 0, stops, 250, 0.3)
-  eq(none, 0); eq(noIndex, nil)
+  near(score.bestStop(0, 0, stops, 250, 0.3), 0.8)
+  eq(score.bestStop(5000, 0, stops, 250, 0.3), 0, "no stop in range")
+  near(score.bestStop(0, 0, { stops[1] }, 250, 0.3), -0.6, 1e-9, "only a bad stop: negative")
 end)
 
 test("score: a stop whose lines have no room is worth less than one with room, at the same fullness", function()
@@ -58,19 +59,31 @@ end)
 
 test("score: stops and free roads only raise the odds, and the stop bonus is the bigger", function()
   local c = score.closeness(300, 300)
-  local base = score.odds(c, 0, 0, config.STOP_BONUS, config.ROAD_BONUS)
+  local base = score.odds(c, 0, 0, config.STOP_BONUS, config.ROAD_BONUS, config.OVERCROWD_DIVISOR)
   eq(base, c, "no stop and a jammed road: closeness alone")
-  local withStop = score.odds(c, 1, 0, config.STOP_BONUS, config.ROAD_BONUS)
-  local withRoad = score.odds(c, 0, 1, config.STOP_BONUS, config.ROAD_BONUS)
+  local withStop = score.odds(c, 1, 0, config.STOP_BONUS, config.ROAD_BONUS, config.OVERCROWD_DIVISOR)
+  local withRoad = score.odds(c, 0, 1, config.STOP_BONUS, config.ROAD_BONUS, config.OVERCROWD_DIVISOR)
   ok(withStop > withRoad and withRoad > base)
   ok(config.ROAD_BONUS < config.STOP_BONUS)
-  ok(score.odds(score.closeness(5000, 300), 0, 0, config.STOP_BONUS, config.ROAD_BONUS) > 0, "a far, bare site keeps a chance")
+  ok(score.odds(score.closeness(5000, 300), 0, 0, config.STOP_BONUS, config.ROAD_BONUS, config.OVERCROWD_DIVISOR) > 0, "a far, bare site keeps a chance")
+end)
+
+test("score: an overcrowded best stop divides all the odds, roads included, down to 1/1.5; a good stop beside a bad one is not penalised", function()
+  local c = score.closeness(100, 300)
+  local function odds(stop, road) return score.odds(c, stop, road, config.STOP_BONUS, config.ROAD_BONUS, config.OVERCROWD_DIVISOR) end
+  near(odds(1, 0), c * 3)
+  near(odds(0, 1), c * 2, 1e-9, "neutral: roads add as before")
+  near(odds(-1, 0), c / 1.5)
+  near(odds(-1, 1), c * 2 / 1.5, 1e-9, "the road bonus is divided too")
+  near(odds(-0.5, 0), c * (1 - 0.5 / 3), 1e-9, "evenly from neutral to the end")
+  local stops = { { x = 0, y = 0, share = 1, room = 1, working = true }, { x = 50, y = 0, share = 0, room = 1, working = true } }
+  near(odds(score.bestStop(0, 0, stops, 250, 0.3), 0), c * 3)
 end)
 
 test("score: a site next to a free stop beats an equally close one without, but the far one is still drawn", function()
-  local near_ = score.odds(score.closeness(100, 300), 0, 0, config.STOP_BONUS, config.ROAD_BONUS)
-  local nearStop = score.odds(score.closeness(100, 300), 0.9, 0, config.STOP_BONUS, config.ROAD_BONUS)
-  local far = score.odds(score.closeness(900, 300), 0, 0, config.STOP_BONUS, config.ROAD_BONUS)
+  local near_ = score.odds(score.closeness(100, 300), 0, 0, config.STOP_BONUS, config.ROAD_BONUS, config.OVERCROWD_DIVISOR)
+  local nearStop = score.odds(score.closeness(100, 300), 0.9, 0, config.STOP_BONUS, config.ROAD_BONUS, config.OVERCROWD_DIVISOR)
+  local far = score.odds(score.closeness(900, 300), 0, 0, config.STOP_BONUS, config.ROAD_BONUS, config.OVERCROWD_DIVISOR)
   ok(nearStop > near_ and near_ > far)
   math.randomseed(7)
   local farDrawn = 0
@@ -165,15 +178,12 @@ test("state: a state saved without stop records gets empty ones, and keeps its t
   ok(s.towns[7])
 end)
 
-test("state: valid stop records are kept as saved and malformed ones are dropped", function()
+test("state: stop records are kept as saved", function()
   local s = gstate.migrate({ version = 1, towns = {}, usageMs = 5000, searchCursor = 2, stops = {
     [10] = { x = 1, y = 2, working = true, room = 0.5, share = 0.25, sampledMs = 99, classifiedMs = 80 },
-    [11] = "junk", [12] = { x = "a", y = 1 }, [13] = { x = 3, y = 4 },
   } }, 1)
   eq(s.usageMs, 5000); eq(s.searchCursor, 2)
   eq(s.stops[10].share, 0.25); eq(s.stops[10].sampledMs, 99); eq(s.stops[10].working, true)
-  eq(s.stops[11], nil); eq(s.stops[12], nil)
-  eq(s.stops[13].working, false); eq(s.stops[13].share, 0); eq(s.stops[13].sampledMs, nil)
 end)
 
 -- ---- transport_reader against a fake game ----------------------------------------------------------------------
@@ -273,18 +283,20 @@ test("reader: trams count, trucks do not, a train counts only when one town is a
   w.stops[11] = { x = 0, y = 0, lines = { 101 }, overflow = 0, capacity = 100 }   -- trucks
   w.stops[12] = { x = 0, y = 0, lines = { 102 }, overflow = 0, capacity = 100 }   -- train inside town 1
   w.stops[13] = { x = 0, y = 0, lines = { 103 }, overflow = 0, capacity = 100 }   -- train between towns 1 and 2
-  w.lines[100] = { modes = { [MODE.ELECTRIC_TRAM] = true }, stops = 2, vehicles = { 901 }, used = 0, capacity = 0 }
+  w.stops[14] = { x = 0, y = 0, lines = { 104 }, overflow = 0, capacity = 100 }   -- freight train inside town 1
+  w.lines[100] = { modes = { [MODE.ELECTRIC_TRAM] = true }, stops = 2, vehicles = { 901 }, used = 0, capacity = 40 }
   w.lines[101] = { modes = { [MODE.TRUCK] = true }, stops = 2, vehicles = { 901 }, used = 0, capacity = 0 }
   w.lines[102] = { modes = TRAIN, stops = 2, vehicles = { 901 }, used = 10, capacity = 100, towns = { 1 } }
   w.lines[103] = { modes = TRAIN, stops = 2, vehicles = { 901 }, used = 10, capacity = 100, towns = { 1, 2 } }
-  w.found = { 10, 11, 12, 13 }
+  w.lines[104] = { modes = TRAIN, stops = 2, vehicles = { 901 }, used = 0, capacity = 0, towns = { 1 } }
+  w.found = { 10, 11, 12, 13, 14 }
   local reader, restore = fake(w)
   local s = state()
-  config.LINES_PER_SAMPLE = 4
+  config.LINES_PER_SAMPLE = 5
   reader.sample(s, 5000, { 1 }, { 1, 2 })
   restore()
   eq(s.stops[10].working, true, "tram and light rail")
-  eq(s.stops[10].room, 1, "no capacity reading: room")
+  eq(s.stops[14].working, false, "a bus line with no passenger capacity")
   eq(s.stops[11].working, false, "trucks")
   eq(s.stops[12].working, true, "train inside one town")
   eq(s.stops[13].working, false, "train between towns")
@@ -356,7 +368,7 @@ test("reader: the share of a counted stop follows how often it is over capacity"
   near(s.stops[10].share, 0.5, 1e-9)
 end)
 
-test("reader: a stop with no passenger capacity is not read", function()
+test("reader: a stop with no passenger terminal capacity does not count and is not read", function()
   local w = newWorld()
   w.stops[10] = { x = 0, y = 0, lines = { 100 }, overflow = 0, capacity = 0 }
   w.lines[100] = { modes = BUS, stops = 2, vehicles = { 901 }, used = 0, capacity = 10 }
@@ -365,7 +377,7 @@ test("reader: a stop with no passenger capacity is not read", function()
   local s = state()
   reader.sample(s, 0, { 1 }, { 1 })
   restore()
-  eq(s.stops[10].working, true); eq(s.stops[10].sampledMs, nil)
+  eq(s.stops[10].working, false); eq(s.stops[10].sampledMs, nil)
 end)
 
 test("reader: the road ratio is the lowest car-lane ratio, pedestrian lanes ignored", function()

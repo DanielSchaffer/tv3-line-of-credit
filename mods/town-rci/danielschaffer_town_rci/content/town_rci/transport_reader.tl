@@ -7,18 +7,23 @@ local entity_util = ug_require "::/scripts/entity_util.tl" as EntityUtil
 
 local M : TownTransportReader = {}
 
+-- TEST CODE (growth-measure only): milliseconds of the last sample's station search and getLineProblems call.
+local clock : function() : number = (os ~= nil and os.clock) or function() : number return 0 end
+M.timing = { searchMs = 0, found = 0, problemsMs = 0, classified = 0 }
+
 -- Line problems after which a line does not run (the rest are not treated as fatal).
 local FATAL_PROBLEMS <const> = { "NO_PATH", "ZERO_OR_ONE_STATION", "INCOMPATIBLE_STATIONS" }
 
 local record LineContext
   fatal : {integer : boolean}
   allTowns : {Engine.Entity}
-  rooms : {integer : number | boolean}   -- per line: its room, or false when it does not count
+  rooms : {integer : number}             -- per line: its room, or -1 when it does not count
 end
 
 local paxId : integer = nil
 
 local function fatalLines() : {integer : boolean}
+  local started = clock()
   local fatal : {integer : boolean} = {}
   local problem = api.type["enum"].LineProblem as {string : integer}
   for _, row in ipairs(api.engine.util.line.getLineProblems()) do
@@ -26,16 +31,17 @@ local function fatalLines() : {integer : boolean}
       if row[2] == problem[name] then fatal[row[1] as integer] = true end
     end
   end
+  M.timing.problemsMs = (clock() - started) * 1000
   return fatal
 end
 
--- A line's room for passengers (0 to 1) when it counts for a stop, else nil. It counts when it works (two stops, a
--- vehicle the player has not stopped, no fatal problem) and is local: buses and trams (light rail reads as tram) always,
--- trains only when one town is all it serves.
+-- A line's room for passengers (0 to 1) when it counts for a stop, else nil. It counts when it carries passengers (a
+-- passenger capacity above 0), works (two stops, a vehicle the player has not stopped, no fatal problem) and is local:
+-- buses and trams (light rail reads as tram) always, trains only when one town is all it serves.
 local function lineRoom(line : Engine.Entity, ctx : LineContext) : number | nil
   local cached = ctx.rooms[line as integer]
-  if cached ~= nil then return cached ~= false and cached as number or nil end
-  local result : number | boolean = false
+  if cached ~= nil then return cached >= 0 and cached or nil end
+  local result : number = -1
   local comp = api.engine.getComponent(line, api.type.ComponentType.LINE) as Engine.Component.Line
   local modes = comp.vehicleInfo.transportModes
   local mode = api.type["enum"].TransportMode
@@ -56,19 +62,20 @@ local function lineRoom(line : Engine.Entity, ctx : LineContext) : number | nil
       local_ = served == 1
     end
     if running and local_ then
-      result = 1
       local u = api.engine.util.line.getLineCapacityUsages(line, false)[paxId]
       if u ~= nil and u.capacity > 0 then result = math.max(0, math.min(1, 1 - u.used / u.capacity)) end
     end
   end
   ctx.rooms[line as integer] = result
-  return result ~= false and result as number or nil
+  return result >= 0 and result or nil
 end
 
--- Whether any counted line serves the stop, and the most room among them.
+-- Whether any counted line serves the stop, and the most room among them. A stop with no passenger terminal capacity
+-- (cargo only) does not count.
 local function classify(station : Engine.Entity, ctx : LineContext) : boolean, number
   local working = false
   local room : number = 0
+  if api.engine.util.station.calculateStationUsage(station).terminalCapacity <= 0 then return false, 0 end
   local seen : {integer : boolean} = {}
   for _, ls in ipairs(api.engine.system.lineSystem.getLineStopsForStation(station)) do
     local line = ls[1] as Engine.Entity
@@ -96,7 +103,11 @@ function M.sample(s : TownControlState, now : number, controlled : {Engine.Entit
     s.searchCursor = s.searchCursor % #controlled + 1
     local centre = entity_util.getPosition(controlled[s.searchCursor])
     if centre ~= nil then
-      for _, st in ipairs(api.engine.util.octree.findEntitiesInCircle(api.type.Vec2f.new(centre.x, centre.y), config.STOP_SEARCH_RADIUS, api.type.ComponentType.STATION)) do
+      local searchStarted = clock()
+      local found = api.engine.util.octree.findEntitiesInCircle(api.type.Vec2f.new(centre.x, centre.y), config.STOP_SEARCH_RADIUS, api.type.ComponentType.STATION)
+      M.timing.searchMs = (clock() - searchStarted) * 1000
+      M.timing.found = #found
+      for _, st in ipairs(found) do
         if s.stops[st as integer] == nil then
           local at = entity_util.getPosition(st)
           if at ~= nil then s.stops[st as integer] = { x = at.x, y = at.y, working = false, room = 0, share = 0 } end
@@ -107,6 +118,8 @@ function M.sample(s : TownControlState, now : number, controlled : {Engine.Entit
 
   -- Which stops have a counted line, a few per sample.
   local looking = usage.pickClassify(s.stops, now, config.LINES_RECHECK_MS, config.LINES_PER_SAMPLE)
+  M.timing.problemsMs = 0
+  M.timing.classified = #looking
   if #looking > 0 then
     local ctx : LineContext = { fatal = fatalLines(), allTowns = allTowns, rooms = {} }
     for _, id in ipairs(looking) do
@@ -115,11 +128,10 @@ function M.sample(s : TownControlState, now : number, controlled : {Engine.Entit
     end
   end
 
-  -- How full the counted stops are: over capacity (`overflow`) is full, as the stop readings showed. A stop with no
-  -- terminal capacity (cargo only) has no passenger room to judge.
+  -- How full the counted stops are: over capacity (`overflow`) is full, as the stop readings showed.
   for _, id in ipairs(usage.pickRead(s.stops, config.USAGE_READS_PER_SAMPLE)) do
     local u = api.engine.util.station.calculateStationUsage(id as Engine.Entity)
-    if u.terminalCapacity > 0 then usage.observe(s.stops[id], now, u.overflow > 0, config.USAGE_HALF_LIFE_MS) end
+    usage.observe(s.stops[id], now, u.overflow > 0, config.USAGE_HALF_LIFE_MS)
   end
 end
 
@@ -139,6 +151,26 @@ function M.roadRatio(edge : Engine.Entity) : number | nil
     end
   end
   return lowest
+end
+
+-- TEST CODE (growth-measure only): the lowest, fastest and mean speed ratio over the car lanes of a segment (nil when none).
+function M.roadLanes(edge : Engine.Entity) : number | nil, number | nil, number | nil
+  local network = api.engine.getComponent(edge, api.type.ComponentType.TRANSPORT_NETWORK) as Engine.Component.TransportNetwork
+  local car = api.type["enum"].TransportMode.CAR
+  local lowest, fastest : number | nil, number | nil = nil, nil
+  local sum, n : number, integer = 0, 0
+  for _, lane in ipairs(network.edges) do
+    if lane.transportModes[car] then
+      local limit = math.min(lane.speedLimit, lane.curveSpeedLimit)
+      if limit > 0 then
+        local ratio = lane.curSpeed / limit
+        if lowest == nil or ratio < lowest then lowest = ratio end
+        if fastest == nil or ratio > fastest then fastest = ratio end
+        sum = sum + ratio; n = n + 1
+      end
+    end
+  end
+  return lowest, fastest, n > 0 and sum / n or nil
 end
 
 return M

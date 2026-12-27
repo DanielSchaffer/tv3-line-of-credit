@@ -306,12 +306,46 @@ end
 
 -- TEST CODE (growth-measure only): what the last chooseSites saw, for the TGMEAS SITE lines.
 local clock : function() : number = (os ~= nil and os.clock) or function() : number return 0 end
-local lastSites : {{string : number}} = {}
+
+local record SiteInfo
+  x : number
+  y : number
+  dist : number
+  stop : integer       -- id of the best counted stop in range, 0 when none
+  stopScore : number
+  stopShare : number   -- its share of time full, -1 when none
+  low : number         -- lane speed ratios of the segment: lowest, fastest, mean (-1 when no car lane was read)
+  fast : number
+  mean : number
+  road : number
+  odds : number
+end
+
+-- A call whose result is not known yet: the SITE line is written at the town's next visit, when the buildings near the
+-- site are counted again (the command returns nothing).
+local record PendingSite
+  info : SiteInfo
+  average : number
+  among : integer
+  chooseMs : number
+  before : integer
+end
+
+local lastSites : {SiteInfo} = {}
 local lastAverage : number = 1
 local lastChooseMs : number = 0
+local pendingSites : {Engine.Entity : {PendingSite}} = {}
+
+-- Number of town buildings within NEAR_BUILDING_RADIUS of a point, -1 when the count failed.
+local function buildingsNear(x : number, y : number) : integer
+  local ok, n = pcall(function() : integer
+    return #api.engine.util.octree.findEntitiesInCircle(api.type.Vec2f.new(x, y), config.NEAR_BUILDING_RADIUS, api.type.ComponentType.TOWN_BUILDING)
+  end)
+  return ok and n or -1
+end
 
 -- Which of the candidate segments to build on: `wanted` of them, drawn by odds (site_score.tl): closeness to the town
--- centre, raised by the best counted stop nearby and by free-flowing roads. Every segment keeps some chance.
+-- centre, raised by the best counted stop nearby (lowered when it is overcrowded) and by free-flowing roads. Every segment keeps some chance.
 local function chooseSites(s : TownControlState, e : Engine.Entity, candidates : {integer}, wanted : integer) : {integer}
   local started = clock()
   local centre = entity_util.getPosition(e)
@@ -324,11 +358,22 @@ local function chooseSites(s : TownControlState, e : Engine.Entity, candidates :
   for i, id in ipairs(candidates) do
     local at = edgeMidpoint(id)
     local distance = math.sqrt((at.x - centre.x) ^ 2 + (at.y - centre.y) ^ 2)
-    local stopValue, stopIndex = score.bestStop(at.x, at.y, stops, config.STOP_RANGE_METRES, config.NO_ROOM_FACTOR)
-    local roadValue = score.roadValue(reader.roadRatio(id as Engine.Entity), config.FREE_FLOW_RATIO)
-    weights[i] = score.odds(score.closeness(distance, config.CLOSENESS_HALF_METRES), stopValue, roadValue, config.STOP_BONUS, config.ROAD_BONUS)
+    local stopScore = score.bestStop(at.x, at.y, stops, config.STOP_RANGE_METRES, config.NO_ROOM_FACTOR)
+    local low, fast, mean = reader.roadLanes(id as Engine.Entity)
+    local roadValue = score.roadValue(low, config.FREE_FLOW_RATIO)
+    weights[i] = score.odds(score.closeness(distance, config.CLOSENESS_HALF_METRES), stopScore, roadValue, config.STOP_BONUS, config.ROAD_BONUS, config.OVERCROWD_DIVISOR)
     total = total + weights[i]
-    lastSites[i] = { x = at.x, y = at.y, dist = distance, stop = stopIndex and stopIds[stopIndex] or 0, stopValue = stopValue, road = roadValue, odds = weights[i] }
+    -- The best stop in range, as bestStop chose it, for the log.
+    local bestId, bestShare : integer, number = 0, -1
+    local bestScore : number = nil
+    for k, rec in ipairs(stops) do
+      if rec.working and math.sqrt((rec.x - at.x) ^ 2 + (rec.y - at.y) ^ 2) <= config.STOP_RANGE_METRES then
+        local v = score.stopScore(rec.share, rec.room, config.NO_ROOM_FACTOR)
+        if bestScore == nil or v > bestScore then bestScore, bestId, bestShare = v, stopIds[k], rec.share end
+      end
+    end
+    lastSites[i] = { x = at.x, y = at.y, dist = distance, stop = bestId, stopScore = stopScore, stopShare = bestShare,
+      low = low or -1, fast = fast or -1, mean = mean or -1, road = roadValue, odds = weights[i] }
   end
   lastAverage = #candidates > 0 and total / #candidates or 1
   local picked = score.pick(weights, wanted, math.random)
@@ -336,12 +381,24 @@ local function chooseSites(s : TownControlState, e : Engine.Entity, candidates :
   return picked
 end
 
-local function logSite(e : Engine.Entity, index : integer)
+-- Remembers a call for its SITE line, with the buildings near the site now.
+local function noteSite(e : Engine.Entity, index : integer)
   local site = lastSites[index]
   if site == nil then return end
-  say(string.format("%s SITE town=%d at=(%.0f,%.0f) dist=%.0fm stop=%d stopWeight=%.2f road=%.2f odds=%.2fx of average (choosing among %d took %.2f ms)",
-    measure.PREFIX, e as integer, site.x, site.y, site.dist, site.stop, site.stopValue, site.road,
-    lastAverage > 0 and site.odds / lastAverage or 0, #lastSites, lastChooseMs))
+  pendingSites[e] = pendingSites[e] or {}
+  table.insert(pendingSites[e], { info = site, average = lastAverage, among = #lastSites, chooseMs = lastChooseMs, before = buildingsNear(site.x, site.y) })
+end
+
+-- Writes the SITE lines of the town's earlier calls: whether a building appeared near the site since the call.
+local function logSites(e : Engine.Entity)
+  for _, p in ipairs(pendingSites[e] or {}) do
+    local after = buildingsNear(p.info.x, p.info.y)
+    local added = (p.before >= 0 and after >= 0) and (after > p.before and "yes" or "no") or "unknown"
+    say(string.format("%s SITE town=%d at=(%.0f,%.0f) dist=%.0fm stop=%d stopScore=%.2f stopShare=%.2f lanes low=%.2f fast=%.2f mean=%.2f road=%.2f odds=%.2fx of average added=%s (buildings near %d -> %d; choosing among %d took %.2f ms)",
+      measure.PREFIX, e as integer, p.info.x, p.info.y, p.info.dist, p.info.stop, p.info.stopScore, p.info.stopShare,
+      p.info.low, p.info.fast, p.info.mean, p.info.road, p.average > 0 and p.info.odds / p.average or 0, added, p.before, after, p.among, p.chooseMs))
+  end
+  pendingSites[e] = nil
 end
 
 -- ---- experience ------------------------------------------------------------------------------------------------
@@ -393,6 +450,8 @@ local function visit(s : TownControlState, ctx : StepContext, e : Engine.Entity,
   local buildingList = ctx.buildings[e] or {}
   local buildingsNow = #buildingList
 
+  logSites(e)
+
   -- Did the last calls add buildings?
   if (entry.pendingCalls or 0) > 0 then
     local added, wasted = pace.settle(entry.pendingCalls, entry.buildingsAtCall, buildingsNow)
@@ -440,7 +499,7 @@ local function visit(s : TownControlState, ctx : StepContext, e : Engine.Entity,
     local at = edgeMidpoint(candidates[index])
     if at ~= nil then
       api.cmd.sendCommand(api.cmd.makeTownDevelopAtCmd(at, config.DEVELOP_STREETS, config.UPGRADE_BUILDINGS))
-      logSite(e, index)
+      noteSite(e, index)
       restoreInitial(e, entry.landUse, town.sizeFactors as {number})   -- each call resets the initial to what is built
       made = made + 1
     end
@@ -569,7 +628,10 @@ local function runStep(state : GameScriptState<TownControlState>, now : number)
       -- A failed reading must not give the towns back: the sites are then chosen with what was saved.
       local started = clock()
       local ok, err = pcall(function() : string reader.sample(s, now, controlled, all); return "" end)
-      say(string.format("%s USAGE sample of %d stops took %.2f ms", measure.PREFIX, (function() : integer local n = 0; for _ in pairs(s.stops) do n = n + 1 end; return n end)(), (clock() - started) * 1000))
+      local timing = reader.timing
+      say(string.format("%s USAGE sample of %d stops took %.2f ms (station search %.2f ms found %d; getLineProblems %.2f ms, %d lines classified)", measure.PREFIX,
+        (function() : integer local n = 0; for _ in pairs(s.stops) do n = n + 1 end; return n end)(), (clock() - started) * 1000,
+        timing.searchMs, timing.found, timing.problemsMs, timing.classified))
       if not ok then problem("usage", "reading stop usage failed: " .. tostring(err)) end
     end
   end

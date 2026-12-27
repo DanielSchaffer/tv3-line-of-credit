@@ -258,10 +258,11 @@ test("wiring: a failing stop reading is logged once and does not give the town b
 end)
 
 -- A visit: the town needs one building and three segments are candidates; the one next to a free stop is drawn most.
-test("wiring: a town builds more often on the segment next to a stop with room", function()
+-- Runs 300 steps with the given saved stops and returns the develop commands sent.
+local function visits(stops)
   local w = setup({ optionOn = true, towns = { [1] = false }, saved = { version = 1, usageMs = 1e9, towns = { [1] = entry({
     lastMs = 0, lastLogMs = 1e9, landUse = { 5, 5, 11 }, initial = { 5, 5, 11 },
-  }) }, stops = { [50] = { x = 300, y = 10, working = true, room = 1, share = 0, classifiedMs = 0, sampledMs = 0 } } } })
+  }) }, stops = stops } })
   withStopApi(w)
   local ids = { [201] = { x = 300, y = 0 }, [202] = { x = -300, y = 0 }, [203] = { x = 0, y = 300 } }
   local COMP = _G.api.type.ComponentType
@@ -287,10 +288,27 @@ test("wiring: a town builds more often on the segment next to a stop with room",
   _G.api.cmd.sendCommand = function(cmd) if cmd.kind == "develop" then at[#at + 1] = cmd else realSend(cmd) end end
   math.randomseed(11)
   for _ = 1, 300 do w.step() end
-  local atStop = 0
-  for _, c in ipairs(at) do if c.x == 300 then atStop = atStop + 1 end end
-  ok(#at >= 250, "it kept building: " .. #at)
-  ok(atStop / #at > 0.45, "next to the stop " .. atStop .. " of " .. #at)
-  ok(atStop / #at < 0.8, "the other segments were still drawn")
   w.restore()
+  return at
+end
+
+local function share(at, x)
+  local n = 0
+  for _, c in ipairs(at) do if c.x == x then n = n + 1 end end
+  return n / #at
+end
+
+test("wiring: a town builds more often on the segment next to a stop with room, and as many times as without scoring", function()
+  local at = visits({ [50] = { x = 300, y = 10, working = true, room = 1, share = 0, classifiedMs = 0, sampledMs = 0 } })
+  ok(#at >= 250, "it kept building: " .. #at)
+  ok(share(at, 300) > 0.45, "next to the stop " .. share(at, 300))
+  ok(share(at, 300) < 0.8, "the other segments were still drawn")
+  eq(#visits({}), #at, "the number of calls does not depend on the scoring")
+end)
+
+test("wiring: a town builds less often next to an overcrowded stop than next to none, and still builds there", function()
+  local none = share(visits({}), 300)
+  local full = share(visits({ [50] = { x = 300, y = 10, working = true, room = 1, share = 1, classifiedMs = 0, sampledMs = 0 } }), 300)
+  ok(full < none, "full stop " .. full .. ", none " .. none)
+  ok(full > 0.1, "not ruled out: " .. full)
 end)
