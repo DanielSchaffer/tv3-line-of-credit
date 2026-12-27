@@ -4,7 +4,7 @@ local test, ok, eq = T.test, T.ok, T.eq
 
 local here = (arg and arg[0] and arg[0]:match("^(.*[/\\])")) or "./"
 local dir = here .. "../danielschaffer_town_rci/content/town_rci/"
-local PURE = { "config.tl", "demand.tl" }
+local PURE = { "config.tl", "demand.tl", "label_layout.tl" }
 
 local function read(name)
   local f = assert(io.open(dir .. name, "r"))

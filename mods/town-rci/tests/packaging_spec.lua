@@ -60,8 +60,3 @@ test("packaging: every <modId>::/ path in the scripts resolves to a mod file", f
   p:close()
   ok(count > 0, "found no mod paths to check")
 end)
-
-test("styles: the tab never overlaps the label (a negative spacing covers the name when development is off)", function()
-  local css = read(contentDir .. "town_rci/town_label.css.lua")
-  ok(not css:match("innerSpacing%s*=%s*{[^}]*%-"), "negative innerSpacing in town_label.css.lua")
-end)

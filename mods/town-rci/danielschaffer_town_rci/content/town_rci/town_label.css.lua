@@ -1,5 +1,6 @@
 local ssu = require "::/gui/main/stylesheetutil.lua"
 local color_util = require "::/gui/main/color_util.tl"
+local layout = require "danielschaffer_town_rci::/town_rci/label_layout.tl"
 
 function data()
   local result = {}
@@ -47,17 +48,25 @@ function data()
     visibility = "none",
   })
 
-  -- The tab sits flush under the label, with no overlap. The label is 3 px shorter when the town's development
-  -- is off (no growth bar), so any fixed overlap would cover its text.
-  a("R::TownRciHudIcon BoxLayout!rci-wrapper", {
-    innerSpacing = { 0, 0 },
-  })
+  -- The tab's top edge is pulled up under the label's bottom edge (negative innerSpacing of the wrapper), so the
+  -- surface image's rounded top corners are hidden inside the label body. The label is shorter without the growth bar,
+  -- so there is one overlap (and a matching spacer inside the tab) per variant; see label_layout.tl.
+  for _, developmentActive in ipairs({ true, false }) do
+    local suffix = layout.suffix(developmentActive)
+    local overlap = layout.tabOverlap(developmentActive)
+    a("R::TownRciHudIcon BoxLayout!rci-wrapper!rci-" .. suffix, {
+      innerSpacing = { 0, -overlap },
+    })
+    a("R::TownRciHudIcon R::Component!rci-tab-spacer!rci-" .. suffix, {
+      size = { -1, overlap },
+    })
+  end
 
   -- Same surface and colour as the town label, centred under it.
   a("R::TownRciHudIcon R::Component!rci-tab", {
     gravity = { 0.5, 0 },
     innerSpacing = { 0, 0 },
-    padding = { 4, 8, 6, 8 },
+    padding = { 3, 8, 7, 8 },
     backgroundImage1 = {
       fileName = "::/gui/builtin/button/default_surface.tga",
       horizontal = { 0, 9, 21, 30 },

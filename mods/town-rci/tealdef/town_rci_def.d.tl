@@ -20,3 +20,12 @@ global record TownRciDemand
 	select : function(mode : string, compare : boolean, builtPerType : {{integer}}, getWeighted : function() : {{integer}}, getUnweighted : function() : {{integer}}) : TownRciDemand.Result
 	texts : function(demand : {integer}, other : {integer}) : {string}
 end
+
+global record TownRciLabelLayout
+	OVERLAP_WITH_GROWTH_BAR : integer
+	GROWTH_BAR_SPACE : integer
+	SUFFIX_GROWTH_BAR : string
+	SUFFIX_NO_GROWTH_BAR : string
+	tabOverlap : function(developmentActive : boolean) : integer
+	suffix : function(developmentActive : boolean) : string
+end
