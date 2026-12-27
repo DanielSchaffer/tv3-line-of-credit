@@ -35,6 +35,8 @@ global record TownRciBars
 	MET_BELOW_CAPACITY : integer
 	STEPS : integer
 	STEP_PX : integer
+	BAR_WIDTH : integer
+	AXIS_PX : integer
 	fraction : function(target : integer, built : integer) : number
 	steps : function(target : integer, built : integer) : integer
 	allSteps : function(targets : {integer}, built : {integer}) : {integer}
