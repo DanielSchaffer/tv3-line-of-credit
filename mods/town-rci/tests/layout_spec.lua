@@ -14,3 +14,18 @@ test("layout: the overlap is never negative and the variants have distinct style
   ok(L.tabOverlap(false) >= 0)
   ok(L.suffix(true) ~= L.suffix(false))
 end)
+
+test("layout: pills are round for 1 digit, barely wider for 2, and grow with the text up to 4 digits and a minus sign", function()
+  eq(L.pillWidth("7"), L.PILL_HEIGHT)
+  ok(L.pillWidth("42") <= L.PILL_HEIGHT + 2)
+  ok(L.pillWidth("131") > L.PILL_HEIGHT)
+  ok(L.pillWidth("-131") > L.pillWidth("131"))
+  ok(L.pillWidth("1000") > L.pillWidth("999"))
+  eq(L.pillWidth(""), L.PILL_HEIGHT)
+end)
+
+test("layout: width classes are bounded by PILL_MAX_CHARS", function()
+  eq(L.pillWidthClass("131"), "rci-pill-w3")
+  eq(L.pillWidthClass(("9"):rep(40)), "rci-pill-w" .. L.PILL_MAX_CHARS)
+  eq(L.pillWidth(("9"):rep(40)), L.pillWidth(("9"):rep(L.PILL_MAX_CHARS)))
+end)

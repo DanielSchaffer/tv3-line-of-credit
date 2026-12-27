@@ -1,3 +1,4 @@
 .luarocks/
 .build/
 .worktrees/
+.validate-logs/
