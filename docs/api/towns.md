@@ -1,0 +1,55 @@
+# Towns: capacity targets and the town label
+
+Evidence tags: **files** = read from shipped sources and stubs, not yet run; **game** = tested in a running game.
+
+## Town building capacity (GUI-callable)
+
+| Call | Returns | Evidence |
+|------|---------|----------|
+| `api.engine.util.town.computeWeightedTargetTownBuildingCapacityPerType(town)` | target capacity, weighted | files (`api/engine/util.d.tl:616`) |
+| `api.engine.util.town.computeUnweightedTargetTownBuildingCapacityPerType(town)` | target capacity, unweighted | files (`:620`) |
+| `api.engine.util.town.computeActualTownBuildingCapacityPerType(town)` | built capacity | files (`:624`) |
+| `api.engine.util.town.getTownCapacityUsage(town)` | capacity usage per land use | files (`:643`) |
+
+- Shape of the three `compute*` results: `{landUse -> {level -> integer}}`, with land use 1..3 = residential, commercial, industrial and level 1..4. **files** (the entity debug panel indexes `[landUseType 1..3][level 1..4]`, `gui/debug_panel/make_entity_debug_panel.tl:522-545`; the stubs declare four entries per row).
+- The GUI Lua state can call the three `compute*` functions from a recipe. **game** (2026-12-26: a town label showed values from them; the debug panel also does, **files**)
+- Weighted and unweighted demand (target minus built) were identical in every town checked: Bootle (2423 people) 0/2/6, Olney (180) 1/2/0 and Shrewsbury (927) 3/7/3 for R/C/I. Whether they ever differ, for example with custom distribution weights, is **LIVE**. **game** (2026-12-26)
+- The gap was small relative to population (0 to 7 against 180 to 2423 people), including in a town the game marks Stagnant. Values are capacity (people or jobs), not building counts. **game**
+- Cost per call across many towns is unknown. **LIVE**
+
+## Town label (`TownHudIcon`)
+
+- `TownHudIcon` is a recipe taking `(params : HudIconParam, showGrowth, showCargo)` (`gui/main/town_hud_react_util.tl`). It returns a `BoxLayout` holding one `HudIconChildConfig`. Name, population and growth bar share one box; cargo icons sit on the name's row. **files**
+- Callers: `HudIconMasterBase` (`gui/main/hud_icon_toolbox.tl`) and the station/terminal icon, both as `town_hud_react_util.TownHudIcon(param, true, true)`. They place it, together with other hud children, inside a `BoxLayout`, so a nested `HudIconChildConfig` is an existing pattern. **files**
+- Wrapping it in a vertical `BoxLayout` with a second `HudIconChildConfig` row below renders: name, population and cargo icons stay as before and the row appears under them. **game**
+- It refreshes its own state every 0.5 s via `engine_react_util.useStepStateTimer`. **files**
+
+## Replacing a recipe
+
+- A mod ships a resource `type = "react-replacement-config"`, `data = { filePath = "<modId>::/<script>", doReplaceFn = "<fn>", order = <n> }`. `bootstrap_game.tl` loads every such resource, sorts by `order`, and calls `doReplaceFn(replacementApi)`. **files**
+- `replacementApi.ReplaceRecipe(original, replacement)` swaps the recipe globally; it is ignored with a warning once recipe execution has started. **files** (`react.lua` `GloballyReplaceRecipeBeforeInitInternal`)
+- `react.CallOriginalRecipe(recipe, ...)` runs the original recipe function with the given arguments. It is variadic at runtime, so it works for three-argument recipes even though the stubs only declare overloads up to two arguments. **game** for `TownHudIcon` with three arguments; the rest **files**. It refuses builtins (such as `BoxLayout`), not ordinary recipes. **files** (`react.lua`, `base/tealdef/scripts/react.d.tl:283-288`)
+- It calls the original function directly, so it skips every replacement, including other mods'. Two mods replacing the same recipe: the last in `order` wins and the other's changes vanish. **files**
+- The replacement recipe must be registered with `react.RegisterRecipe(uniqueName, fn)` at script load. **files** (same pattern as the earnings plugin)
+
+## Loading modules from a mod
+
+- A `react-replacement-config` resource under the mod's `content/` is discovered, and its `doReplaceFn` is called at startup. **game** (2026-12-26 log: the mod's `town_label.script@doReplace` ran)
+- `ug_require "<modId>::/path/file.lua"` loads a mod file from a Lua script, and `ug_require "::/gui/main/…"` loads base files. **game** (same run: the script loaded the mod's `config.lua` and `demand.lua` and the base GUI modules)
+- `require` and `ug_require` are the same function. It resolves a path only when it ends in `.lua` or `.tl`, relative to the requiring file or as `<modId>::/…`. **files** (`base/init.lua`; `package.searchers` is replaced by this one searcher)
+- A dotted name such as `require "town_rci.config"` is not resolved and fails at load with `module '…' not found`. **game** (that crash)
+- Shared state between files: use full `.lua` paths; a module should not rely on `package.path`. **files**
+- A `*.script.lua` or `*.res.lua` file is a data file: it must define `function data() return {...} end`. The engine calls `data()` and uses the returned table as the module, so `doReplaceFn` is a field of that table. A top-level `return M` fails at startup with `function data() not defined`. **game** (that crash); the base `.script.lua` files all follow this shape (**files**). Top-level `ug_require` calls above `data()` are fine. **files**
+- `.script.tl` files differ: they return the module table. **files** (`game_bar_display_earnings.script.tl`)
+
+## Styling a mod's recipe
+
+- A `*.css.lua` file is a data file like `*.res.lua`: `function data()` builds a rule list with `ssu = require "::/gui/main/stylesheetutil.lua"` and `ssu.makeAdder(result)`. Rules select a recipe as `R::<RecipeName>`, a class as `!<class>` and a child as `<Element>`. **files** (`hud_icon_master.css.lua`, `game_bar_display_earnings.css.lua`)
+- Whether a mod's `.css.lua` is loaded without a registering resource (the base earnings plugin keeps one beside its `.res.lua`) is **LIVE**.
+- Properties used by base rules: `color` (text), `backgroundColor1`, `backgroundImage1 = {fileName, horizontal, vertical}` (9-slice, tinted by `backgroundColor1`), `padding`, `innerSpacing`, `gravity`, `fontWeight` (`"Regular"`, `"Medium"`, `"Bold"`, `"MonoRegular"`), `visibility = "none"`. Colours are `{r, g, b, a}` floats in 0..1. **files**
+- Spacing properties: `padding` (inside the element; the town label itself uses negative values), `margin` (used by base table rules), `outerSpacing`, `innerSpacing` (gap between a layout's children, `{x, y}`) and `size = {w, h}` (`-1` = fill). Base rules such as `{8, 12, 8, 12}` suggest the order top, right, bottom, left. **files**
+- `textAlignment = {x, y}` (0..1) centres text inside a fixed `size`. **files**
+- Base style rules are keyed on the recipe name (`R::TownHudIcon …`). The original runs inside the replacement recipe, so its content rules do not match unless repeated under the replacement's name. Whether that explains the changed label padding is **LIVE**.
+- A 9-slice surface (`default_surface.tga`) rounds all four corners; there is no bottom-only variant among the base images found. **files**
+- A negative `innerSpacing` on a wrapper to overlap two children is **LIVE**.
+- `HudIconManager::Button!hud-lod-far` marks the zoomed-out level, where base rules hide the town population. **files**

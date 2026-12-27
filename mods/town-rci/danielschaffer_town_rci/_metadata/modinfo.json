@@ -1,0 +1,15 @@
+{
+    "authors": [
+        {
+            "name": "Daniel Schaffer",
+            "role": "CREATOR"
+        }
+    ],
+    "description": "Shows residential, commercial and industrial demand (target minus built capacity) under each town's floating label. Read-only.",
+    "name": "Town RCI Display",
+    "summary": "RCI demand row on town labels",
+    "tags": [
+        "Script Mod"
+    ],
+    "url": ""
+}

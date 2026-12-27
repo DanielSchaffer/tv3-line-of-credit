@@ -1,0 +1,45 @@
+local D = require "town_rci.demand"
+local C = require "town_rci.config"
+local test, eq = T.test, T.eq
+
+-- {landUse -> {level -> capacity}}
+local function perType(r, c, i) return { r, c, i } end
+
+test("demand: totals sum the levels of each land use", function()
+  local t = D.totals(perType({ 1, 2, 3, 4 }, { 10, 0, 0, 0 }, { 0, 0, 0, 5 }))
+  eq(t[1], 10); eq(t[2], 10); eq(t[3], 5)
+end)
+
+test("demand: target minus built per land use", function()
+  local d = D.demand(perType({ 10, 10, 0, 0 }, { 5, 0, 0, 0 }, { 0, 0, 0, 0 }),
+    perType({ 4, 6, 0, 0 }, { 5, 0, 0, 0 }, { 2, 0, 0, 0 }))
+  eq(d[1], 10); eq(d[2], 0); eq(d[3], -2)
+end)
+
+test("demand: missing levels and land uses count as zero", function()
+  local d = D.demand(perType({ 3 }, nil, nil), perType({}, nil, nil))
+  eq(d[1], 3); eq(d[2], 0); eq(d[3], 0)
+end)
+
+test("demand: does not mutate its inputs", function()
+  local target, built = perType({ 1, 1, 1, 1 }, { 2 }, { 3 }), perType({ 1 }, { 1 }, { 1 })
+  D.demand(target, built)
+  eq(target[1][4], 1); eq(built[2][1], 1)
+end)
+
+test("demand: texts are one string per land use", function()
+  local x = D.texts({ 120, 45, -3 })
+  eq(x[1], "120"); eq(x[2], "45"); eq(x[3], "-3")
+end)
+
+test("demand: texts with the other target are demand/other", function()
+  local x = D.texts({ 2, 4, 3 }, { 9, -1, 0 })
+  eq(x[1], "2/9"); eq(x[2], "4/-1"); eq(x[3], "3/0")
+end)
+
+test("config: debug compare is off by default", function() eq(C.DEBUG_COMPARE, false) end)
+
+test("config: target mode is weighted or unweighted", function()
+  T.ok(C.TARGET_MODE == "weighted" or C.TARGET_MODE == "unweighted")
+  T.ok(C.REFRESH_SECONDS > 0)
+end)

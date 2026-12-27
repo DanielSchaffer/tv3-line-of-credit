@@ -27,6 +27,10 @@ Status: the package contains the money ledger and its tests. It doesn't yet cont
 
 LoC docs: [`docs/line-of-credit/`](docs/line-of-credit/README.md). Engine findings: [`NOTES.md`](NOTES.md).
 
+### Town RCI Display (`mods/town-rci/`)
+
+A read-only script mod that shows residential, commercial and industrial demand (target capacity minus built capacity) as a row of colour-coded pills under each town's floating label. It does not change town behaviour. Settings are constants in `config.lua`. Docs: [`docs/town-rci/`](docs/town-rci/README.md).
+
 ## Repository layout
 
 ```
@@ -39,10 +43,15 @@ mods/
     tests/
       run.lua                          dependency-free test runner
       *_spec.lua                       specs for the pure modules
+  town-rci/                            Town RCI Display package
+    danielschaffer_town_rci/           game mod folder (modId)
+      content/town_rci/                config.lua, demand.lua (pure); town_label.script.lua, town_label.res.lua (engine)
+    tests/                             runner and specs
 docs/
   api/                                 shared generic TF3 API reference
+  town-rci/                            Town RCI Display engine integration
   line-of-credit/                      LoC-specific engine integration and packaging
-.github/workflows/test.yml             CI: LoC Lua tests on 5.2, 5.1 and LuaJIT
+.github/workflows/test.yml             CI: Lua tests of both mods on 5.2, 5.1 and LuaJIT
 AGENTS.md                              guidance for coding agents and contributors
 NOTES.md                               engine findings for the LoC mod
 ```
@@ -54,6 +63,8 @@ Install Lua 5.2 (for example `sudo apt-get install lua5.2`), then from the repos
 ```bash
 lua5.2 mods/line-of-credit/tests/run.lua
 ```
+
+Town RCI Display: `lua5.2 mods/town-rci/tests/run.lua`.
 
 The suite also runs on `lua5.1` and `luajit`. The runner needs no other dependencies. It prints one line per spec and exits non-zero if any spec fails.
 
@@ -70,3 +81,11 @@ The suite also runs on `lua5.1` and `luajit`. The runner needs no other dependen
 3. Click **Upload**. The game validates the mod, may build PS5/Xbox versions, and then writes `_metadata/mod.io_fileid.txt`. Commit that file.
 4. For updates, increment `revision` in `mod.json` and add a changelog message.
 5. Upload as hidden/private first, test by subscribing from a clean profile, and then make the mod public.
+
+## Installing and testing Town RCI Display in game
+
+1. Copy `mods/town-rci/danielschaffer_town_rci/` into the game's staging area (see Publishing above).
+2. Enable **Town RCI Display** for a save and load it.
+3. Check that each town label shows three pills below the name (green residential, blue commercial, amber industrial, bold white values), centred, and that they scale with zoom.
+4. In a settled town, with Debug Mode on, compare the row with the capacity table in the town's debug panel; set `TARGET_MODE` in `config.lua` to `"unweighted"` to compare.
+5. Load a map with many towns and watch the frame rate.
