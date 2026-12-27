@@ -10,12 +10,12 @@ local target = ug_require "danielschaffer_town_rci::/town_rci/town_target.tl" as
 local xp = ug_require "danielschaffer_town_rci::/town_rci/xp.tl" as TownXp
 local pace = ug_require "danielschaffer_town_rci::/town_rci/pace.tl" as TownPace
 local roads = ug_require "danielschaffer_town_rci::/town_rci/roads.tl" as TownRoads
+local score = ug_require "danielschaffer_town_rci::/town_rci/site_score.tl" as TownSiteScore
+local reader = ug_require "danielschaffer_town_rci::/town_rci/transport_reader.tl" as TownTransportReader
 local gstate = ug_require "danielschaffer_town_rci::/town_rci/growth_state.tl" as TownControlStateLogic
 local glog = ug_require "danielschaffer_town_rci::/town_rci/growth_log.tl" as TownControlLog
 local measure = ug_require "danielschaffer_town_rci::/town_rci/growth_measure.tl" as TownMeasureLogic
 local demand = ug_require "danielschaffer_town_rci::/town_rci/demand.tl" as TownRciDemand
--- TEST CODE (transport probe): logging only.
-local probe = ug_require "danielschaffer_town_rci::/town_rci/transport_probe.tl" as TransportProbe
 local entity_util = ug_require "::/scripts/entity_util.tl" as EntityUtil
 local town_util = ug_require "::/game_mechanics/towns/town_util.tl" as TownUtil
 local town_cargo_util = ug_require "::/game_mechanics/towns/town_cargo_util.tl" as TownCargoUtil
@@ -33,6 +33,7 @@ local tierByCargo : {integer : integer} = {}
 local reported : {string : boolean} = {}
 local ticks = 0
 local optionLabel = "?"
+local usageFromMs : number = nil   -- no stop readings before this game time (a minute after the first step of this copy)
 
 local function say(text : string)
   print(text)
@@ -303,6 +304,46 @@ local function edgeMidpoint(id : integer) : Vec2f
   return api.type.Vec2f.new((base.position0.x + base.position1.x) / 2, (base.position0.y + base.position1.y) / 2)
 end
 
+-- TEST CODE (growth-measure only): what the last chooseSites saw, for the TGMEAS SITE lines.
+local clock : function() : number = (os ~= nil and os.clock) or function() : number return 0 end
+local lastSites : {{string : number}} = {}
+local lastAverage : number = 1
+local lastChooseMs : number = 0
+
+-- Which of the candidate segments to build on: `wanted` of them, drawn by odds (site_score.tl): closeness to the town
+-- centre, raised by the best counted stop nearby and by free-flowing roads. Every segment keeps some chance.
+local function chooseSites(s : TownControlState, e : Engine.Entity, candidates : {integer}, wanted : integer) : {integer}
+  local started = clock()
+  local centre = entity_util.getPosition(e)
+  local stops : {TownStopRecord} = {}
+  local stopIds : {integer} = {}
+  for id, rec in pairs(s.stops) do stops[#stops + 1] = rec; stopIds[#stops] = id end
+  local weights : {number} = {}
+  local total : number = 0
+  lastSites = {}
+  for i, id in ipairs(candidates) do
+    local at = edgeMidpoint(id)
+    local distance = math.sqrt((at.x - centre.x) ^ 2 + (at.y - centre.y) ^ 2)
+    local stopValue, stopIndex = score.bestStop(at.x, at.y, stops, config.STOP_RANGE_METRES, config.NO_ROOM_FACTOR)
+    local roadValue = score.roadValue(reader.roadRatio(id as Engine.Entity), config.FREE_FLOW_RATIO)
+    weights[i] = score.odds(score.closeness(distance, config.CLOSENESS_HALF_METRES), stopValue, roadValue, config.STOP_BONUS, config.ROAD_BONUS)
+    total = total + weights[i]
+    lastSites[i] = { x = at.x, y = at.y, dist = distance, stop = stopIndex and stopIds[stopIndex] or 0, stopValue = stopValue, road = roadValue, odds = weights[i] }
+  end
+  lastAverage = #candidates > 0 and total / #candidates or 1
+  local picked = score.pick(weights, wanted, math.random)
+  lastChooseMs = (clock() - started) * 1000
+  return picked
+end
+
+local function logSite(e : Engine.Entity, index : integer)
+  local site = lastSites[index]
+  if site == nil then return end
+  say(string.format("%s SITE town=%d at=(%.0f,%.0f) dist=%.0fm stop=%d stopWeight=%.2f road=%.2f odds=%.2fx of average (choosing among %d took %.2f ms)",
+    measure.PREFIX, e as integer, site.x, site.y, site.dist, site.stop, site.stopValue, site.road,
+    lastAverage > 0 and site.odds / lastAverage or 0, #lastSites, lastChooseMs))
+end
+
 -- ---- experience ------------------------------------------------------------------------------------------------
 
 -- Passes on the experience worked out since the last visit, after checking that the last pass-on arrived.
@@ -394,13 +435,12 @@ local function visit(s : TownControlState, ctx : StepContext, e : Engine.Entity,
   if wanted <= 0 then return end
 
   local candidates = candidateEdges(ctx, e, entry)
-  local picks, cursor = pace.pickBatch(#candidates, entry.pickCursor, wanted)
-  entry.pickCursor = cursor
   local made = 0
-  for _, index in ipairs(picks) do
+  for _, index in ipairs(chooseSites(s, e, candidates, wanted)) do
     local at = edgeMidpoint(candidates[index])
     if at ~= nil then
       api.cmd.sendCommand(api.cmd.makeTownDevelopAtCmd(at, config.DEVELOP_STREETS, config.UPGRADE_BUILDINGS))
+      logSite(e, index)
       restoreInitial(e, entry.landUse, town.sizeFactors as {number})   -- each call resets the initial to what is built
       made = made + 1
     end
@@ -499,7 +539,7 @@ local function runStep(state : GameScriptState<TownControlState>, now : number)
     if s.towns[e] == nil and town.developmentActive then
       s.towns[e] = {
         initial = copyNumbers(town.initialLandUseCapacities as {number}), landUse = currentLandUse(town), takenAtMs = now, confirmedOff = false,
-        xpPending = 0, xpCarry = 0, xpMisses = 0, seedCursor = 0, pickCursor = 0, pendingCalls = 0, buildingsAtCall = 0,
+        xpPending = 0, xpCarry = 0, xpMisses = 0, seedCursor = 0, pendingCalls = 0, buildingsAtCall = 0,
         calls = 0, added = 0, empty = 0, streak = 0, noRoad = 0, lastLogMs = now,
       }
       taken[#taken + 1] = e
@@ -510,6 +550,27 @@ local function runStep(state : GameScriptState<TownControlState>, now : number)
     for _, e in ipairs(taken) do
       trace("takeover-before", e, s.towns[e])
       sendDevelopment(e, false)
+    end
+  end
+
+  -- Stop usage, sampled by whichever copy of the script finds it due (the gate is in the saved state).
+  usageFromMs = usageFromMs or now + config.USAGE_SKIP_MS
+  if now >= usageFromMs and now - s.usageMs >= config.USAGE_SAMPLE_MS then
+    local controlled : {Engine.Entity} = {}
+    for e, entry in pairs(s.towns) do
+      if entry.confirmedOff then controlled[#controlled + 1] = e end
+    end
+    if #controlled > 0 then
+      table.sort(controlled, function(a : Engine.Entity, b : Engine.Entity) : boolean return (a as integer) < (b as integer) end)
+      s.usageMs = now
+      state:set(s)
+      local all : {Engine.Entity} = {}
+      for e, _ in pairs(towns) do all[#all + 1] = e end
+      -- A failed reading must not give the towns back: the sites are then chosen with what was saved.
+      local started = clock()
+      local ok, err = pcall(function() : string reader.sample(s, now, controlled, all); return "" end)
+      say(string.format("%s USAGE sample of %d stops took %.2f ms", measure.PREFIX, (function() : integer local n = 0; for _ in pairs(s.stops) do n = n + 1 end; return n end)(), (clock() - started) * 1000))
+      if not ok then problem("usage", "reading stop usage failed: " .. tostring(err)) end
     end
   end
 
@@ -756,7 +817,6 @@ end
 
 local ret : GameScript<TownControlState> = {
   update = function(_userParams : table, state : GameScriptState<TownControlState>, dt : number) : any
-    probe.tick(dt, state)
     if not stopped then subscribe(state) end
     if dt == 0.0 then return end
     ticks = ticks + 1

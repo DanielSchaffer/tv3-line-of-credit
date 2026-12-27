@@ -68,6 +68,10 @@ global record Engine
 			vehicleInfo : LineVehicleInfo
 		end
 
+		record TransportVehicle
+			userStopped : boolean
+		end
+
 		record Name
 			name : string
 		end

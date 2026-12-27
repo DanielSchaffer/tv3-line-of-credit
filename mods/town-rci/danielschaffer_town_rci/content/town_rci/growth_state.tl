@@ -6,12 +6,12 @@
 local M : TownControlStateLogic = {}
 
 local ENTRY_DEFAULTS : {string : number} = {
-  takenAtMs = 0, lastMs = 0, xpPending = 0, xpCarry = 0, xpMisses = 0, seedCursor = 0, pickCursor = 0,
+  takenAtMs = 0, lastMs = 0, xpPending = 0, xpCarry = 0, xpMisses = 0, seedCursor = 0,
   pendingCalls = 0, buildingsAtCall = 0, calls = 0, added = 0, empty = 0, streak = 0, noRoad = 0, lastLogMs = 0,
 }
 
 function M.fresh(version : integer) : TownControlState
-  return { version = version, towns = {}, topUpBroken = false }
+  return { version = version, towns = {}, stops = {}, usageMs = 0, searchCursor = 0, topUpBroken = false }
 end
 
 -- The state at `current`. A missing state is fresh; any other state, whatever its version, keeps its towns, so a
@@ -20,6 +20,21 @@ function M.migrate(s : TownControlState, current : integer) : TownControlState
   if type(s) ~= "table" or type(s.towns) ~= "table" then return M.fresh(current) end
   local out = M.fresh(current)
   out.topUpBroken = s.topUpBroken == true
+  out.usageMs = type(s.usageMs) == "number" and s.usageMs or 0
+  out.searchCursor = type(s.searchCursor) == "number" and s.searchCursor or 0
+  -- Stop records are only a cache of readings: a malformed one is dropped, not repaired.
+  if type(s.stops) == "table" then
+    for id, rec in pairs(s.stops) do
+      if type(rec) == "table" and type(rec.x) == "number" and type(rec.y) == "number" then
+        out.stops[id] = {
+          x = rec.x, y = rec.y, working = rec.working == true, room = type(rec.room) == "number" and rec.room or 0,
+          classifiedMs = type(rec.classifiedMs) == "number" and rec.classifiedMs or nil,
+          share = type(rec.share) == "number" and rec.share or 0,
+          sampledMs = type(rec.sampledMs) == "number" and rec.sampledMs or nil,
+        }
+      end
+    end
+  end
   for e, entry in pairs(s.towns) do
     -- Whatever is saved for a town, it stays in the list: a town in it is switched off, and must be given back. A
     -- malformed entry becomes a minimal one (defaults, no saved initial), and give-back falls back to an estimate.
