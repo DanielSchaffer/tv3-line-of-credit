@@ -46,7 +46,7 @@ local TownRciHudIcon = react.RegisterRecipe("TownRciHudIcon", function(params : 
   for landUse, text in ipairs(demand.texts(current.main, current.other)) do
     pills[landUse] = builtin.TextView{
       text = text,
-      meta = { class = "rci-pill, rci-pill-" .. demand.LAND_USES[landUse]:lower() .. (config.DEBUG_COMPARE and ", rci-pill-wide" or "") },
+      meta = { class = "rci-pill, rci-pill-" .. demand.LAND_USES[landUse]:lower() .. ", " .. label_layout.pillWidthClass(text) },
     }
   end
   local suffix = "rci-" .. label_layout.suffix(development:old())
