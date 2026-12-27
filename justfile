@@ -1,0 +1,21 @@
+# Staging-area links for Transport Fever 3 (see README). Run `just` to list recipes.
+# Set TF3_STAGING_AREA to override the staging-area folder.
+
+default:
+    @just --list
+
+# Point a mod's staging link at a branch (creates a worktree in .worktrees/ if needed)
+link branch mod="town-rci":
+    @scripts/staging.sh link {{quote(mod)}} {{quote(branch)}}
+
+# Show each staging link: branch, commit, dirty or missing
+status:
+    @scripts/staging.sh status
+
+# List branches that can be linked
+branches:
+    @scripts/staging.sh branches
+
+# Remove a mod's staging link
+unlink mod="town-rci":
+    @scripts/staging.sh unlink {{quote(mod)}}

@@ -93,3 +93,17 @@ The specs run on Lua 5.2, the version the game embeds. Each prints one line per 
 3. Check that each town label shows three pills below the name (green residential, blue commercial, amber industrial, bold white values), centred, and that they scale with zoom.
 4. In a settled town, with Debug Mode on, compare the row with the capacity table in the town's debug panel; set `TARGET_MODE` in `config.tl` to `"unweighted"` to compare.
 5. Load a map with many towns and watch the frame rate.
+
+## Switching the staging link between branches
+
+Instead of copying a mod into the staging area, symlink it to a branch with [`just`](https://github.com/casey/just) (`brew install just`). Run these from the main checkout or any worktree:
+
+```fish
+just link my-branch              # town-rci (default) -> worktree with my-branch checked out
+just link my-branch line-of-credit
+just status                      # per link: branch, commit, uncommitted changes or missing target
+just branches                    # branches that can be linked
+just unlink town-rci
+```
+
+A branch without a worktree gets one in `.worktrees/` (git-ignored); existing checkouts are never switched. Only symlinks are replaced or removed; a real folder in the way stops the recipe. The staging area is found under Steam's `userdata/<SteamID>/3493540/`; if you have several, or want another folder, `set -x TF3_STAGING_AREA "/path/to/staging_area"` (fish) or `export TF3_STAGING_AREA=...` (bash). Logic lives in `scripts/staging.sh`.

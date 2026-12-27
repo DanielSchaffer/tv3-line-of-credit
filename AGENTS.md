@@ -8,6 +8,7 @@ Guidance for coding agents working in this Transport Fever 3 mods monorepo.
 - **`docs/api/`** — shared generic TF3 API reference (not mod-specific).
 - **`docs/api/modding-best-practices.md`** — official / community / Lua guidance for TF3 mods (not LoC-specific).
 - **`docs/<mod-id>/`** — how that mod uses the APIs.
+- **`justfile`**, **`scripts/staging.sh`** — recipes that symlink a mod's folder from any branch's checkout into the TF3 staging area (README, "Switching the staging link between branches").
 - **`NOTES.md`** — engine findings for Line of Credit (journal categories, rank, ticks, saves, campaign, notifications). Items tagged **LIVE** still need checking in a running game.
 - **`mods/town-rci/`** — Town RCI Display. Read-only. Pure modules (`config.tl`, `demand.tl`) take no engine globals; only `town_label.script.tl` talks to the engine. Docs: `docs/town-rci/`. Tests: `tools/test.sh lua5.2`.
 
