@@ -164,10 +164,15 @@ cmd_unlink() {
 # An entry starts with "[date - LEVEL - thread - source]"; indented and "stack traceback:" lines belong to the entry before.
 cmd_log() {
     local log=${TF3_LOG:-}
-    if [ -z "$log" ]; then log="$(dirname "$(staging_area)")/crash_dump/stdout.txt"; fi
+    if [ -z "$log" ]; then
+        local area
+        area=$(staging_area) || exit 1
+        log="$(dirname "$area")/crash_dump/stdout.txt"
+    fi
     [ -f "$log" ] || die "no game log at $log (has the game been started?)"
     echo "log: $log ($(date -r "$(stat -f %m "$log" 2>/dev/null || stat -c %Y "$log")" '+%Y-%m-%d %H:%M:%S'))"
-    local out
+    [ -s "$log" ] || { echo "the log is empty"; return 0; }
+    local out rc=0
     out=$(awk '
         function flush() { if (keep && entry ~ /danielschaffer_|town_rci|line_of_credit|LineOfCredit/) { print entry; n++ } }
         /^\[[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9:]+Z - / {
@@ -176,7 +181,9 @@ cmd_log() {
             next
         }
         { entry = entry "\n" $0 }
-        END { flush(); if (!n) exit 3 }' "$log") && { printf '%s\n' "$out"; return 1; }
+        END { flush(); if (!n) exit 3 }' "$log") || rc=$?
+    [ "$rc" -eq 0 ] && { printf '%s\n' "$out"; return 1; }
+    [ "$rc" -eq 3 ] || die "could not read the log (awk exit $rc)"
     echo "no errors or warnings for danielschaffer_*, town_rci or line_of_credit"
 }
 
