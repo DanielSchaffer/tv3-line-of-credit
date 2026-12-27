@@ -39,7 +39,7 @@ In `guiHandleEvent`, engine `state` is **read-only**; `guiState` is writable (de
 | `subscribeToEvent(name)` | Subscribe by global event **name** |
 | `subscribeToAllEvents()` / `subscribeToNoEvents()` | Broad control |
 
-Module-level globals can exist in multiple Lua VM copies; durable data belongs in `state:get()` / `set()`.
+Module-level globals can exist in multiple Lua VM copies; durable data belongs in `state:get()` / `set()`. **game** (2026-12-27): `state:get()` is shared between the copies (a state-gated log line appeared once per town although 21 copies stepped); see `docs/town-rci/README.md`, "Copies of the script module".
 
 ## Lifecycle events (`id == ""`)
 

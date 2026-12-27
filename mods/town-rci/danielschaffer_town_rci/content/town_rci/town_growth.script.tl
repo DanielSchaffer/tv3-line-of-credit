@@ -20,7 +20,9 @@ local MOD_ID <const> = "danielschaffer_town_rci"
 local STATE_VERSION <const> = 1
 local VANILLA_GAME_SCRIPT <const> = "::/game_mechanics/towns/town_cargo.gs"
 
--- Caches only: game scripts run in several Lua states, so durable data lives in the script state.
+-- Caches only: game scripts run in several Lua states (in a game with one script entity, 21 copies of these variables
+-- were seen), each calling `update` on its own, so durable data lives in the script state. `stopped` is this copy's
+-- fast path; the stop itself is saved as `stopped` in the state so that every copy sees it.
 local nextStepMs : number = 0
 local stopped = false
 local subscribed = false
@@ -388,9 +390,13 @@ local function runStep(state : GameScriptState<TownControlState>, now : number)
 
   if not readOption() then
     giveAllBack(s, "option is off")
+    s.stopped = false   -- switching the option off is the way to clear a stop
     state:set(s)
     return
   end
+  -- Another copy of this module (see the note at the top) may have stopped after an error: its give-back emptied the
+  -- list, and without this check this copy would take the towns again.
+  if s.stopped then stopped = true; return end
 
   local towns = listTowns()
   local stepMs = config.STEP_DAYS * dayMs()
@@ -486,6 +492,7 @@ local function fail(state : GameScriptState<TownControlState>, err : any)
   local ok, restoreErr = pcall(function() : string
     local s = gstate.migrate(state:get(), STATE_VERSION)
     giveAllBack(s, "after error")
+    s.stopped = true   -- the other copies read this; `stopped` above is only this copy's
     state:set(s)
     return ""
   end)
@@ -526,7 +533,7 @@ local ret : GameScript<TownControlState> = {
     if not relevant then return nil end
     local ok, err = pcall(function() : string
       local s = state:get()
-      if s == nil or s.topUpBroken then return "" end
+      if s == nil or s.topUpBroken or s.stopped then return "" end
       local changed = false
       local function controlled(e : Engine.Entity) : TownControlEntry
         local entry = s.towns[e]

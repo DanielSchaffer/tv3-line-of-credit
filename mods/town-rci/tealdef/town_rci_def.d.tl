@@ -147,6 +147,7 @@ global record TownControlState
 	version : integer
 	towns : {Engine.Entity : TownControlEntry}
 	topUpBroken : boolean
+	stopped : boolean           -- set after an error (towns given back); every copy of the script stays out until the option is switched off
 end
 
 global record TownControlStateLogic

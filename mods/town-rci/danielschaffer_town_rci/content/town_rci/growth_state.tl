@@ -11,7 +11,7 @@ local ENTRY_DEFAULTS : {string : number} = {
 }
 
 function M.fresh(version : integer) : TownControlState
-  return { version = version, towns = {}, topUpBroken = false }
+  return { version = version, towns = {}, topUpBroken = false, stopped = false }
 end
 
 -- The state at `current`. A missing state is fresh; any other state, whatever its version, keeps its towns, so a
@@ -20,6 +20,7 @@ function M.migrate(s : TownControlState, current : integer) : TownControlState
   if type(s) ~= "table" or type(s.towns) ~= "table" then return M.fresh(current) end
   local out = M.fresh(current)
   out.topUpBroken = s.topUpBroken == true
+  out.stopped = s.stopped == true
   for e, entry in pairs(s.towns) do
     -- Whatever is saved for a town, it stays in the list: a town in it is switched off, and must be given back. A
     -- malformed entry becomes a minimal one (defaults, no saved initial), and give-back falls back to an estimate.
