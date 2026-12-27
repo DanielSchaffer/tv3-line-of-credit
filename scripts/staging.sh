@@ -1,0 +1,163 @@
+#!/usr/bin/env bash
+# Manage Transport Fever 3 staging-area symlinks that point at mod folders in
+# this repo's checkouts. See README ("Switching the staging link between branches").
+#
+# Usage: staging.sh link <mod> <branch> | status | branches | unlink <mod>
+# <mod> is a package under mods/ (e.g. town-rci) or a modId.
+# Env: TF3_STAGING_AREA overrides the staging-area folder.
+set -euo pipefail
+
+die() { echo "error: $*" >&2; exit 1; }
+
+# The first entry of `git worktree list` is always the main checkout.
+MAIN_ROOT=$(git worktree list --porcelain | sed -n '1s/^worktree //p')
+[ -n "$MAIN_ROOT" ] || die "not inside a git repository"
+WORKTREES_DIR="$MAIN_ROOT/.worktrees"
+
+staging_area() {
+    if [ -n "${TF3_STAGING_AREA:-}" ]; then
+        [ -d "$TF3_STAGING_AREA" ] || die "TF3_STAGING_AREA is not a directory: $TF3_STAGING_AREA"
+        printf '%s\n' "$TF3_STAGING_AREA"
+        return
+    fi
+    local matches=() d
+    for d in "$HOME"/Library/Application\ Support/Steam/userdata/*/3493540/local/staging_area \
+             "$HOME"/.local/share/Steam/userdata/*/3493540/local/staging_area; do
+        [ -d "$d" ] && matches+=("$d")
+    done
+    if [ "${#matches[@]}" -eq 0 ]; then
+        die "no staging area found; set TF3_STAGING_AREA to its path"
+    elif [ "${#matches[@]}" -gt 1 ]; then
+        printf 'error: several staging areas found; set TF3_STAGING_AREA to one of:\n' >&2
+        printf '  %s\n' "${matches[@]}" >&2
+        exit 1
+    fi
+    printf '%s\n' "${matches[0]}"
+}
+
+# Prints "<package>\t<modId>" for every mod in this checkout's mods/ folder: the
+# one non-"tests" directory in each package.
+list_mods() {
+    local d
+    for d in "$(git rev-parse --show-toplevel)"/mods/*/*/; do
+        [ -d "$d" ] || continue
+        d=${d%/}
+        [ "$(basename "$d")" = tests ] && continue
+        printf '%s\t%s\n' "$(basename "$(dirname "$d")")" "$(basename "$d")"
+    done
+}
+
+# Resolves a package name or modId to "<package> <modId>".
+resolve_mod() {
+    local want=$1 pkg id
+    while IFS=$'\t' read -r pkg id; do
+        if [ "$want" = "$pkg" ] || [ "$want" = "$id" ]; then
+            printf '%s %s\n' "$pkg" "$id"
+            return
+        fi
+    done < <(list_mods)
+    die "unknown mod '$want'; available: $(list_mods | cut -f1 | paste -sd' ' -)"
+}
+
+# Prints the path of the worktree with branch $1 checked out, if any.
+worktree_for_branch() {
+    git worktree list --porcelain | awk -v ref="refs/heads/$1" '
+        /^worktree / { path = substr($0, 10) }
+        $0 == "branch " ref { print path; exit }'
+}
+
+cmd_link() {
+    local mod=${1:-town-rci} branch=${2:-}
+    [ -n "$branch" ] || die "usage: link <mod> <branch>"
+    local pkg id staging link wt
+    read -r pkg id < <(resolve_mod "$mod")
+    staging=$(staging_area)
+    link="$staging/$id"
+    if [ -e "$link" ] && [ ! -L "$link" ]; then
+        die "$link exists and is not a symlink; move it away yourself, nothing was changed"
+    fi
+
+    wt=$(worktree_for_branch "$branch")
+    if [ -z "$wt" ]; then
+        local slug=${branch//\//-}
+        wt="$WORKTREES_DIR/$slug"
+        [ ! -e "$wt" ] || die "$wt already exists but does not have '$branch' checked out"
+        if git show-ref --verify --quiet "refs/heads/$branch"; then
+            git worktree add "$wt" "$branch" >&2
+        elif git show-ref --verify --quiet "refs/remotes/origin/$branch"; then
+            git worktree add --track -b "$branch" "$wt" "origin/$branch" >&2
+        else
+            die "no branch '$branch' (local or origin); see: branches"
+        fi
+    fi
+
+    local target="$wt/mods/$pkg/$id"
+    [ -d "$target" ] || die "branch '$branch' has no $target (mod not on that branch)"
+    ln -sfn "$target" "$link"
+    echo "$id -> $target ($branch)"
+}
+
+cmd_status() {
+    local staging pkg id link target
+    staging=$(staging_area)
+    echo "staging area: $staging"
+    local found=0
+    for link in "$staging"/*; do
+        [ -L "$link" ] || continue
+        found=1
+        id=$(basename "$link")
+        target=$(readlink "$link")
+        if [ ! -e "$target" ]; then
+            printf '%s\n  -> %s\n  MISSING (target no longer exists)\n' "$id" "$target"
+            continue
+        fi
+        local top branch commit dirty
+        top=$(git -C "$target" rev-parse --show-toplevel 2>/dev/null || true)
+        if [ -z "$top" ]; then
+            printf '%s\n  -> %s\n  not in a git checkout\n' "$id" "$target"
+            continue
+        fi
+        branch=$(git -C "$top" symbolic-ref --short -q HEAD || echo "(detached)")
+        commit=$(git -C "$top" rev-parse --short HEAD)
+        if [ -n "$(git -C "$top" status --porcelain)" ]; then dirty="uncommitted changes"; else dirty="clean"; fi
+        printf '%s\n  -> %s\n  branch %s, commit %s, %s\n' "$id" "$target" "$branch" "$commit" "$dirty"
+    done
+    [ "$found" -eq 1 ] || echo "no symlinks"
+}
+
+cmd_branches() {
+    local b wt
+    echo "local branches (worktree, if checked out):"
+    while read -r b; do
+        wt=$(worktree_for_branch "$b")
+        printf '  %s%s\n' "$b" "${wt:+  [$wt]}"
+    done < <(git for-each-ref --format='%(refname:short)' refs/heads)
+    echo "remote-only branches (link creates a local tracking branch):"
+    while read -r b; do
+        b=${b#origin/}
+        [ "$b" = HEAD ] || [ "$b" = origin ] && continue
+        git show-ref --verify --quiet "refs/heads/$b" || printf '  %s\n' "$b"
+    done < <(git for-each-ref --format='%(refname:short)' refs/remotes/origin)
+}
+
+cmd_unlink() {
+    local mod=${1:-town-rci} pkg id link
+    read -r pkg id < <(resolve_mod "$mod")
+    link="$(staging_area)/$id"
+    if [ -L "$link" ]; then
+        rm "$link"
+        echo "removed $link"
+    elif [ -e "$link" ]; then
+        die "$link is not a symlink; refusing to remove it"
+    else
+        echo "nothing to remove: $link does not exist"
+    fi
+}
+
+case "${1:-}" in
+    link)     shift; cmd_link "$@" ;;
+    status)   cmd_status ;;
+    branches) cmd_branches ;;
+    unlink)   shift; cmd_unlink "$@" ;;
+    *) die "usage: staging.sh link <mod> <branch> | status | branches | unlink <mod>" ;;
+esac
