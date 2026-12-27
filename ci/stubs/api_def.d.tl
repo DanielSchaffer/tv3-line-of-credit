@@ -18,6 +18,18 @@ global record NativeLuaTable
 	asTable : function(NativeLuaTable) : table
 end
 
+global record Edge
+	transportModes : {any : boolean}
+	speedLimit : number
+	curveSpeedLimit : number
+	curSpeed : number
+end
+
+global record EdgeId
+	entity : integer
+	index : integer
+end
+
 global record Engine
 	type Entity = integer
 
@@ -43,6 +55,17 @@ global record Engine
 			position0 : Vec3f
 			position1 : Vec3f
 			roadDevelopmentLocked : boolean
+			roadTemplate : string
+			distance : number
+		end
+
+		record Name
+			name : string
+		end
+
+		record TransportNetwork
+			nodes : {any}
+			edges : {Edge}
 		end
 
 		record TownBuilding
@@ -71,6 +94,10 @@ global record ApiTypeComponentType
 	TOWN_BUILDING : integer
 	SIM_CARGO : integer
 	SIM_PERSON : integer
+	NAME : integer
+	TRANSPORT_NETWORK : integer
+	STATION : integer
+	LINE : integer
 end
 
 global record ApiTypeMoveMode
@@ -82,6 +109,7 @@ global record ApiTypeDateFormat
 end
 
 global record ApiTypeEnum
+	TransportMode : table
 	MoveMode : ApiTypeMoveMode
 	DateFormat : ApiTypeDateFormat
 end
@@ -108,7 +136,36 @@ global record ApiOctree
 	findEntitiesInCircle : function(Vec2f, number, integer) : {Engine.Entity}
 end
 
+global record ApiUtilVehicle
+	getVehicles : function() : {Engine.Entity}
+	getPosition : function(Engine.Entity) : Vec3f
+end
+
+global record ApiUtilStationUsage
+	totalUsed : integer
+	overflow : integer
+	poolCapacity : integer
+	terminalCapacity : integer
+end
+
+global record ApiUtilStation
+	calculateStationUsage : function(Engine.Entity) : ApiUtilStationUsage
+end
+
+global record ApiUtilLineUsage
+	used : number
+	capacity : number
+end
+
+global record ApiUtilLine
+	getLineCapacityUsages : function(Engine.Entity, boolean) : {integer : ApiUtilLineUsage}
+	getMaxFrequency : function(Engine.Entity) : number
+end
+
 global record ApiEngineUtil
+	vehicle : ApiUtilVehicle
+	station : ApiUtilStation
+	line : ApiUtilLine
 	town : ApiTownUtil
 	octree : ApiOctree
 	getWorld : function() : Engine.Entity
@@ -128,7 +185,12 @@ global record ApiGameScriptSystem
 	getEntityForGameScript : function(string) : Engine.Entity
 end
 
+global record ApiCatchmentAreaSystem
+	getStation2edgesMap : function() : {Engine.Entity : {{any}}}
+end
+
 global record ApiEngineSystem
+	catchmentAreaSystem : ApiCatchmentAreaSystem
 	townBuildingSystem : ApiTownBuildingSystem
 	streetSystem : ApiStreetSystem
 	gameScriptSystem : ApiGameScriptSystem
@@ -145,6 +207,7 @@ global record ApiEngine
 	getComponent : function(Engine.Entity, integer) : any
 	entityExists : function(Engine.Entity) : boolean
 	forEachEntityWithComponent : function(function(Engine.Entity), integer)
+	getEntitiesWithComponent : function(integer) : {Engine.Entity}
 end
 
 global record ApiCmd

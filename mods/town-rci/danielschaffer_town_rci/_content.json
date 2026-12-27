@@ -16,6 +16,7 @@
         "town_rci/town_label.res.lua",
         "town_rci/town_label.script.tl",
         "town_rci/town_target.tl",
+        "town_rci/transport_probe.tl",
         "town_rci/xp.tl"
     ]
 }
