@@ -35,7 +35,7 @@ There is **no** dedicated official guide for game-script hot paths (per-`update`
 
 ### Game Scripts wiki page (**Official**, TF2-shaped)
 
-[Game Scripts](https://wiki.transportfever3.com/doku.php?id=modding:scripting:gamescripts) covers engine vs GUI threads, no direct shared variables across those threads, and the usual callbacks (`update`, `postUpdate`, `handleEvent`, `guiUpdate`, `guiHandleEvent`) plus save/load. The page carries a banner that it is **not yet adapted for Transport Fever 3**, so treat structure as TF2-shaped and verify against TF3 Teal stubs and shipped base scripts. Its `save` / `load` callbacks and `game.interface.sendScriptEvent` are TF2; the TF3 definitions (`base/tealdef/scripts/gamescript.d.tl`) have `GameScriptState` with `get` / `set` and no `save` / `load` (read from files, not tested in game). It is thin on performance.
+[Game Scripts](https://wiki.transportfever3.com/doku.php?id=modding:scripting:gamescripts) covers engine vs GUI threads, no direct shared variables across those threads, and the usual callbacks (`update`, `postUpdate`, `handleEvent`, `guiUpdate`, `guiHandleEvent`) plus save/load. The page carries a banner that it is **not yet adapted for Transport Fever 3**, so treat structure as TF2-shaped and verify against TF3 Teal stubs and shipped base scripts. Its `save` / `load` callbacks and `game.interface.sendScriptEvent` are TF2 (see [game-script-lifecycle.md](game-script-lifecycle.md)). It is thin on performance.
 
 For TF3 lifecycle and state as observed from base sources in this repo, see [game-script-lifecycle.md](game-script-lifecycle.md).
 
