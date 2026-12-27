@@ -53,6 +53,12 @@ global record TownControlConfig
 	UPGRADE_BUILDINGS : boolean
 	LOG_DAYS : number
 	TOP_UP_MISS_LIMIT : integer
+	MEASURE_DAYS : number
+	MEASURE_STEP_DAYS : number
+	MEASURE_READS_PER_STEP : integer
+	PLOT_TOLERANCE : number
+	STREET_RADIUS_NEAR : integer
+	STREET_RADIUS_FAR : integer
 end
 
 global record TownControlOption
@@ -152,4 +158,69 @@ global record TownControlStateLogic
 	migrate : function(s : TownControlState, current : integer) : TownControlState
 	startSession : function(s : TownControlState)
 	giveBackExperience : function(pending : integer, passOnBroken : boolean, baseRecordExists : boolean) : integer
+end
+
+-- Growth measurement (TGMEAS log lines): what was read from one building, and the pure logic over it.
+global record TownMeasureBuilding
+	id : integer
+	x : number
+	y : number
+	parcels : {integer}          -- plot: the parcels the building occupies
+	level : integer              -- 1..4, 0 when unreadable
+	landUse : integer            -- 1..3 (R, C, I), 0 when the capacity could not be read
+	capacity : number
+end
+
+global record TownMeasureStats
+	n : integer
+	min : number
+	median : number
+	max : number
+end
+
+global record TownMeasureChange
+	added : integer              -- ids new since the last sample
+	removed : integer            -- ids gone
+	replaced : integer           -- added ids that took the plot of a removed id
+	fresh : integer              -- added ids on a plot that held nothing
+	freshCapacity : {number}     -- R/C/I capacity of the fresh ones
+	replacedGain : {number}      -- R/C/I capacity of replacements minus what they replaced
+	lostCapacity : {number}      -- R/C/I capacity of removed ids nothing replaced
+	unreadable : integer         -- added ids whose capacity could not be read
+	levels : {integer}           -- added ids per level 1..4
+	addedDist : TownMeasureStats
+	freshDist : TownMeasureStats
+end
+
+global record TownMeasureSample
+	date : string
+	day : number
+	name : string
+	option : string
+	sinceDays : number
+	level : integer
+	xp : integer
+	factor : number
+	developmentActive : boolean
+	target : {number}
+	built : {number}
+	engineTarget : {number}
+	initial : {number}
+	sizes : {number}
+	buildings : integer
+	streets : {integer}          -- segments within the radii
+	radii : {integer}
+	change : TownMeasureChange   -- nil for the baseline
+	allDist : TownMeasureStats
+end
+
+global record TownMeasureLogic
+	PREFIX : string
+	distance : function(b : TownMeasureBuilding, cx : number, cy : number) : number
+	stats : function(values : {number}) : TownMeasureStats
+	countWithin : function(values : {number}, radius : number) : integer
+	compare : function(prev : {integer : TownMeasureBuilding}, cur : {integer : TownMeasureBuilding}, cx : number, cy : number, tolerance : number) : TownMeasureChange
+	allDistances : function(cur : {integer : TownMeasureBuilding}, cx : number, cy : number) : TownMeasureStats
+	line : function(s : TownMeasureSample) : string
+	problem : function(text : string) : string
 end

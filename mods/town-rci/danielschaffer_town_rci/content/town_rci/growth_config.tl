@@ -31,6 +31,17 @@ local M : TownControlConfig = {
   -- Game days between the per-town summary lines in the log.
   LOG_DAYS = 30,
 
+  -- Growth measurement (TGMEAS lines, also with the option off): days between samples of one town, days
+  -- between measuring steps, the most buildings read per step (the work of one sample is spread over steps), how
+  -- far apart (metres) a removed and an added building may be and still count as one plot when they share no
+  -- parcel, and the two radii (metres) around the town centre in which street segments are counted.
+  MEASURE_DAYS = 10,
+  MEASURE_STEP_DAYS = 0.1,
+  MEASURE_READS_PER_STEP = 250,
+  PLOT_TOLERANCE = 6,
+  STREET_RADIUS_NEAR = 400,
+  STREET_RADIUS_FAR = 1000,
+
   -- Passing experience on: how many checks in a row may find it missing before the mod stops trying.
   TOP_UP_MISS_LIMIT = 3,
 }

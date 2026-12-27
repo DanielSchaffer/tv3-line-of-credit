@@ -87,6 +87,12 @@ Evidence tags as above. The base script is `game_mechanics/towns/town_growth.scr
 - Units: at level 8 the engine target was 7112 against built 1312 (ratio 5.4 = the growth factor), so `computeActual...` looks like capacity before `sizeFactors` and the target after; at factor near 1 they agree. Not settled: needs a run with the option off. **game** for the numbers, the unit reading is a guess
 - `makeTownDevelopAtCmd` returns nothing to the script: whether a call added a building is known only from the town's building count later. Whether a building appears within one game day is **LIVE**.
 
+**Reading buildings for measuring (files-only; the measuring build `growth_measure` uses these, not yet run in game)**
+- `TOWN_BUILDING` component: `level` (1-4), `parcels` (the plot), `depth`, `town`, `timeBuilt`, `personCapacity` (an entity), `blockedDevelopment`. **files-only** (`api/tealdef/api/engine.d.tl:1308`)
+- `PERSON_CAPACITY` component on that entity: `type` (1 = residential, 2 = commercial, 3 = industrial) and `capacity` (tenants or workers). **files-only** (`engine.d.tl:829`)
+- Whether a replaced (upgraded) building gets a new id and keeps its parcels is **LIVE**; the measuring build matches a removed and an added id by shared parcel, then by distance, and logs how many of each.
+- Reading those components for about 500 buildings per town costs little in one step is a guess; the build reads at most 250 new buildings per step. **LIVE**
+
 **Finding a town's streets (files unless noted)**
 - Buildings: `api.engine.system.townBuildingSystem.getTown2BuildingMap()[town]`. **game** (growth experiment)
 - Street segments near a point: `api.engine.util.octree.findEntitiesInCircle(Vec2f, radius, BASE_EDGE)`, filtered to those with a `BASE_EDGE_STREET` component. **game**

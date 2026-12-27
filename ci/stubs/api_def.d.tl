@@ -47,6 +47,14 @@ global record Engine
 
 		record TownBuilding
 			town : Engine.Entity
+			personCapacity : Engine.Entity
+			parcels : {Engine.Entity}
+			level : integer
+		end
+
+		record PersonCapacity
+			type : integer
+			capacity : integer
 		end
 
 		record SimCargo
@@ -69,6 +77,7 @@ global record ApiTypeComponentType
 	BASE_EDGE : integer
 	BASE_EDGE_STREET : integer
 	TOWN_BUILDING : integer
+	PERSON_CAPACITY : integer
 	SIM_CARGO : integer
 	SIM_PERSON : integer
 end

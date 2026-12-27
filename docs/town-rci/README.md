@@ -71,3 +71,7 @@ A town is visited at most every `VISIT_DAYS` (a step every `STEP_DAYS` visits at
 - The copied constants and lines are checked against the installed base files by `tests/vanilla_match_spec.lua` (skipped in CI and without the game).
 - When the player turns the option off, towns resume vanilla growth from their stored size: the first base step catches up all the growth the mod's target had made, and sends size updates (which add streets). The mod never writes the size itself.
 - Building type, zoning and the pills are untouched; a controlled town's pills compare built capacity with the engine's own target, which follows what is built.
+
+## Growth measuring (TGMEAS)
+
+The growth script also measures, with the option on or off (it only reads): `growth_measure.tl` (pure) and the measuring section of `town_growth.script.tl`. Per town it logs a `TGMEAS` baseline, then one line every `MEASURE_DAYS` (10) game days with state, building changes (added, removed, replaced on the same plot, fresh), capacity gained, distances from the town centre and street segments near it. The state is in memory only, so a reload starts new baselines. Settings: `growth_config.tl` (`MEASURE_*`, `PLOT_TOLERANCE`, `STREET_RADIUS_*`). Read the lines with `grep TGMEAS` in the game log. Fields are `key=value`; `base=1` marks a baseline.

@@ -3,6 +3,7 @@
 -- Pure parts: town_target.tl (the size vanilla growth would aim for), xp.tl (experience the base script drops),
 -- pace.tl, roads.tl. Settings: growth_config.tl; the on/off option is in mod.json "params" (growth_option.tl).
 -- Never sends makeTownUpdateSizeCmd (it adds streets). Log prefix: TGROW.
+-- Measuring (growth_measure.tl, log prefix TGMEAS) runs with the option on or off and only reads.
 local config = ug_require "danielschaffer_town_rci::/town_rci/growth_config.tl" as TownControlConfig
 local option = ug_require "danielschaffer_town_rci::/town_rci/growth_option.tl" as TownControlOption
 local target = ug_require "danielschaffer_town_rci::/town_rci/town_target.tl" as TownTarget
@@ -11,6 +12,7 @@ local pace = ug_require "danielschaffer_town_rci::/town_rci/pace.tl" as TownPace
 local roads = ug_require "danielschaffer_town_rci::/town_rci/roads.tl" as TownRoads
 local gstate = ug_require "danielschaffer_town_rci::/town_rci/growth_state.tl" as TownControlStateLogic
 local glog = ug_require "danielschaffer_town_rci::/town_rci/growth_log.tl" as TownControlLog
+local measure = ug_require "danielschaffer_town_rci::/town_rci/growth_measure.tl" as TownMeasureLogic
 local demand = ug_require "danielschaffer_town_rci::/town_rci/demand.tl" as TownRciDemand
 local entity_util = ug_require "::/scripts/entity_util.tl" as EntityUtil
 local town_util = ug_require "::/game_mechanics/towns/town_util.tl" as TownUtil
@@ -28,6 +30,7 @@ local sessionStarted = false
 local tierByCargo : {integer : integer} = {}
 local reported : {string : boolean} = {}
 local ticks = 0
+local optionLabel = "?"
 
 local function say(text : string)
   print(text)
@@ -343,7 +346,9 @@ local function runStep(state : GameScriptState<TownControlState>, now : number)
     gstate.startSession(s)
   end
 
-  if not readOption() then
+  local on = readOption()
+  optionLabel = on and "on" or "off"
+  if not on then
     giveAllBack(s, "option is off")
     state:set(s)
     return
@@ -429,6 +434,161 @@ local function runStep(state : GameScriptState<TownControlState>, now : number)
   state:set(s)
 end
 
+-- ---- measuring (read only) ---------------------------------------------------------------------------------------
+-- Every MEASURE_DAYS a town is read again, a few hundred buildings per measuring step, and one TGMEAS line is logged.
+-- Kept in memory only, so a reload starts with new baselines.
+
+local record MeasuredTown
+  lastMs : number
+  buildings : {integer : TownMeasureBuilding}
+end
+
+local record MeasureJob
+  town : Engine.Entity
+  ids : {integer}
+  index : integer
+  startMs : number
+  cx : number
+  cy : number
+  found : {integer : TownMeasureBuilding}
+end
+
+local measured : {Engine.Entity : MeasuredTown} = {}
+local job : MeasureJob = nil
+local nextMeasureMs : number = 0
+local measureStopped = false
+
+-- One building's position, plot (parcels), level and capacity; nil when it cannot be read (for example it is gone).
+local function readBuilding(id : integer) : TownMeasureBuilding
+  local ok, result = pcall(function() : TownMeasureBuilding
+    local tb = api.engine.getComponent(id as Engine.Entity, api.type.ComponentType.TOWN_BUILDING) as Engine.Component.TownBuilding
+    if tb == nil then return nil end
+    local at = entity_util.getPosition(id as Engine.Entity)
+    if at == nil then return nil end
+    local parcels : {integer} = {}
+    for _, p in ipairs(tb.parcels or {}) do parcels[#parcels + 1] = p as integer end
+    local landUse, capacity = 0, 0
+    if tb.personCapacity ~= nil and (tb.personCapacity as integer) >= 0 then
+      local pc = api.engine.getComponent(tb.personCapacity, api.type.ComponentType.PERSON_CAPACITY) as Engine.Component.PersonCapacity
+      if pc ~= nil then landUse = pc.type as integer; capacity = pc.capacity end
+    end
+    return { id = id, x = at.x, y = at.y, parcels = parcels, level = tb.level or 0, landUse = landUse, capacity = capacity }
+  end)
+  if not ok then
+    problem("measure-read", "reading a building failed: " .. tostring(result))
+    return nil
+  end
+  return result as TownMeasureBuilding
+end
+
+-- Distances from (cx, cy) of the street segments within `radius`.
+local function streetDistances(cx : number, cy : number, radius : number) : {number}
+  local out : {number} = {}
+  local found = api.engine.util.octree.findEntitiesInCircle(api.type.Vec2f.new(cx, cy), radius, api.type.ComponentType.BASE_EDGE)
+  for _, edge in ipairs(found) do
+    if api.engine.getComponent(edge, api.type.ComponentType.BASE_EDGE_STREET) ~= nil then
+      local base = api.engine.getComponent(edge, api.type.ComponentType.BASE_EDGE) as Engine.Component.BaseEdge
+      if base ~= nil then
+        local mx = (base.position0.x + base.position1.x) / 2
+        local my = (base.position0.y + base.position1.y) / 2
+        out[#out + 1] = math.sqrt((mx - cx) ^ 2 + (my - cy) ^ 2)
+      end
+    end
+  end
+  return out
+end
+
+local function finishJob(j : MeasureJob, now : number)
+  local e = j.town
+  if not api.engine.entityExists(e) then return end
+  local town = townOf(e)
+  local util = api.engine.util.town
+  local vanilla = vanillaTownData(e)
+  local fake : TownsGrowthState = { townState = { [e] = vanilla } }
+  local previous = measured[e]
+  local near, far = config.STREET_RADIUS_NEAR, config.STREET_RADIUS_FAR
+  local streets = streetDistances(j.cx, j.cy, far)
+  local sample : TownMeasureSample = {
+    date = api.util.formatDate(api.engine.util.getCalendarDate(now), api.type.enum.DateFormat.SHORT),
+    day = now / dayMs(),
+    name = api.engine.util.getEntityName(e),
+    option = optionLabel,
+    sinceDays = previous and (j.startMs - previous.lastMs) / dayMs() or 0,
+    level = vanilla and vanilla.level or 0,
+    xp = vanilla and vanilla.experience or 0,
+    factor = vanilla and town_cargo_util.getGrowthFactor(e, fake) or 0,
+    developmentActive = town.developmentActive,
+    target = currentLandUse(town),
+    built = demand.totals(util.computeActualTownBuildingCapacityPerType(e)) as {number},
+    engineTarget = demand.totals(util.computeWeightedTargetTownBuildingCapacityPerType(e)) as {number},
+    initial = { town.initialLandUseCapacities[1], town.initialLandUseCapacities[2], town.initialLandUseCapacities[3] },
+    sizes = { town.sizeFactors[1], town.sizeFactors[2], town.sizeFactors[3] },
+    buildings = #j.ids,
+    streets = { measure.countWithin(streets, near), #streets },
+    radii = { near, far },
+    change = previous and measure.compare(previous.buildings, j.found, j.cx, j.cy, config.PLOT_TOLERANCE) or nil,
+    allDist = measure.allDistances(j.found, j.cx, j.cy),
+  }
+  say(measure.line(sample))
+  measured[e] = { lastMs = j.startMs, buildings = j.found }
+end
+
+local function measureStep(now : number)
+  if job == nil then
+    local towns = listTowns()
+    local visits : {TownPace.Visit} = {}
+    for e, _ in pairs(towns) do
+      visits[#visits + 1] = { id = e as integer, lastMs = measured[e] and measured[e].lastMs or nil }
+    end
+    local due = pace.pickDue(visits, now, config.MEASURE_DAYS * dayMs(), 1)
+    if #due == 0 then return end
+    local e = due[1] as Engine.Entity
+    local centre = entity_util.getPosition(e)
+    local list = api.engine.system.townBuildingSystem.getTown2BuildingMap()[e] or {}
+    local ids : {integer} = {}
+    for i, id in ipairs(list) do ids[i] = id as integer end
+    if centre == nil then
+      -- Nothing to measure distances from: skip this town for a period rather than guess.
+      problem("measure-centre", "a town has no readable centre; not measured")
+      measured[e] = { lastMs = now, buildings = {} }
+      return
+    end
+    job = { town = e, ids = ids, index = 1, startMs = now, cx = centre.x, cy = centre.y, found = {} }
+  end
+
+  local j = job
+  local known = measured[j.town] and measured[j.town].buildings or {}
+  local reads = 0
+  while j.index <= #j.ids and reads < config.MEASURE_READS_PER_STEP do
+    local id = j.ids[j.index]
+    j.index = j.index + 1
+    -- A building keeps its position, plot and capacity for as long as its id exists, so known ones are not read again.
+    local b = known[id]
+    if b == nil then
+      b = readBuilding(id)
+      reads = reads + 1
+    end
+    if b ~= nil then j.found[id] = b end
+  end
+  if j.index > #j.ids then
+    job = nil
+    finishJob(j, now)
+  end
+end
+
+local function runMeasure(now : number)
+  if measureStopped or now < nextMeasureMs then return end
+  nextMeasureMs = now + config.MEASURE_STEP_DAYS * dayMs()
+  local ok, err = pcall(function() : string
+    measureStep(now)
+    return ""
+  end)
+  if not ok then
+    measureStopped = true
+    say(measure.problem("measuring stopped: " .. tostring(err)))
+  end
+end
+
 -- Something failed: log once, give every town back its development, and stay out of the way until the save is reloaded.
 local function fail(state : GameScriptState<TownControlState>, err : any)
   stopped = true
@@ -452,18 +612,21 @@ end
 
 local ret : GameScript<TownControlState> = {
   update = function(_userParams : table, state : GameScriptState<TownControlState>, dt : number) : any
-    if stopped then return end
-    subscribe(state)
+    if not stopped then subscribe(state) end
     if dt == 0.0 then return end
     ticks = ticks + 1
-    local ok, err = pcall(function() : string
-      local now = gameTimeMs()
-      if now < nextStepMs then return "" end
-      nextStepMs = now + config.STEP_DAYS * dayMs()
-      runStep(state, now)
-      return ""
-    end)
-    if not ok then fail(state, err) end
+    local timeOk, now = pcall(gameTimeMs)
+    if not timeOk then return end
+    if not stopped then
+      local ok, err = pcall(function() : string
+        if (now as number) < nextStepMs then return "" end
+        nextStepMs = (now as number) + config.STEP_DAYS * dayMs()
+        runStep(state, now as number)
+        return ""
+      end)
+      if not ok then fail(state, err) end
+    end
+    runMeasure(now as number)
   end,
 
   -- Counts the experience the base script drops for towns with development off. Mirrors addExperience's own check:
