@@ -1,33 +1,33 @@
 -- ENGINE: wraps the base TownHudIcon recipe and adds an RCI demand row (one coloured pill per land use) under it.
 -- Styles: town_label.css.lua.
 -- The only file in this mod that touches engine globals.
-local react = ug_require "::/gui/main/react.lua"
-local builtin = ug_require "::/gui/main/builtin.lua"
-local engine_react_util = ug_require "::/gui/main/engine_react_util.tl"
-local town_hud_react_util = ug_require "::/gui/main/town_hud_react_util.tl"
-local config = ug_require "danielschaffer_town_rci::/town_rci/config.lua"
-local demand = ug_require "danielschaffer_town_rci::/town_rci/demand.lua"
+local react = ug_require "::/gui/main/react.lua" as React
+local builtin = ug_require "::/gui/main/builtin.lua" as Builtin
+local engine_react_util = ug_require "::/gui/main/engine_react_util.tl" as EngineReactUtil
+local town_hud_react_util = ug_require "::/gui/main/town_hud_react_util.tl" as TownHudReactUtil
+local config = ug_require "danielschaffer_town_rci::/town_rci/config.tl" as TownRciConfig
+local demand = ug_require "danielschaffer_town_rci::/town_rci/demand.tl" as TownRciDemand
 
-local function readDemand(entity)
-  local ok, result = pcall(function()
+local function readDemand(entity : Engine.Entity) : TownRciDemand.Result
+  local ok, result = pcall(function() : TownRciDemand.Result
     local util = api.engine.util.town
     local built = util.computeActualTownBuildingCapacityPerType(entity)
     return demand.select(config.TARGET_MODE, config.DEBUG_COMPARE, built,
       function() return util.computeWeightedTargetTownBuildingCapacityPerType(entity) end,
       function() return util.computeUnweightedTargetTownBuildingCapacityPerType(entity) end)
   end)
-  if ok then return result end
+  if ok then return result as TownRciDemand.Result end
   return nil
 end
 
-local TownRciHudIcon = react.RegisterRecipe("TownRciHudIcon", function(params, showGrowth, showCargo)
+local TownRciHudIcon = react.RegisterRecipe("TownRciHudIcon", function(params : Builtin.HudIconParam, showGrowth : boolean, showCargo : boolean) : TreeNodeId
   local original = react.CallOriginalRecipe(town_hud_react_util.TownHudIcon, params, showGrowth, showCargo)
-  local state = engine_react_util.useStepStateTimer(function() return readDemand(params.entity) end, config.REFRESH_SECONDS)
+  local state = engine_react_util.useStepStateTimer(function() : TownRciDemand.Result return readDemand(params.entity) end, config.REFRESH_SECONDS)
   local current = state:old()
   if current == nil then return original end
 
   react.setMouseTransparent(true)
-  local pills = {}
+  local pills : {TreeNodeId} = {}
   for landUse, text in ipairs(demand.texts(current.main, current.other)) do
     pills[landUse] = builtin.TextView{
       text = text,
@@ -58,11 +58,9 @@ local TownRciHudIcon = react.RegisterRecipe("TownRciHudIcon", function(params, s
   }
 end)
 
--- A .script.lua file is a data() file: the engine calls data() and uses the returned table as the module.
-function data()
-  return {
-    doReplace = function(replacementApi)
-      replacementApi.ReplaceRecipe(town_hud_react_util.TownHudIcon, TownRciHudIcon)
-    end,
-  }
-end
+-- A .script.tl file returns its module table directly; town_label.res.lua names doReplace as the entry point.
+return {
+  doReplace = function(replacementApi : ReactReplacementApi)
+    replacementApi.ReplaceRecipe(town_hud_react_util.TownHudIcon, TownRciHudIcon)
+  end,
+}
