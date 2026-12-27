@@ -127,8 +127,8 @@ trap 'echo; echo "interrupted"; exit 130' INT TERM HUP
 
 cat <<MSG
 Starting Transport Fever 3's own validator for $MODID (--validate only, no cooking).
-The game window and a "User Profile Creation Failed" dialog will appear briefly. Do not click anything:
-this script stops the game program itself once it has a result (the validator takes about 15 s).
+The game window appears briefly, and sometimes a "User Profile Creation Failed" dialog (seen in one of two runs). Do not click anything:
+the game program may exit by itself within seconds; if not, this script stops it once it has a result (the validator takes 2-15 s).
 The game also rewrites settings.lua and the log (crash_dump/stdout.txt), as on any start.
 MSG
 
@@ -143,34 +143,43 @@ json_complete() {
     [ "$(tr -d ' \t\r\n' < "$JSON" | tail -c 1)" = "}" ] || return 1
     grep -q '"criticalPc"' "$JSON" && grep -q '"criticalConsole"' "$JSON"
 }
-log_result() {  # prints passed|failed when the log, written after we started, has a result line
-    [ "$LOG" -nt "$MARK" ] || return 1
+log_result() {  # prints passed|failed when the log has a result line from this run
+    # This run's if the log changed after the marker, or names our report file (the game logs "Writing validation result to file: ...").
+    [ "$LOG" -nt "$MARK" ] || grep -qF -- "$JSON" "$LOG" 2>/dev/null || return 1
     if grep -qi 'Validation Failed' "$LOG"; then echo failed      # a failure wins over a pass
     elif grep -qi 'Validation Passed' "$LOG"; then echo passed
     else return 1; fi
 }
-
-RESULT=""; LAST_SIZE=-1; LOG_SEEN=0; SOURCE=""
-waited=0; max=$(awk -v t="$TIMEOUT" -v p="$POLL" 'BEGIN { printf "%d", t / p }')
-while [ "$waited" -lt "$max" ]; do
+# Sets RESULT/SOURCE from the report, else from the log. $1 = "final": the program has exited, so the report cannot still
+# be growing and the log is complete; take what is there. Otherwise wait for the report to stop changing (or for the log
+# line to stand alone for a few seconds).
+decide() {
+    local final=${1:-} size lr
     if json_complete; then
         size=$(wc -c < "$JSON" | tr -d ' ')
-        if [ "$size" = "$LAST_SIZE" ]; then
-            # failed if either flag is true or the log says so; passed only if both flags are false; else keep waiting
-            if grep -Eq '"critical(Pc|Console)"[[:space:]]*:[[:space:]]*true' "$JSON" || [ "$(log_result)" = failed ]; then RESULT=failed
+        if [ "$final" = final ] || [ "$size" = "$LAST_SIZE" ]; then
+            # failed if either flag is true or the log says so; passed only if both flags are false; else undecided
+            lr=$(log_result)
+            if grep -Eq '"critical(Pc|Console)"[[:space:]]*:[[:space:]]*true' "$JSON" || [ "$lr" = failed ]; then RESULT=failed
             elif grep -Eq '"criticalPc"[[:space:]]*:[[:space:]]*false' "$JSON" && grep -Eq '"criticalConsole"[[:space:]]*:[[:space:]]*false' "$JSON"; then RESULT=passed; fi
-            if [ -n "$RESULT" ]; then SOURCE="report"; break; fi
+            [ -z "$RESULT" ] || { SOURCE="report"; return 0; }
         fi
         LAST_SIZE=$size
     fi
     if lr=$(log_result); then
         LOG_SEEN=$((LOG_SEEN + 1))
         # the report is written about when the log line appears; give it a few seconds, then trust the log
-        if [ "$LOG_SEEN" -gt "$(awk -v p="$POLL" 'BEGIN { printf "%d", 5 / p }')" ]; then RESULT=$lr; SOURCE="log"; break; fi
+        if [ "$final" = final ] || [ "$LOG_SEEN" -gt "$(awk -v p="$POLL" 'BEGIN { printf "%d", 5 / p }')" ]; then RESULT=$lr; SOURCE="log"; fi
     fi
-    if ! alive && [ "$LOG_SEEN" -eq 0 ] && ! json_complete; then
-        echo "the game program exited without a result" >&2; break
-    fi
+}
+
+RESULT=""; LAST_SIZE=-1; LOG_SEEN=0; SOURCE=""; EXITED=0
+waited=0; max=$(awk -v t="$TIMEOUT" -v p="$POLL" 'BEGIN { printf "%d", t / p }')
+exit_wait=$(awk -v p="$POLL" 'BEGIN { printf "%d", 3 / p }')   # the game may write its last lines as it exits
+while [ "$waited" -lt "$max" ]; do
+    if alive; then decide; else EXITED=$((EXITED + 1)); decide final; fi
+    [ -z "$RESULT" ] || break
+    if [ "$EXITED" -gt "$exit_wait" ]; then echo "the game program exited and left no result in the report or the log" >&2; break; fi
     sleep "$POLL"; waited=$((waited + 1))
 done
 

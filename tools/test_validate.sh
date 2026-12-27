@@ -52,6 +52,14 @@ FAKE_MODE=odd-json TF3_VALIDATE_TIMEOUT=2 run
 expect_rc 3 odd-json; expect_out "TIMEOUT"; gone odd-json
 echo "ok   validate: a report with unrecognised values is not a pass"
 
+FAKE_MODE=quick run
+expect_rc 0 quick; expect_out "VALIDATION PASSED"; expect_out "report:"
+FAKE_MODE=quick-log-only run
+expect_rc 0 quick-log-only; expect_out "VALIDATION PASSED"; expect_out "result read from the log"
+FAKE_MODE=quick-nothing run
+expect_rc 3 quick-nothing; expect_out "exited and left no result"
+echo "ok   validate: a program that writes its result and exits at once passes; one that exits with nothing fails"
+
 FAKE_MODE=hang TF3_VALIDATE_TIMEOUT=2 run
 expect_rc 3 hang; expect_out "TIMEOUT"; gone hang
 echo "ok   validate: no result times out with exit 3 and the game program is stopped"
