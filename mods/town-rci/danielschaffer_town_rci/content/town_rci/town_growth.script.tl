@@ -9,6 +9,7 @@ local target = ug_require "danielschaffer_town_rci::/town_rci/town_target.tl" as
 local xp = ug_require "danielschaffer_town_rci::/town_rci/xp.tl" as TownXp
 local pace = ug_require "danielschaffer_town_rci::/town_rci/pace.tl" as TownPace
 local roads = ug_require "danielschaffer_town_rci::/town_rci/roads.tl" as TownRoads
+local gstate = ug_require "danielschaffer_town_rci::/town_rci/growth_state.tl" as TownControlStateLogic
 local glog = ug_require "danielschaffer_town_rci::/town_rci/growth_log.tl" as TownControlLog
 local demand = ug_require "danielschaffer_town_rci::/town_rci/demand.tl" as TownRciDemand
 local entity_util = ug_require "::/scripts/entity_util.tl" as EntityUtil
@@ -23,7 +24,8 @@ local VANILLA_GAME_SCRIPT <const> = "::/game_mechanics/towns/town_cargo.gs"
 local nextStepMs : number = 0
 local stopped = false
 local subscribed = false
-local optionOn = false
+local sessionStarted = false
+local tierByCargo : {integer : integer} = {}
 local reported : {string : boolean} = {}
 local ticks = 0
 
@@ -39,7 +41,7 @@ local function problem(cause : string, text : string)
 end
 
 local function freshState() : TownControlState
-  return { version = STATE_VERSION, towns = {}, topUpBroken = false }
+  return gstate.fresh(STATE_VERSION)
 end
 
 local function townOf(e : Engine.Entity) : Engine.Component.Town
@@ -128,7 +130,8 @@ local function giveBack(s : TownControlState, e : Engine.Entity)
   local entry = s.towns[e]
   s.towns[e] = nil
   if entry == nil or not api.engine.entityExists(e) then return end
-  if entry.xpPending > 0 and not s.topUpBroken then sendExperience(e, entry.xpPending) end
+  local amount = gstate.giveBackExperience(entry.xpPending, s.topUpBroken, vanillaTownData(e) ~= nil)
+  if amount > 0 then sendExperience(e, amount) end
   -- Always sent: a switch-off queued earlier in the same step may not have applied yet, and "on" is harmless for a town that is on.
   sendDevelopment(e, true)
 end
@@ -334,10 +337,13 @@ end
 
 local function runStep(state : GameScriptState<TownControlState>, now : number)
   local s = state:get()
-  if s == nil or s.version ~= STATE_VERSION then s = freshState() end
+  s = gstate.migrate(s, STATE_VERSION)
+  if not sessionStarted then
+    sessionStarted = true
+    gstate.startSession(s)
+  end
 
-  optionOn = readOption()
-  if not optionOn then
+  if not readOption() then
     giveAllBack(s, "option is off")
     state:set(s)
     return
@@ -356,7 +362,7 @@ local function runStep(state : GameScriptState<TownControlState>, now : number)
       if entry.confirmedOff then
         gone[#gone + 1] = e
       elseif now - entry.takenAtMs > 4 * stepMs then
-        problem("stayed-on", "development did not switch off for a town; leaving it alone")
+        problem("stayed-on", "development did not switch off for a town; taking it again")
         gone[#gone + 1] = e
       end
     else
@@ -365,7 +371,8 @@ local function runStep(state : GameScriptState<TownControlState>, now : number)
   end
   for _, e in ipairs(gone) do s.towns[e] = nil end
 
-  -- New towns, and towns not yet taken over. A town whose development was already off is left alone.
+  -- New towns, and towns not yet taken over (this includes a controlled town whose development someone switched back
+  -- on: it is taken again). A town whose development is off and that is not in the list is left alone.
   -- The state is saved before the commands go out, so a failure later can still give these towns back.
   local taken : {Engine.Entity} = {}
   for e, town in pairs(towns) do
@@ -427,7 +434,7 @@ local function fail(state : GameScriptState<TownControlState>, err : any)
   stopped = true
   say(glog.problem("error, towns get their own development back: " .. tostring(err)))
   local ok, restoreErr = pcall(function() : string
-    local s = state:get() or freshState()
+    local s = gstate.migrate(state:get(), STATE_VERSION)
     giveAllBack(s, "after error")
     state:set(s)
     return ""
@@ -462,7 +469,7 @@ local ret : GameScript<TownControlState> = {
   -- Counts the experience the base script drops for towns with development off. Mirrors addExperience's own check:
   -- only a town whose development is off, and that this mod controls.
   handleEvent = function(_userParams : table, state : GameScriptState<TownControlState>, _src : string, id : string, name : string, param : any) : any
-    if stopped or not optionOn then return nil end
+    if stopped then return nil end
     local relevant = (id == "TransportVehicleSystem" and name == "OnCalcTicketPrice")
       or (id == "SimPersonSystem" and name == "OnToArriveAtDestination")
       or (id == "Towns" and name == "addExperiencePercentage")
@@ -486,11 +493,17 @@ local ret : GameScript<TownControlState> = {
             local entry = building and building.town >= 0 and controlled(building.town) or nil
             if entry then
               local simCargo = api.engine.getComponent(p.simEntity, api.type.ComponentType.SIM_CARGO) as Engine.Component.SimCargo
-              local cargoType = api.res.cargoTypeRep.get(simCargo.cargoType)
-              local economy = api.res.economyRep.get(api.res.economyRep.find(api.res.getBaseConfig().economyId))
-              local category = economy.cargoCategories[cargoType.category]
-              if category and category.tier then
-                addExperience(entry, building.town, growthConfig.expPerCargoItemToTown, category.tier)
+              -- The tier of a cargo type does not change during a session: looked up once per type.
+              local tier = tierByCargo[simCargo.cargoType]
+              if tier == nil then
+                local cargoType = api.res.cargoTypeRep.get(simCargo.cargoType)
+                local economy = api.res.economyRep.get(api.res.economyRep.find(api.res.getBaseConfig().economyId))
+                local category = economy.cargoCategories[cargoType.category]
+                tier = category and category.tier or -1
+                tierByCargo[simCargo.cargoType] = tier
+              end
+              if tier >= 0 then
+                addExperience(entry, building.town, growthConfig.expPerCargoItemToTown, tier)
                 changed = true
               end
             end

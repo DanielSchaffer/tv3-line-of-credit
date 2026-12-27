@@ -140,3 +140,10 @@ global record TownControlState
 	towns : {Engine.Entity : TownControlEntry}
 	topUpBroken : boolean
 end
+
+global record TownControlStateLogic
+	fresh : function(version : integer) : TownControlState
+	migrate : function(s : TownControlState, current : integer) : TownControlState
+	startSession : function(s : TownControlState)
+	giveBackExperience : function(pending : integer, passOnBroken : boolean, baseRecordExists : boolean) : integer
+end

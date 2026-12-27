@@ -6,6 +6,7 @@
         "town_rci/growth_config.tl",
         "town_rci/growth_log.tl",
         "town_rci/growth_option.tl",
+        "town_rci/growth_state.tl",
         "town_rci/label_layout.tl",
         "town_rci/pace.tl",
         "town_rci/roads.tl",
