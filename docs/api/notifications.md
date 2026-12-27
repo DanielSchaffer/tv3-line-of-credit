@@ -27,7 +27,7 @@ function data()
 end
 ```
 
-**LIVE:** whether `.script.lua` notification types load (base uses `.tl`; mods load `.script.lua` for other hooks).
+**LIVE:** whether `.script.lua` notification types load (base uses `.tl`, and a `.script.tl` loads in a mod: [teal.md](teal.md)).
 
 ## `NotificationGuiData` (`notifications.d.tl`)
 

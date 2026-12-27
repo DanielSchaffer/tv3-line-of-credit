@@ -6,6 +6,19 @@ on:
   pull_request:
 
 jobs:
+  teal:
+    # Syntax and the mods' own types only: the game's declarations are not available here, so tools/typecheck.sh
+    # runs against the stand-ins in ci/stubs (TL_STUBS=1). Engine calls are NOT checked in CI; run
+    # tools/typecheck.sh without TL_STUBS on a machine with the game installed (docs/api/teal.md).
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y lua5.4 liblua5.4-dev luarocks
+      - run: tools/setup-tl.sh
+      - run: tools/typecheck.sh
+        env:
+          TL_STUBS: "1"
+
   lua:
     runs-on: ubuntu-latest
     strategy:
@@ -14,6 +27,7 @@ jobs:
         lua: [lua5.2, lua5.1, luajit]
     steps:
       - uses: actions/checkout@v4
-      - run: sudo apt-get update && sudo apt-get install -y ${{ matrix.lua }}
-      - run: ${{ matrix.lua }} mods/line-of-credit/tests/run.lua
-      - run: ${{ matrix.lua }} mods/town-rci/tests/run.lua
+      - run: sudo apt-get update && sudo apt-get install -y lua5.4 liblua5.4-dev luarocks ${{ matrix.lua }}
+      - run: tools/setup-tl.sh
+      # Generates Lua from the .tl files with tl, then runs both mods' specs on the matrix runtime.
+      - run: tools/test.sh ${{ matrix.lua }}

@@ -29,7 +29,7 @@ LoC docs: [`docs/line-of-credit/`](docs/line-of-credit/README.md). Engine findin
 
 ### Town RCI Display (`mods/town-rci/`)
 
-A read-only script mod that shows residential, commercial and industrial demand (target capacity minus built capacity) as a row of colour-coded pills under each town's floating label. It does not change town behaviour. Settings are constants in `config.lua`. Docs: [`docs/town-rci/`](docs/town-rci/README.md).
+A read-only script mod that shows residential, commercial and industrial demand (target capacity minus built capacity) as a row of colour-coded pills under each town's floating label. It does not change town behaviour. Settings are constants in `config.tl`. Docs: [`docs/town-rci/`](docs/town-rci/README.md).
 
 ## Repository layout
 
@@ -38,35 +38,39 @@ mods/
   line-of-credit/                      LoC package
     danielschaffer_line_of_credit/     game mod folder (modId); copy this to staging
       res/scripts/loc/
-        ledger.lua                     pure: batches, draw, repay, month turns, rollover, auto-draw, ladders
-        config.lua                     pure: tier table, defaults, mod-param mapping
+        ledger.tl                      pure: batches, draw, repay, month turns, rollover, auto-draw, ladders
+        config.tl                      pure: tier table, defaults, mod-param mapping
     tests/
       run.lua                          dependency-free test runner
       *_spec.lua                       specs for the pure modules
   town-rci/                            Town RCI Display package
     danielschaffer_town_rci/           game mod folder (modId)
-      content/town_rci/                config.lua, demand.lua (pure); town_label.script.lua, town_label.res.lua (engine)
+      content/town_rci/                config.tl, demand.tl (pure); town_label.script.tl, town_label.res.lua (engine)
     tests/                             runner and specs
+  */tealdef/                           our Teal type declarations (not shipped)
+tealdef/, tlconfig.lua                 Teal global environment and configuration
+ci/stubs/                              CI-only stand-ins for the game's declarations
+tools/                                 Teal setup, type check, build and test scripts
 docs/
   api/                                 shared generic TF3 API reference
   town-rci/                            Town RCI Display engine integration
   line-of-credit/                      LoC-specific engine integration and packaging
-.github/workflows/test.yml             CI: Lua tests of both mods on 5.2, 5.1 and LuaJIT
+.github/workflows/test.yml             CI: tests of both mods on 5.2, 5.1 and LuaJIT; type check against stubs
 AGENTS.md                              guidance for coding agents and contributors
 NOTES.md                               engine findings for the LoC mod
 ```
 
 ## Running the tests
 
-Install Lua 5.2 (for example `sudo apt-get install lua5.2`), then from the repository root:
+The mod scripts are [Teal](docs/api/teal.md) (`.tl`); the game loads them directly. Install luarocks and Lua 5.2 (for example `sudo apt-get install luarocks lua5.2`), then from the repository root:
 
 ```bash
-lua5.2 mods/line-of-credit/tests/run.lua
+tools/setup-tl.sh          # once: installs the pinned Teal compiler into ./.luarocks
+tools/test.sh lua5.2       # generates Lua from the .tl files, then runs both mods' specs
+tools/typecheck.sh         # type-checks against the installed game (set TF3_DIR if it is not in a default Steam folder)
 ```
 
-Town RCI Display: `lua5.2 mods/town-rci/tests/run.lua`.
-
-The suite also runs on `lua5.1` and `luajit`. The runner needs no other dependencies. It prints one line per spec and exits non-zero if any spec fails.
+The specs also run on `lua5.1` and `luajit`. Each prints one line per spec and exits non-zero if any spec fails. `TL_STUBS=1 tools/typecheck.sh` runs without the game against `ci/stubs`; it does not check engine calls.
 
 ## Testing Line of Credit in game
 
@@ -87,5 +91,5 @@ The suite also runs on `lua5.1` and `luajit`. The runner needs no other dependen
 1. Copy `mods/town-rci/danielschaffer_town_rci/` into the game's staging area (see Publishing above).
 2. Enable **Town RCI Display** for a save and load it.
 3. Check that each town label shows three pills below the name (green residential, blue commercial, amber industrial, bold white values), centred, and that they scale with zoom.
-4. In a settled town, with Debug Mode on, compare the row with the capacity table in the town's debug panel; set `TARGET_MODE` in `config.lua` to `"unweighted"` to compare.
+4. In a settled town, with Debug Mode on, compare the row with the capacity table in the town's debug panel; set `TARGET_MODE` in `config.tl` to `"unweighted"` to compare.
 5. Load a map with many towns and watch the frame rate.

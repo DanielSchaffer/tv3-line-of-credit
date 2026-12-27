@@ -41,7 +41,7 @@ Each entry has `key`, `name`, optional `tooltip`, `uiType` (`Button`, `Slider`, 
 - `_metadata/modinfo.json`: `name` (at most 32 characters), `summary` (at most 100), `description`, optional `localization`, `authors`, `tags`, `dependencies` (mod.io ids) and `url`. An optional `_metadata/description.html` replaces `description`; `0.png` is the grid image and further `N.png` files the gallery (1920×1080). An optional `strings.json` holds translations keyed by language.
 - File and folder names: lower-case `a-z`, `0-9`, `_` and `-` only, short, with path, name and extension under 100 characters; text files UTF-8 without BOM. `../` is not allowed in references (wiki).
 - References: `/path` is absolute in the current mod, `::/path` in the base game, `<modId>::/path` in another mod, and a bare `path` is relative to the current file.
-- Resources are identified by file ending, not folder: `.script.lua` / `.script.tl` (script resources), `.gs.lua` (game scripts), `.res.lua` (generic resources), `.css.lua`, `.con.lua` and so on. A `.lua` resource is a data file whose `data()` returns a table, and `functionKey` names a key of that table. A `.tl` script returns its module table directly.
+- Resources are identified by file ending, not folder: `.script.lua` / `.script.tl` (script resources), `.gs.lua` (game scripts), `.res.lua` (generic resources), `.css.lua`, `.con.lua` and so on. A `.lua` resource is a data file whose `data()` returns a table, and `functionKey` names a key of that table. A `.tl` script returns its module table directly. List `.tl` files in `_content.json` like Lua files. See [teal.md](teal.md).
 
 ## `_content.json`
 

@@ -2,7 +2,7 @@
 
 ## Journal (engine adapter only)
 
-The game script (via `engine_adapter.lua`) is the **only** writer to the journal. GUI sends events; adapter books:
+The game script (via `engine_adapter.tl`) is the **only** writer to the journal. GUI sends events; adapter books:
 
 | Ledger effect | `JournalEntry.Type` | Sign |
 |---------------|---------------------|------|
@@ -11,7 +11,7 @@ The game script (via `engine_adapter.lua`) is the **only** writer to the journal
 | Interest billed | `INTEREST` | `−interest` |
 | Draw fee | `OTHER` | `−fee` |
 
-Always `time = -1` (base loan convention). Whole-dollar integers; last payment of a batch carries rounding remainder (`ledger.lua`).
+Always `time = -1` (base loan convention). Whole-dollar integers; last payment of a batch carries rounding remainder (`ledger.tl`).
 
 **LIVE:** confirm custom `LOAN` lines update Finances debt like base loans ([finance-journal-loans](../api/finance-journal-loans.md)).
 
@@ -48,7 +48,7 @@ This uses **global month boundaries**, unlike per-loan anchors in base `loan.scr
 Eligibility and offer tier read `company_progression_util.getCompanyProgressionState(player)`:
 
 - Prefer `level`, else `potentialLevel`.
-- Default minimum rank param: **3 (Engineer)** (`config.lua`).
+- Default minimum rank param: **3 (Engineer)** (`config.tl`).
 - Poll once per game day; no event subscription.
 
 **Tycoon mod:** `enforcedLevel = 15` makes rank read maxed. Detect `enforcedLevel ~= nil` via `company_growth_config.res`; decide whether standing uses `potentialLevel` in that case (product choice).
@@ -88,7 +88,7 @@ Vehicles have no proposal event; only auto-draw buffer can cover them.
 
 ## Notifications
 
-Type pair under mod `content/` (e.g. `loc_auto_draw_notification.res.lua` + `.script.lua`). Send:
+Type pair under mod `content/` (e.g. `loc_auto_draw_notification.res.lua` + `.script.tl`). Send:
 
 ```text
 makeScriptingSendEventCmd("", "Notifications", "add", {

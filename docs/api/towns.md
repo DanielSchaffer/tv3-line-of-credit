@@ -35,12 +35,12 @@ Evidence tags: **files** = read from shipped sources and stubs, not yet run; **g
 ## Loading modules from a mod
 
 - A `react-replacement-config` resource under the mod's `content/` is discovered, and its `doReplaceFn` is called at startup. **game** (2026-12-26 log: the mod's `town_label.script@doReplace` ran)
-- `ug_require "<modId>::/path/file.lua"` loads a mod file from a Lua script, and `ug_require "::/gui/main/…"` loads base files. **game** (same run: the script loaded the mod's `config.lua` and `demand.lua` and the base GUI modules)
+- `ug_require "<modId>::/path/file.tl"` loads a mod file, and `ug_require "::/gui/main/…"` loads base files. **game** (2026-12-27: `town_label.script.tl` loaded the mod's `config.tl` and `demand.tl` and the base GUI modules; earlier runs loaded `.lua` files the same way)
 - `require` and `ug_require` are the same function. It resolves a path only when it ends in `.lua` or `.tl`, relative to the requiring file or as `<modId>::/…`. **files** (`base/init.lua`; `package.searchers` is replaced by this one searcher)
 - A dotted name such as `require "town_rci.config"` is not resolved and fails at load with `module '…' not found`. **game** (that crash)
-- Shared state between files: use full `.lua` paths; a module should not rely on `package.path`. **files**
+- Shared state between files: use full `.lua` or `.tl` paths; a module should not rely on `package.path`. **files**
 - A `*.script.lua` or `*.res.lua` file is a data file: it must define `function data() return {...} end`. The engine calls `data()` and uses the returned table as the module, so `doReplaceFn` is a field of that table. A top-level `return M` fails at startup with `function data() not defined`. **game** (that crash); the base `.script.lua` files all follow this shape (**files**). Top-level `ug_require` calls above `data()` are fine. **files**
-- `.script.tl` files differ: they return the module table. **files** (`game_bar_display_earnings.script.tl`)
+- `.script.tl` files differ: they return the module table. **game** (`town_label.script.tl` returns `{ doReplace = … }`); **files** (`game_bar_display_earnings.script.tl`). See [teal.md](teal.md).
 
 ## Styling a mod's recipe
 
@@ -49,9 +49,9 @@ Evidence tags: **files** = read from shipped sources and stubs, not yet run; **g
 - Properties used by base rules: `color` (text), `backgroundColor1`, `backgroundImage1 = {fileName, horizontal, vertical}` (9-slice, tinted by `backgroundColor1`), `padding`, `innerSpacing`, `gravity`, `fontWeight` (`"Regular"`, `"Medium"`, `"Bold"`, `"MonoRegular"`), `visibility = "none"`. Colours are `{r, g, b, a}` floats in 0..1. **files**
 - Spacing properties: `padding` (inside the element; the town label itself uses negative values), `margin` (used by base table rules), `outerSpacing`, `innerSpacing` (gap between a layout's children, `{x, y}`) and `size = {w, h}` (`-1` = fill). Base rules such as `{8, 12, 8, 12}` suggest the order top, right, bottom, left. **files**
 - `textAlignment = {x, y}` (0..1) centres text inside a fixed `size`. **files**
-- Base style rules are keyed on the recipe name (`R::TownHudIcon …`). The original runs inside the replacement recipe, so its content rules do not match unless repeated under the replacement's name. Whether that explains the changed label padding is **LIVE**.
+- Base style rules are keyed on the recipe name (`R::TownHudIcon …`). The original runs inside the replacement recipe, so its content rules do not match unless repeated under the replacement's name. The label padding set in `town_label.css.lua` renders as intended in game. **game** (2026-12-27)
 - A 9-slice surface (`default_surface.tga`) rounds all four corners; there is no bottom-only variant among the base images found. **files**
-- A negative `innerSpacing` on a wrapper to overlap two children is **LIVE**.
+- A negative `innerSpacing` on a wrapper overlaps two children as intended in the layout `town_label` uses (tab pulled under the label). **game** (2026-12-27) Other uses of it are untested.
 - `HudIconManager::Button!hud-lod-far` marks the zoomed-out level, where base rules hide the town population. **files**
 
 ## Town scripts and metadata (read only)

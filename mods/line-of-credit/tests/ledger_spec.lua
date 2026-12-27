@@ -1,4 +1,4 @@
-local L = require "loc.ledger"
+local L = ug_require "/loc/ledger.tl"
 local test, eq, ok, list, fails = T.test, T.eq, T.ok, T.list, T.fails
 
 local M = 1000000
@@ -571,11 +571,11 @@ test("pure modules reference no engine globals", function()
   local here = (arg and arg[0] and arg[0]:match("^(.*[/\\])")) or "./"
   local scriptDir = here .. "../danielschaffer_line_of_credit/res/scripts/loc/"
   for _, name in ipairs({ "ledger", "config" }) do
-    local f = assert(io.open(scriptDir .. name .. ".lua"))
+    local f = assert(io.open(scriptDir .. name .. ".tl"))
     local src = f:read("*a"):gsub("%-%-[^\n]*", "")
     f:close()
     for _, g in ipairs({ "api", "game" }) do
-      ok(not src:find("%f[%w_]" .. g .. "%f[^%w_]"), name .. ".lua references " .. g)
+      ok(not src:find("%f[%w_]" .. g .. "%f[^%w_]"), name .. ".tl references " .. g)
     end
   end
 end)

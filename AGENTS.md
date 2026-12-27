@@ -9,7 +9,18 @@ Guidance for coding agents working in this Transport Fever 3 mods monorepo.
 - **`docs/api/modding-best-practices.md`** — official / community / Lua guidance for TF3 mods (not LoC-specific).
 - **`docs/<mod-id>/`** — how that mod uses the APIs.
 - **`NOTES.md`** — engine findings for Line of Credit (journal categories, rank, ticks, saves, campaign, notifications). Items tagged **LIVE** still need checking in a running game.
-- **`mods/town-rci/`** — Town RCI Display. Read-only. Pure modules (`config.lua`, `demand.lua`) take no engine globals; only `town_label.script.lua` talks to the engine. Docs: `docs/town-rci/`. Tests: `lua5.2 mods/town-rci/tests/run.lua`.
+- **`mods/town-rci/`** — Town RCI Display. Read-only. Pure modules (`config.tl`, `demand.tl`) take no engine globals; only `town_label.script.tl` talks to the engine. Docs: `docs/town-rci/`. Tests: `lua5.2 mods/town-rci/tests/run.lua`.
+
+## Teal
+
+Mod scripts and pure modules are typed Teal (`.tl`); the game loads them directly. Details and sources: [`docs/api/teal.md`](docs/api/teal.md).
+
+- **Stays Lua:** `.res.lua` and `.css.lua` (and the planned `.gs.lua`): the game reads them as `data()` files. Specs and `tools/` are Lua too.
+- **Module shape:** a `.tl` file returns its module table and defines no `data()`. Load modules with `ug_require "<path>.tl" as Type` (real extension, a relative or `<modId>::/` path); never a dotted `require`.
+- **Types:** our declarations are `global record` types in `mods/*/tealdef/*.d.tl` (not shipped), loaded through `tealdef/all_def.tl`. The game's declarations are never copied into the repo.
+- **Check before committing:** `tools/typecheck.sh` (needs the game installed; `TF3_DIR` if it is not in a default Steam folder) and `tools/test.sh lua5.2`. First run `tools/setup-tl.sh` to install the pinned tl 0.24.1 into `./.luarocks`.
+- When you add or rename a `.tl` file in `town-rci`, list it in `_content.json` (`packaging_spec.lua` checks this).
+- Do not edit `mods/town-rci/danielschaffer_town_rci/` casually: it is the folder tested in game.
 
 ## Sources of truth (Line of Credit)
 
@@ -20,22 +31,23 @@ Guidance for coding agents working in this Transport Fever 3 mods monorepo.
 
 ## Architecture rules (Line of Credit)
 
-- **Pure modules** (everything under `res/scripts/loc/` except `engine_adapter.lua`) must not reference `api`, `game` or any other engine global. A test checks this. Only `engine_adapter.lua` and the game script talk to the engine.
+- **Pure modules** (everything under `res/scripts/loc/` except `engine_adapter.lua`) must not reference `api`, `game` or any other engine global; the one exception is `ug_require`, which `ledger.tl` uses to load `config.tl` by relative path. A test checks `api` and `game`. Only `engine_adapter.lua` and the game script talk to the engine.
 - Pure functions take `(state, now, ...)`, where `now` is a month index. They never mutate their input, and return either `newState, effects` or `nil, errorMessage`. `effects` is a list of `{kind = "draw"|"payment"|"fee"|"repay", amount, principal, interest}`. The adapter books them through the journal: draws and repayments as `LOAN`, interest as `INTEREST`, fees as `OTHER` (see NOTES.md §1).
 - **Money is whole dollars stored as integers.** Round with `ledger.round`, and give the last payment of a batch the remainder so totals are exact.
 - **State** lives only in game-script state (`state:get()`/`state:set()`) and carries `version`. Bump `config.STATE_VERSION` and add a step to `migrations` in `ledger.lua` for every incompatible change. `migrate` also fills in missing fields with defaults. Module-level variables can only be caches, because game scripts run in several Lua states.
 - **The game script is the only writer of the ledger.** The GUI only reads state and sends script events.
 - **Event names are global.** Prefix every event with `LineOfCredit_` (for example `LineOfCredit_Draw`, `LineOfCredit_Repay`, `LineOfCredit_SetAutoDraw`) so they can't collide with base events such as `Repay`.
 - Month turns are processed one at a time and idempotently, from the stored last processed month up to the current one (NOTES.md §4: base on game time, not the calendar).
-- Target **Lua 5.2**. The code must also run on 5.1 and LuaJIT, so avoid `goto`, `//`, bitwise operators and 5.3+ library functions. Use `unpack or table.unpack` where needed.
+- Write Teal. The Lua it generates (`gen_target = "5.1"`, no compat53) must run on Lua 5.1, 5.2 and LuaJIT, so avoid `goto`, `//`, bitwise operators and 5.3+ library functions. Use `unpack or table.unpack` where needed.
 
 ## Tests
 
 ```bash
-lua5.2 mods/line-of-credit/tests/run.lua     # also: lua5.1, luajit
+tools/test.sh lua5.2     # also: lua5.1, luajit. Generates Lua from the .tl files into .build/, then runs both mods' specs
+tools/typecheck.sh       # types, against the installed game's declarations
 ```
 
-The runner is dependency-free. Add specs to `mods/line-of-credit/tests/*_spec.lua` and register new spec files in `mods/line-of-credit/tests/run.lua`. Assert failures with `T.fails("pattern", fn(...))`, putting the call last so all of its return values reach the assertion. CI (`.github/workflows/test.yml`) runs all three runtimes and must stay green.
+The runners are dependency-free; only the Teal compiler is needed (`tools/setup-tl.sh`). Modules load in the specs through `tools/game_require.lua`, which follows the game's resolution rules. Add specs to `mods/line-of-credit/tests/*_spec.lua` and register new spec files in `mods/line-of-credit/tests/run.lua`. Assert failures with `T.fails("pattern", fn(...))`, putting the call last so all of its return values reach the assertion. CI (`.github/workflows/test.yml`) runs all three runtimes, and a type check against the stand-ins in `ci/stubs` (`TL_STUBS=1`). That check does not verify engine calls; only `tools/typecheck.sh` with the game installed does. CI must stay green.
 
 ## Current design (Line of Credit)
 

@@ -17,12 +17,12 @@ mods/line-of-credit/
     _metadata/modinfo.json
     _content.json
     content/
-      line_of_credit.gs.lua
-      mod.script.lua
+      line_of_credit.gs.lua   (stays Lua: data() file)
+      mod.script.tl
       … react plugins, notification types …
     res/scripts/loc/
-      ledger.lua, config.lua
-      engine_adapter.lua   (engine bridge; not yet in tree)
+      ledger.tl, config.tl
+      engine_adapter.tl    (engine bridge; not yet in tree)
   tests/
     run.lua, *_spec.lua
 ```
