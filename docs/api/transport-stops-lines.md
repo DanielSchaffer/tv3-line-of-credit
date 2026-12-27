@@ -5,7 +5,7 @@ Extends [`transport-signals.md`](transport-signals.md), which also has the stop 
 | Question | Call | Evidence and notes |
 | --- | --- | --- |
 | Lines of a stop | `api.engine.system.lineSystem.getLineStopsForStation(station)` → `{{line, stopIndex}}` (S:32). Also `getLineStopsForTerminal`, `getLinesForStationGroup` | **game**: works; an empty result means no line stops there (4 of 10 stops near another town's centre had none; all 14 near the main test town's had 1 to 6). `getLineStopsForTerminal` and `getLinesForStationGroup`: **files** |
-| Lines of all stations | `api.engine.system.lineSystem.getStationGroup2LineStopsMap()` | **game**: works, 0.0 to 0.1 ms; 85 station groups had line stops in the save |
+| Lines of all stations | `api.engine.system.lineSystem.getStationGroup2LineStopsMap()` | **game**: works, 0.0 to 0.1 ms with 85 station groups having line stops; 0.3 to 0.9 ms with 585 (endgame save, 809 stations) |
 | All lines | `api.engine.system.lineSystem.getLines()` (S:14) | **files**; `getEntitiesWithComponent(LINE)` fails (see transport-signals.md) |
 | Stops of a line | `LINE` component, `stops` (E:494-556): each `{stationGroup, station, terminal, ...}` | **game**: works (lines of 2 to 10 stops). `#stops < 2` is the base game's "no vehicles and less than 2 stops" case (**files**) |
 | Vehicles of a line | `api.engine.system.transportVehicleSystem.getLineVehicles(line)` (S:378) | **game**: works; one line had none |
