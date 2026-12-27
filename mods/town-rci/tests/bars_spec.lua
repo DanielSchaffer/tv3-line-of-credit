@@ -103,9 +103,9 @@ test("bars: up cells are filled next to the line and grow up, down cells grow do
   eq(B.cells(-B.STEPS)[2 * B.STEPS + 1], "on")
 end)
 
-test("bars: the middle line is wider than the bar, by the same amount on both sides", function()
-  assert(B.LINE_WIDTH > B.BAR_WIDTH)
-  eq((B.LINE_WIDTH - B.BAR_WIDTH) % 2, 0)
+test("bars: the middle line is the bar plus one overhang on each side", function()
+  assert(B.LINE_OVERHANG > 0)
+  eq(B.LINE_WIDTH, B.BAR_WIDTH + 2 * B.LINE_OVERHANG)
 end)
 
 test("bars: tooltip lists target, built and signed gap per land use", function()

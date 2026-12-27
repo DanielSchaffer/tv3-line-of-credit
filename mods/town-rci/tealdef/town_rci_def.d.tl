@@ -36,6 +36,7 @@ global record TownRciBars
 	STEPS : integer
 	STEP_PX : integer
 	BAR_WIDTH : integer
+	LINE_OVERHANG : integer
 	LINE_WIDTH : integer
 	AXIS_PX : integer
 	fraction : function(target : integer, built : integer) : number
