@@ -4,21 +4,33 @@ set -uo pipefail
 cd "$(dirname "$0")/.."
 ROOT=$PWD
 T=$(mktemp -d "${TMPDIR:-/tmp}/tf3-validate-test.XXXXXX")
-trap 'rm -rf "$T"' EXIT
+# A name no other run, worker or game shares: the already-running check then sees only this test's own fakes.
+NAME="FakeTF3-$(basename "$T" | sed 's/.*[.]//')"
+cleanup() {
+    trap '' INT TERM HUP
+    local p
+    for p in $(jobs -p); do kill "$p" 2>/dev/null; done
+    # only processes whose command line holds the unique name above: this run's own fakes
+    pkill -f "/$NAME" 2>/dev/null; pkill -f "$NAME --validate" 2>/dev/null; pkill -f "echo $NAME" 2>/dev/null
+    sleep 0.3; pkill -KILL -f "/$NAME" 2>/dev/null
+    rm -rf "$T"
+}
+trap cleanup EXIT
+trap 'exit 130' INT TERM HUP
 GAME="$T/Game Dir/Transport Fever 3"       # spaces on purpose
 AREA="$T/user data/local/staging_area"
 mkdir -p "$GAME" "$AREA" "$T/user data/local/crash_dump"
-cp tools/fixtures/fake-transport-fever.sh "$GAME/FakeTransportFever3"
+cp tools/fixtures/fake-transport-fever.sh "$GAME/$NAME"
 ln -s "$ROOT/mods/town-rci/danielschaffer_town_rci" "$AREA/danielschaffer_town_rci"
 LOG="$T/user data/local/crash_dump/stdout.txt"
-export TF3_BIN_NAME=FakeTransportFever3 TF3_DIR="$GAME" TF3_STAGING_AREA="$AREA" TF3_VALIDATE_BACKUP_DIR="$T/backups"
+export TF3_BIN_NAME=$NAME TF3_DIR="$GAME" TF3_STAGING_AREA="$AREA" TF3_VALIDATE_BACKUP_DIR="$T/backups"
 export TF3_VALIDATE_POLL=0.1 TF3_VALIDATE_TIMEOUT=20 TF3_VALIDATE_GRACE=2 FAKE_LOG="$LOG" FAKE_ARGS="$T/args"
 
 fail() { echo "FAIL validate: $1"; [ -z "${out:-}" ] || printf '%s\n' "$out" | sed 's/^/  | /'; exit 1; }
 run() { rc=0; out=$(scripts/validate.sh "$@" 2>&1) || rc=$?; }
 expect_rc() { [ "$rc" -eq "$1" ] || fail "$2: expected exit $1, got $rc"; }
 expect_out() { printf '%s\n' "$out" | grep -qF -- "$1" || fail "output lacks: $1"; }
-gone() { ! ps -axo args= | grep -F "$GAME/FakeTransportFever3" | grep -vq grep || fail "$1: the fake game program is still running"; }
+gone() { ! ps -axo args= | grep -F "$GAME/$NAME" | grep -vq grep || fail "$1: the fake game program is still running"; }
 
 echo "previous game run" > "$LOG"
 FAKE_MODE=pass run
@@ -70,7 +82,7 @@ expect_rc 0 real-nocrit; expect_out "result read from the log"
 FAKE_MODE=handover FAKE_REPORT=full TF3_VALIDATE_EXIT_WAIT=1 run
 expect_rc 0 handover; expect_out "VALIDATION PASSED"
 # the handed-over process ends by itself; the script must not stop it
-for _ in $(seq 60); do ps -axo args= | grep -F "$GAME/FakeTransportFever3" | grep -vq grep || break; sleep 0.2; done
+for _ in $(seq 60); do ps -axo args= | grep -F "$GAME/$NAME" | grep -vq grep || break; sleep 0.2; done
 echo "ok   validate: the real log format and timing (result at 2 s, exit at 6 s), reports with or without the flags, and a launcher that hands over"
 
 FAKE_MODE=hang TF3_VALIDATE_TIMEOUT=2 run
@@ -82,9 +94,9 @@ expect_rc 3 kill; expect_out "SIGKILL"; gone kill
 echo "ok   validate: a program ignoring SIGTERM is killed"
 
 # already running: a process with the game's name that this script did not start
-cp tools/fixtures/fake-transport-fever.sh "$T/FakeTransportFever3"
+cp tools/fixtures/fake-transport-fever.sh "$T/$NAME"
 # (a script would show its interpreter in ps, as "bash <path>"; exec -a makes ps show what a native program shows)
-( FAKE_MODE=hang exec -a "$T/FakeTransportFever3" bash "$T/FakeTransportFever3" --validate x "$T/x.json" ) & other=$!
+( FAKE_MODE=hang exec -a "$T/$NAME" bash "$T/$NAME" --validate x "$T/x.json" ) & other=$!
 sleep 0.5
 run
 expect_rc 2 running; expect_out "already running"
@@ -93,19 +105,19 @@ kill "$other"; wait "$other" 2>/dev/null
 echo "ok   validate: refuses to start while the game is running, and leaves that process alone"
 
 # the game as Steam shows it ("./name", started from its folder) and mentions of the name that are not the game
-( cd "$GAME" && FAKE_MODE=hang exec -a ./FakeTransportFever3 bash ./FakeTransportFever3 --validate x "$T/x.json" ) & other=$!
+( cd "$GAME" && FAKE_MODE=hang exec -a ./$NAME bash ./$NAME --validate x "$T/x.json" ) & other=$!
 sleep 0.5
 run
 expect_rc 2 relative; expect_out "already running"
 kill "$other"; wait "$other" 2>/dev/null
-mkdir -p "$T/with space"; cp tools/fixtures/fake-transport-fever.sh "$T/with space/FakeTransportFever3"
-( FAKE_MODE=hang exec -a "$T/with space/FakeTransportFever3" bash "$T/with space/FakeTransportFever3" --validate x "$T/x.json" ) & other=$!
+mkdir -p "$T/with space"; cp tools/fixtures/fake-transport-fever.sh "$T/with space/$NAME"
+( FAKE_MODE=hang exec -a "$T/with space/$NAME" bash "$T/with space/$NAME" --validate x "$T/x.json" ) & other=$!
 sleep 0.5
 run
 expect_rc 2 spaces; expect_out "already running"
 kill "$other"; wait "$other" 2>/dev/null
-tail -f "$GAME/FakeTransportFever3" >/dev/null 2>&1 & other=$!   # an editor-like command that only mentions the path
-sh -c 'sleep 30; echo FakeTransportFever3' & other2=$!  # a shell that only mentions the name
+tail -f "$GAME/$NAME" >/dev/null 2>&1 & other=$!   # an editor-like command that only mentions the path
+sh -c "sleep 30; echo $NAME" & other2=$!  # a shell that only mentions the name
 sleep 0.5
 FAKE_MODE=pass run
 expect_rc 0 mentions; expect_out "VALIDATION PASSED"
