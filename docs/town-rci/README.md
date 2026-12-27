@@ -25,5 +25,6 @@ Adds a row of three pills under each town's floating label: residential (green),
 
 - Only one mod can replace `TownHudIcon`; the last by `order` wins.
 - Tested in game (2026-12-27): the game loads `config.tl`, `demand.tl` and `town_label.script.tl` directly. Not covered: type-error behaviour in game.
+- Pill width: 20 px tall; the width comes from the text length (`label_layout.pillWidth`: at least 20, else 6 + 8 px per character, up to 12), applied as one `rci-pill-w<n>` class per length. Bold digits are about 8 px wide (read from the screenshot, not measured). A fixed 20 px width clipped 3 digits in game (2026-12-27); the new widths are not yet looked at in game. The game's styling has no known minimum-width property (searched the docs; the game's `.css.lua` sources were not on disk), so widths are fixed per length rather than min width plus padding.
 - Tested in game: the replacement loads, the tab and pills render and scale with zoom and hide when zoomed out, the capacity calls return values, and weighted and unweighted agreed in three towns.
 - Not tested in game: whether the targets ever differ, which target matches built capacity, and the cost with many towns.
