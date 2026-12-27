@@ -1,6 +1,7 @@
 {
     "archives": null,
     "files": [
+        "town_rci/bars.tl",
         "town_rci/config.tl",
         "town_rci/demand.tl",
         "town_rci/label_layout.tl",

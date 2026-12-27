@@ -25,6 +25,7 @@ global record Builtin
 
 	record Meta
 		class : string
+		tooltip : string
 	end
 
 	record Orientation

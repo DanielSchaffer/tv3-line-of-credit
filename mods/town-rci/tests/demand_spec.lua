@@ -27,14 +27,10 @@ test("demand: does not mutate its inputs", function()
   eq(target[1][4], 1); eq(built[2][1], 1)
 end)
 
-test("demand: texts are one string per land use", function()
-  local x = D.texts({ 120, 45, -3 })
-  eq(x[1], "120"); eq(x[2], "45"); eq(x[3], "-3")
-end)
-
-test("demand: texts with the other target are demand/other", function()
-  local x = D.texts({ 2, 4, 3 }, { 9, -1, 0 })
-  eq(x[1], "2/9"); eq(x[2], "4/-1"); eq(x[3], "3/0")
+test("demand: select also returns the target and built totals behind main", function()
+  local r = D.select("weighted", false, perType({ 4, 1 }, { 2 }, {}),
+    function() return perType({ 10 }, { 5 }, { 1 }) end, function() return perType({ 0 }, { 0 }, { 0 }) end)
+  eq(r.target[1], 10); eq(r.built[1], 5); eq(r.main[1], 5); eq(r.main[2], 3); eq(r.main[3], 1)
 end)
 
 local function selectCalls(mode, compare)

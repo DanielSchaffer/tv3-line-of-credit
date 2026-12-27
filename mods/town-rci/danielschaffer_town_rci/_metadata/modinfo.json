@@ -5,9 +5,9 @@
             "role": "CREATOR"
         }
     ],
-    "description": "Shows residential, commercial and industrial demand (target minus built capacity) under each town's floating label. Read-only.",
+    "description": "Shows residential, commercial and industrial demand (target versus built capacity) as three small bars under each town's floating label: up when the town wants more, down when it has more than it needs. Read-only.",
     "name": "Town RCI Display",
-    "summary": "RCI demand row on town labels",
+    "summary": "RCI demand bars on town labels",
     "tags": [
         "Script Mod"
     ],
