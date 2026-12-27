@@ -1,4 +1,4 @@
-local C = require "loc.config"
+local C = ug_require "/loc/config.tl"
 local test, eq, ok = T.test, T.eq, T.ok
 
 test("config: tiers ascend in score", function()

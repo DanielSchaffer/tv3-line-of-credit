@@ -1,5 +1,5 @@
 -- PURE: tier table, defaults, param mapping. No engine globals.
-local M = {}
+local M : LocConfig = {} as LocConfig
 
 M.STATE_VERSION = 1
 
@@ -37,19 +37,20 @@ M.paramValues = {
 }
 
 -- Maps raw mod params (indices for list params, values otherwise) onto settings.
-function M.settingsFromParams(params)
-  local s = {}
+function M.settingsFromParams(params : any) : {string : any}
+  local s : {string : any} = {}
   for k, v in pairs(M.defaults) do s[k] = v end
   if type(params) ~= "table" then return s end
-  for k, v in pairs(params) do
+  for k, v in pairs(params as {string : any}) do
     local list = M.paramValues[k]
     if list and type(v) == "number" then
-      if list[v + 1] ~= nil then s[k] = list[v + 1] end
+      local index = ((v as number) + 1) as integer -- a non-integer index finds nothing
+      if list[index] ~= nil then s[k] = list[index] end
     elseif s[k] ~= nil or k:sub(1, 5) == "debug" then
       s[k] = v
     end
   end
-  if not M.rolloverModes[s.rolloverMode] then s.rolloverMode = M.defaults.rolloverMode end
+  if not M.rolloverModes[s.rolloverMode as string] then s.rolloverMode = M.defaults.rolloverMode end
   return s
 end
 

@@ -1,5 +1,5 @@
-local D = require "town_rci.demand"
-local C = require "town_rci.config"
+local D = ug_require "/town_rci/demand.tl"
+local C = ug_require "/town_rci/config.tl"
 local test, eq = T.test, T.eq
 
 -- {landUse -> {level -> capacity}}

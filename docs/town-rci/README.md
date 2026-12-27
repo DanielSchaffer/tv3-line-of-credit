@@ -6,10 +6,10 @@ Adds a row of three pills under each town's floating label: residential (green),
 
 - `town_label.res.lua` registers a `react-replacement-config`. Its `doReplace` replaces `TownHudIcon` with `TownRciHudIcon`.
 - `TownRciHudIcon` calls the original recipe with the same arguments, then stacks a container (the tab, a `Component` wrapping a `BoxLayout`) below it in a vertical wrapper. The tab has the label's surface and colour, is centred, and holds the three `TextView` pills. The wrapper's negative `innerSpacing` pulls the tab up under the label's bottom edge, so the surface image's rounded top corners are hidden and only the bottom corners show. `town_label.css.lua` holds the styles and hides the tab at the zoomed-out level. If the capacity calls fail it returns the original unchanged.
-- Demand per land use = target capacity minus built capacity, each summed over the four levels (`demand.lua`). A negative value means built above target. It is the gap between allotted and built capacity, not market demand.
+- Demand per land use = target capacity minus built capacity, each summed over the four levels (`demand.tl`). A negative value means built above target. It is the gap between allotted and built capacity, not market demand.
 - The values are recomputed every `REFRESH_SECONDS` (5) per label, not every frame. The label's own 0.5 s refresh is unchanged.
 
-## Settings (`config.lua`)
+## Settings (`config.tl`)
 
 | Constant | Default | Meaning |
 |----------|---------|---------|
@@ -19,10 +19,11 @@ Adds a row of three pills under each town's floating label: residential (green),
 
 ## Layout and tests
 
-`content/town_rci/`: `config.lua` and `demand.lua` are pure (no engine globals and no `require`, checked by `purity_spec.lua`, which also checks every module load uses a `.lua`/`.tl` path); `town_label.script.lua` is the only engine-facing script; `town_label.res.lua` is the resource and `town_label.css.lua` the styles. `lua5.2 mods/town-rci/tests/run.lua` (also `lua5.1`, `luajit`).
+`content/town_rci/`: `config.tl` and `demand.tl` are pure (no engine globals and no `require`, checked by `purity_spec.lua`, which also checks that every module load uses a `.lua`/`.tl` path to a file that exists); `town_label.script.tl` is the only engine-facing script. `town_label.res.lua` (the resource) and `town_label.css.lua` (the styles) stay Lua: the game reads those as `data()` files. Types are in `mods/town-rci/tealdef/town_rci_def.d.tl`. `tools/test.sh lua5.2` runs the specs (also `lua5.1`, `luajit`); `tools/typecheck.sh` type-checks. See [../api/teal.md](../api/teal.md).
 
 ## Limits
 
 - Only one mod can replace `TownHudIcon`; the last by `order` wins.
+- Tested in game (2026-12-27): the game loads `config.tl`, `demand.tl` and `town_label.script.tl` directly. Not covered: type-error behaviour in game.
 - Tested in game: the replacement loads, the tab and pills render and scale with zoom and hide when zoomed out, the capacity calls return values, and weighted and unweighted agreed in three towns.
 - Not tested in game: whether the targets ever differ, which target matches built capacity, and the cost with many towns.

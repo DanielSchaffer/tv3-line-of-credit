@@ -123,13 +123,13 @@ Confidence: **High** = read in the base sources or definitions. **Medium** = str
 
 - The upload validates the mod; "if it fits to the stricter console requirements … automatically approved for PS5 and Xbox Series" (wiki, publishing). The console-only rules ban custom shaders and gameplay changes that compromise performance, and "only the official scripting API" applies on every platform.
 - Script mods aren't excluded. tf3-lua-bridge "stays idle on consoles, which have no file access". **Medium** that the LoC passes.
-- Constraints: no `io`/`os` file access, and modules load only through `ug_require` and game paths.
+- Constraints: no `io`/`os` file access, and modules load only through `ug_require` and game paths (`.lua` or `.tl`; see [docs/api/teal.md](docs/api/teal.md)). The Line of Credit modules are Teal. Loading them in game is untested: the game loads Town RCI's `.tl` modules (**game**, 2026-12-27), but `ledger.tl` loads `config.tl` by a relative `ug_require` path that no run has exercised, and what the game does with a type error is **LIVE**.
 
 ## 8. Notifications
 
 - A notification type is two files with the **same base name** in the mod's `content/`; `notification_util` maps `.script` to `.res`. An optional `simUpdateScript` in the `.res.lua` computes `simParams`, the second argument of `useDataState` (see [notifications.md](docs/api/notifications.md)):
   - `loc_auto_draw_notification.res.lua`: `function data() return { type = "notification", data = { guiType = "Info", label = _("Line of Credit"), initiallyIgnoredType = false } } end`
-  - `loc_auto_draw_notification.script.lua` (every base type script is `.tl`): returns `{ useDataState = function(params, simParams) return { title = …, description = …, icon = "::/game_mechanics/finance/icons/symbol_hand_dollar.tga", onClick = … } end }`
+  - `loc_auto_draw_notification.script.tl` (every base type script is `.tl`): returns `{ useDataState = function(params, simParams) return { title = …, description = …, icon = "::/game_mechanics/finance/icons/symbol_hand_dollar.tga", onClick = … } end }`
 - Send it from the engine: `api.cmd.sendCommand(api.cmd.makeScriptingSendEventCmd("", "Notifications", "add", { type = "<modId>::/…/loc_auto_draw_notification.script", params = {…plain data…}, autoDismissDuration = 60000 }))`. The base default is `notification_util.defaultAutoDismissDurationMs`.
   - `add` events are dropped while notifications are paused (at mission start), and for ignored types only when the player's filter is set to ignore them fully. Otherwise an ignored type is stored as dismissed, so it appears in the log and not as a pop-up (`notification_util.tl:137-145`).
   - `useDataState` runs in the GUI.
@@ -243,7 +243,7 @@ These need a running game. tf3-lua-bridge isn't installed on the dev machine yet
 1. Does `LOAN ±X` move `Account.loan` and the debt chart as inferred in §1?
 2. Does `param[2].costs` from `builder.proposalCreate` equal the displayed cost? Does the money error clear once cash rises, without moving the mouse?
 3. With the mod added to an existing save, do `update`/`handleEvent` fire, and is `handleLegacy` sent?
-4. Does a notification type implemented as `.script.lua` load?
+4. Does a notification type implemented as `.script.tl` load?
 5. Can mods be enabled for campaign missions? Is the `mission.gs` state empty in a free game?
 6. Console approval after a private Mod Hub upload.
 7. What is the `dt` and game-time delta per `update` step at 1×, 2× and 4× speed?

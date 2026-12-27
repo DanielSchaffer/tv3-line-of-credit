@@ -1,12 +1,17 @@
--- Minimal dependency-free test runner (Lua 5.1 / 5.2 / LuaJIT).
+-- Minimal dependency-free test runner (Lua 5.2).
+-- The modules are Teal: build the Lua first, then run (tools/test.sh does both).
 -- Usage from repository root:
---   lua5.2 mods/line-of-credit/tests/run.lua
--- Or from this package directory:
---   lua5.2 tests/run.lua
+--   tools/build-lua.sh && lua5.2 mods/line-of-credit/tests/run.lua
 local here = (arg and arg[0] and arg[0]:match("^(.*[/\\])")) or "./"
-package.path = here .. "../danielschaffer_line_of_credit/res/scripts/?.lua;"
-  .. here .. "?.lua;"
-  .. package.path
+package.path = here .. "?.lua;" .. here .. "../../../tools/?.lua;" .. package.path
+
+-- Modules load through the game's rules (tools/game_require.lua), so a path the game cannot resolve fails here too.
+local pkg = "mods/line-of-credit/danielschaffer_line_of_credit/res/scripts"
+require("game_require").install({
+  modId = "danielschaffer_line_of_credit",
+  sourceRoot = here .. "../../../" .. pkg,
+  buildRoot = here .. "../../../.build/" .. pkg,
+})
 
 local T = { cases = {} }
 _G.T = T

@@ -6,14 +6,16 @@ on:
   pull_request:
 
 jobs:
-  lua:
+  test:
+    # One job, on Lua 5.2 (the version the game embeds). The game's declarations are not available here, so the
+    # type check runs against the stand-ins in ci/stubs (TL_STUBS=1): syntax and the mods' own types only, NOT engine
+    # calls. Run tools/typecheck.sh without TL_STUBS on a machine with the game installed (docs/api/teal.md).
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        lua: [lua5.2, lua5.1, luajit]
     steps:
       - uses: actions/checkout@v4
-      - run: sudo apt-get update && sudo apt-get install -y ${{ matrix.lua }}
-      - run: ${{ matrix.lua }} mods/line-of-credit/tests/run.lua
-      - run: ${{ matrix.lua }} mods/town-rci/tests/run.lua
+      - run: sudo apt-get update && sudo apt-get install -y lua5.2 lua5.4 liblua5.4-dev luarocks
+      - run: tools/setup-tl.sh
+      - run: tools/typecheck.sh
+        env:
+          TL_STUBS: "1"
+      - run: tools/test.sh lua5.2
