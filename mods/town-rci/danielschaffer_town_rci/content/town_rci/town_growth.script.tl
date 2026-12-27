@@ -141,7 +141,11 @@ local function giveBack(s : TownControlState, e : Engine.Entity)
   local pending = entry.xpPending
   local amount = gstate.giveBackExperience(pending, s.topUpBroken, vanillaTownData(e) ~= nil)
   entry.xpPending = 0
-  if amount > 0 then sendExperience(e, amount) end
+  if amount > 0 then
+    -- A send that throws did not arrive: put the amount back so the retry sends it (zeroed first, so it is never sent twice).
+    local sent, err = pcall(function() : string sendExperience(e, amount); return "" end)
+    if not sent then entry.xpPending = pending; error(err, 0) end
+  end
   -- Always sent: a switch-off queued earlier in the same step may not have applied yet, and "on" is harmless for a town that is on.
   sendDevelopment(e, true)
   s.towns[e] = nil
@@ -157,10 +161,14 @@ local function giveAllBack(s : TownControlState, why : string)
   local list : {Engine.Entity} = {}
   for e, _ in pairs(s.towns) do list[#list + 1] = e end
   local done, failed = gstate.giveEachBack(list, function(e : Engine.Entity) giveBack(s, e) end)
-  for _, f in ipairs(failed) do
-    say(glog.problem(string.format("giving town %s its development back failed (%s): %s", tostring(f[1]), why, f[2])))
-  end
-  if #done > 0 then say(string.format("%s RESTORED %d towns (%s)", glog.PREFIX, #done, why)) end
+  -- Logging must not throw past here: the caller saves the state right after, and a skipped save could let a later give-back send experience again.
+  pcall(function() : string
+    for _, f in ipairs(failed) do
+      say(glog.problem(string.format("giving town %s its development back failed (%s): %s", tostring(f[1]), why, f[2])))
+    end
+    if #done > 0 then say(string.format("%s RESTORED %d towns (%s)", glog.PREFIX, #done, why)) end
+    return ""
+  end)
 end
 
 -- Sets the town's initial capacities so that the game's own target (initial x sizeFactors) is the mod's. The first
@@ -252,9 +260,8 @@ local function flushExperience(s : TownControlState, e : Engine.Entity, entry : 
   if entry.xpPending >= 1 then
     local ok, err = pcall(function() : string sendExperience(e, entry.xpPending); return "" end)
     if not ok then
-      s.topUpBroken = true
+      -- The experience stays held, so the next visit (or a give-back) sends it; a failed send is not a missed top-up.
       problem("topup", "passing experience on failed: " .. tostring(err))
-      entry.xpPending = 0
       return
     end
     entry.xpExpected = vanilla.experience + entry.xpPending
@@ -467,7 +474,7 @@ local function runStep(state : GameScriptState<TownControlState>, now : number)
 
   -- A short summary per town now and then.
   for e, entry in pairs(s.towns) do
-    if entry.confirmedOff and now - (entry.lastLogMs or 0) >= config.LOG_DAYS * dayMs() then summary(ctx, e, entry) end
+    if entry.confirmedOff and entry.landUse ~= nil and now - (entry.lastLogMs or 0) >= config.LOG_DAYS * dayMs() then summary(ctx, e, entry) end
   end
   state:set(s)
 end

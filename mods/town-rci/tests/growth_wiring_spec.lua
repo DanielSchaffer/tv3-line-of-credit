@@ -9,7 +9,7 @@ local SCRIPT = "town_rci/town_growth.script.tl"
 -- `world.towns[e]` = { developmentActive = bool }; `world.throwOn(kind, e, extra)` makes a call throw.
 local function setup(opts)
   local world = {
-    optionOn = opts.optionOn, now = 0, towns = {}, sent = {}, throwOn = function() return false end,
+    optionOn = opts.optionOn, now = 0, towns = {}, sent = {}, log = {}, throwOn = function() return false end,
     xpFactorThrows = false, growthPerTick = opts.growthPerTick or 0,
   }
   for e, active in pairs(opts.towns) do
@@ -17,7 +17,9 @@ local function setup(opts)
   end
   local TOWN, TIME, SCRIPTC = {}, {}, {}
   local scriptState = { townState = {} }
-  for e in pairs(world.towns) do scriptState.townState[e] = { experience = 0 } end
+  for e in pairs(world.towns) do
+    if not (opts.noBase and opts.noBase[e]) then scriptState.townState[e] = { experience = 0 } end
+  end
   _G.api = {
     type = { ComponentType = { TOWN = TOWN, GAME_TIME = TIME, GAME_SCRIPT = SCRIPTC } },
     util = { getDefaultDayDuration = function() return 1000 end },
@@ -35,7 +37,11 @@ local function setup(opts)
       end,
       entityExists = function(e) return world.towns[e] ~= nil end,
       forEachEntityWithComponent = function(fn) for e in pairs(world.towns) do fn(e) end end,
-      system = { gameScriptSystem = { getEntityForGameScript = function() return 99 end } },
+      system = {
+        gameScriptSystem = { getEntityForGameScript = function() return 99 end },
+        streetSystem = { getNode2StreetEdgeMap = function() return {} end },
+        townBuildingSystem = { getTown2BuildingMap = function() return {} end },
+      },
     },
     cmd = {
       makeTownSetDevelopmentActiveCmd = function(e, active) return { kind = "dev", e = e, active = active } end,
@@ -49,7 +55,7 @@ local function setup(opts)
     },
   }
   local realRequire, realPrint = _G.ug_require, _G.print
-  _G.print = function() end
+  _G.print = function(m) world.log[#world.log + 1] = tostring(m); if world.printThrows and tostring(m):find("back failed", 1, true) then error("print failed", 0) end end
   _G.ug_require = function(path)
     if path == "::/scripts/entity_util.tl" then return {} end
     if path == "::/game_mechanics/towns/town_util.tl" then
@@ -152,4 +158,49 @@ test("wiring: experience accrual throwing outside the visit loop gives the town 
   eq(w.count("xp", 1), 1, "the 3 held were sent once")
   eq(w.state().towns[1], nil)
   w.restore()
+end)
+
+test("wiring: a minimal entry that is not visited does not stop the control (no landUse for the summary)", function()
+  local w = setup({ optionOn = true, towns = { [1] = false }, noBase = { [1] = true }, saved = {
+    version = 1, towns = { [1] = {} },
+  } })
+  w.now = 1e9   -- long enough since lastLogMs = 0 that the summary is due
+  local stepped, err = pcall(w.step)
+  if not stepped then w.restore(); error(err, 0) end
+  eq(w.towns[1].developmentActive, false, "the control did not fail and give the town back: " .. table.concat(w.log, " | "))
+  ok(w.state().towns[1], "the town is still ours")
+  w.step()
+  eq(w.towns[1].developmentActive, false, "nor on a later step")
+  w.restore()
+end)
+
+test("wiring: a give-back whose experience send throws keeps the experience, and sends it once on the retry", function()
+  local w = setup({ optionOn = false, towns = { [1] = false }, saved = {
+    version = 1, towns = { [1] = entry({ xpPending = 4 }) },
+  } })
+  w.throwOn = function(kind) return kind == "xp" end
+  w.step()
+  ok(w.state().towns[1], "still recorded")
+  eq(w.state().towns[1].xpPending, 4, "the held experience was not lost")
+  eq(w.count("xp", 1), 0)
+  w.throwOn = function() return false end
+  w.step()
+  eq(w.state().towns[1], nil, "given back on the retry")
+  eq(w.count("xp", 1), 1, "sent once")
+  w.restore()
+end)
+
+test("wiring: a log line that throws during give-back does not skip the save", function()
+  local w = setup({ optionOn = false, towns = { [1] = false, [2] = false }, saved = {
+    version = 1, towns = { [1] = entry({ xpPending = 3 }), [2] = entry() },
+  } })
+  w.throwOn = function(kind, e, active) return kind == "dev" and e == 2 and active == true end
+  w.printThrows = true
+  local stepped, err = pcall(w.step)
+  w.printThrows = false
+  w.restore()
+  ok(stepped, "the step did not throw: " .. tostring(err))
+  eq(w.state().towns[1], nil, "town 1 saved as given back")
+  eq(w.count("xp", 1), 1)
+  ok(w.state().towns[2], "town 2 still recorded")
 end)
