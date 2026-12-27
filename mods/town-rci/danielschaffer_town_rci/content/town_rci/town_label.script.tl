@@ -13,15 +13,17 @@ local function readDemand(entity : Engine.Entity) : TownRciDemand.Result
     local util = api.engine.util.town
     local built = util.computeActualTownBuildingCapacityPerType(entity)
     return demand.select(config.TARGET_MODE, config.DEBUG_COMPARE, built,
-      function() return util.computeWeightedTargetTownBuildingCapacityPerType(entity) end,
-      function() return util.computeUnweightedTargetTownBuildingCapacityPerType(entity) end)
+      function() : {{integer}} return util.computeWeightedTargetTownBuildingCapacityPerType(entity) end,
+      function() : {{integer}} return util.computeUnweightedTargetTownBuildingCapacityPerType(entity) end)
   end)
   if ok then return result as TownRciDemand.Result end
   return nil
 end
 
 local TownRciHudIcon = react.RegisterRecipe("TownRciHudIcon", function(params : Builtin.HudIconParam, showGrowth : boolean, showCargo : boolean) : TreeNodeId
-  local original = react.CallOriginalRecipe(town_hud_react_util.TownHudIcon, params, showGrowth, showCargo)
+  -- The game's declarations have no CallOriginalRecipe overload for a recipe with three parameters.
+  local original = ((react as table).CallOriginalRecipe as function(Recipe3<Builtin.HudIconParam, boolean, boolean>, Builtin.HudIconParam, boolean, boolean) : TreeNodeId)(
+    town_hud_react_util.TownHudIcon, params, showGrowth, showCargo)
   local state = engine_react_util.useStepStateTimer(function() : TownRciDemand.Result return readDemand(params.entity) end, config.REFRESH_SECONDS)
   local current = state:old()
   if current == nil then return original end
