@@ -130,3 +130,31 @@ end)
 test("measure: problem lines carry the prefix", function()
   eq(m.problem("x"), "TGMEAS PROBLEM x")
 end)
+
+test("measure: a line says whether the mod controls the town, with its target and captured initial", function()
+  ok(m.line(sample()):find(" ctl=0 ", 1, true))
+  local line = m.line(sample({ controlled = true, modTarget = { 10, 20, 30 }, takenInitial = { 1, 2, 3 } }))
+  ok(line:find("ctl=1 mod-target(RCI)=10/20/30 taken-initial(RCI)=1/2/3", 1, true), line)
+end)
+
+test("measure: a later line counts capacities read again", function()
+  local c = m.compare({}, {}, 0, 0, 6)
+  c.recovered = 2
+  c.recoveredCapacity = { 0, 30, 4 }
+  ok(m.line(sample({ change = c })):find("recap=2 recap-cap(RCI)=0/30/4", 1, true))
+end)
+
+test("measure: a trace line has the label, live target (initial x sizes) and the mod's numbers when controlled", function()
+  local t = {
+    label = "giveback-before", date = "1/1/05", day = 10.5, name = "Plain field", option = "off", developmentActive = false, level = 3,
+    initial = { 100, 50, 25 }, sizes = { 2, 2, 2 }, engineTarget = { 190, 100, 50 }, built = { 180, 90, 50 }, buildings = 70,
+  }
+  local line = m.traceLine(t)
+  eq(line:sub(1, 7), "TGMEAS ")
+  ok(line:find(" TRACE giveback-before town=\"Plain field\" day=10.5 opt=off dev=0 level=3", 1, true), line)
+  ok(line:find("initial(RCI)=100/50/25 sizes(RCI)=2.000/2.000/2.000 live-target(RCI)=200/100/50", 1, true), line)
+  ok(line:find("engine-target(RCI)=190/100/50 built(RCI)=180/90/50 buildings=70", 1, true), line)
+  ok(not line:find("mod-target", 1, true))
+  t.modTarget = { 1, 2, 3 }; t.takenInitial = { 4, 5, 6 }
+  ok(m.traceLine(t):find("mod-target(RCI)=1/2/3 taken-initial(RCI)=4/5/6", 1, true))
+end)

@@ -63,7 +63,7 @@ function M.compare(prev : {integer : TownMeasureBuilding}, cur : {integer : Town
   local change : TownMeasureChange = {
     added = #addedList, removed = #removedList, replaced = 0, fresh = 0,
     freshCapacity = { 0, 0, 0 }, replacedGain = { 0, 0, 0 }, lostCapacity = { 0, 0, 0 },
-    unreadable = 0, levels = { 0, 0, 0, 0 },
+    unreadable = 0, levels = { 0, 0, 0, 0 }, recovered = 0, recoveredCapacity = { 0, 0, 0 },
   }
   local matched : {integer : boolean} = {}
   local addedDistances : {number} = {}
@@ -139,6 +139,11 @@ function M.line(s : TownMeasureSample) : string
     string.format("target(RCI)=%s built(RCI)=%s engine-target(RCI)=%s", triple(s.target), triple(s.built), triple(s.engineTarget)),
     string.format("initial(RCI)=%s sizes(RCI)=%s buildings=%d", triple(s.initial), decimals(s.sizes), s.buildings),
   }
+  if s.controlled then
+    parts[#parts + 1] = string.format("ctl=1 mod-target(RCI)=%s taken-initial(RCI)=%s", triple(s.modTarget or {}), triple(s.takenInitial or {}))
+  else
+    parts[#parts + 1] = "ctl=0"
+  end
   if s.streets ~= nil and s.radii ~= nil then
     parts[#parts + 1] = string.format("streets(r%d/r%d)=%d/%d", s.radii[1], s.radii[2], s.streets[1], s.streets[2])
   end
@@ -149,10 +154,26 @@ function M.line(s : TownMeasureSample) : string
     parts[#parts + 1] = string.format("since=%.1fd added=%d removed=%d replaced=%d fresh=%d", s.sinceDays, c.added, c.removed, c.replaced, c.fresh)
     parts[#parts + 1] = string.format("fresh-cap(RCI)=%s replaced-gain(RCI)=%s lost-cap(RCI)=%s nocap=%d",
       triple(c.freshCapacity), signedTriple(c.replacedGain), triple(c.lostCapacity), c.unreadable)
+    parts[#parts + 1] = string.format("recap=%d recap-cap(RCI)=%s", c.recovered or 0, triple(c.recoveredCapacity or {}))
     parts[#parts + 1] = string.format("added-levels=%d/%d/%d/%d", c.levels[1], c.levels[2], c.levels[3], c.levels[4])
     parts[#parts + 1] = string.format("added-dist(min/med/max)=%s fresh-dist=%s", distText(c.addedDist), distText(c.freshDist))
   end
   parts[#parts + 1] = string.format("all-dist(min/med/max)=%s", distText(s.allDist))
+  return table.concat(parts, " ")
+end
+
+-- One line for a moment in a town's life, `TGMEAS <date> TRACE <label> ...`. `live-target` is initial x sizeFactors.
+function M.traceLine(t : TownTraceSample) : string
+  local live : {number} = {}
+  for i = 1, 3 do live[i] = (t.initial[i] or 0) * (t.sizes[i] or 0) end
+  local parts : {string} = {
+    string.format("%s %s TRACE %s town=%q day=%.1f opt=%s dev=%d level=%d", M.PREFIX, t.date, t.label, t.name, t.day, t.option, t.developmentActive and 1 or 0, t.level),
+    string.format("initial(RCI)=%s sizes(RCI)=%s live-target(RCI)=%s", triple(t.initial), decimals(t.sizes), triple(live)),
+    string.format("engine-target(RCI)=%s built(RCI)=%s buildings=%d", triple(t.engineTarget), triple(t.built), t.buildings),
+  }
+  if t.modTarget ~= nil then
+    parts[#parts + 1] = string.format("mod-target(RCI)=%s taken-initial(RCI)=%s", triple(t.modTarget), triple(t.takenInitial or {}))
+  end
   return table.concat(parts, " ")
 end
 

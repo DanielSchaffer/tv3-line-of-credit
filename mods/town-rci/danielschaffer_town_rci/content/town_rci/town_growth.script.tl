@@ -134,11 +134,69 @@ local function currentLandUse(town : Engine.Component.Town) : {number}
   return out
 end
 
+-- ---- tracing (read only) ----------------------------------------------------------------------------------------
+-- TGMEAS TRACE lines: the live growth numbers of one town at a moment, to see what resets initialLandUseCapacities.
+
+-- Reads one town and logs it; `entry` is the mod's record of it, when there is one. Never throws.
+local function trace(label : string, e : Engine.Entity, entry : TownControlEntry)
+  local ok, err = pcall(function() : string
+    if not api.engine.entityExists(e) then return "" end
+    local town = townOf(e)
+    local util = api.engine.util.town
+    local vanilla = vanillaTownData(e)
+    local now = gameTimeMs()
+    say(measure.traceLine({
+      label = label,
+      date = api.util.formatDate(api.engine.util.getCalendarDate(now), api.type.enum.DateFormat.SHORT),
+      day = now / dayMs(),
+      name = api.engine.util.getEntityName(e),
+      option = optionLabel,
+      developmentActive = town.developmentActive,
+      level = vanilla and vanilla.level or 0,
+      initial = { town.initialLandUseCapacities[1], town.initialLandUseCapacities[2], town.initialLandUseCapacities[3] },
+      sizes = { town.sizeFactors[1], town.sizeFactors[2], town.sizeFactors[3] },
+      engineTarget = demand.totals(util.computeWeightedTargetTownBuildingCapacityPerType(e)) as {number},
+      built = demand.totals(util.computeActualTownBuildingCapacityPerType(e)) as {number},
+      buildings = #(api.engine.system.townBuildingSystem.getTown2BuildingMap()[e] or {}),
+      modTarget = entry and entry.landUse or nil,
+      takenInitial = entry and entry.initial or nil,
+    }))
+    return ""
+  end)
+  if not ok then say(measure.problem("trace " .. label .. " failed: " .. tostring(err))) end
+end
+
+-- Traces due later (in this Lua copy only): after a give-back the numbers are read again once the commands have applied.
+local record LaterTrace
+  label : string
+  town : Engine.Entity
+  dueMs : number
+end
+local laterTraces : {LaterTrace} = {}
+local firstDevelopAtSeen : {Engine.Entity : boolean} = {}
+
+local function traceLater(label : string, e : Engine.Entity, dueMs : number)
+  laterTraces[#laterTraces + 1] = { label = label, town = e, dueMs = dueMs }
+end
+
+local function runLaterTraces(now : number)
+  if #laterTraces == 0 then return end
+  local keep : {LaterTrace} = {}
+  for _, t in ipairs(laterTraces) do
+    if now >= t.dueMs then trace(t.label, t.town, nil) else keep[#keep + 1] = t end
+  end
+  laterTraces = keep
+end
+
 -- Gives one town its own development back. Passes on experience still held first, so none is lost.
 local function giveBack(s : TownControlState, e : Engine.Entity)
   local entry = s.towns[e]
   s.towns[e] = nil
   if entry == nil or not api.engine.entityExists(e) then return end
+  trace("giveback-before", e, entry)
+  local gameNow = gameTimeMs()
+  traceLater("giveback-after", e, gameNow + 0.02 * dayMs())
+  traceLater("giveback-after-5d", e, gameNow + 5 * dayMs())
   local amount = gstate.giveBackExperience(entry.xpPending, s.topUpBroken, vanillaTownData(e) ~= nil)
   if amount > 0 then sendExperience(e, amount) end
   -- Always sent: a switch-off queued earlier in the same step may not have applied yet, and "on" is harmless for a town that is on.
@@ -275,6 +333,10 @@ local function visit(s : TownControlState, ctx : StepContext, e : Engine.Entity,
     entry.empty = entry.empty + wasted
     entry.streak = pace.nextStreak(entry.streak, entry.pendingCalls, added)
     entry.pendingCalls = 0
+    if not firstDevelopAtSeen[e] then
+      firstDevelopAtSeen[e] = true
+      trace("after-first-developat", e, entry)
+    end
   end
 
   flushExperience(s, e, entry, vanilla)
@@ -388,6 +450,7 @@ local function runStep(state : GameScriptState<TownControlState>, now : number)
         gone[#gone + 1] = e
       end
     else
+      if not entry.confirmedOff then trace("dev-off-seen", e, entry) end
       entry.confirmedOff = true
     end
   end
@@ -409,7 +472,10 @@ local function runStep(state : GameScriptState<TownControlState>, now : number)
   end
   if #taken > 0 then
     state:set(s)
-    for _, e in ipairs(taken) do sendDevelopment(e, false) end
+    for _, e in ipairs(taken) do
+      trace("takeover-before", e, s.towns[e])
+      sendDevelopment(e, false)
+    end
   end
 
   -- Experience from per-tick growth (the base value is 0, so normally nothing).
@@ -468,6 +534,8 @@ local record MeasureJob
   cx : number
   cy : number
   found : {integer : TownMeasureBuilding}
+  recovered : integer
+  recoveredCapacity : {number}
 end
 
 local measured : {Engine.Entity : MeasuredTown} = {}
@@ -515,7 +583,7 @@ local function streetDistances(cx : number, cy : number, radius : number) : {num
   return out
 end
 
-local function finishJob(j : MeasureJob, now : number)
+local function finishJob(j : MeasureJob, now : number, ours : TownControlEntry)
   local e = j.town
   if not api.engine.entityExists(e) then return end
   local town = townOf(e)
@@ -545,12 +613,19 @@ local function finishJob(j : MeasureJob, now : number)
     radii = { near, far },
     change = previous and measure.compare(previous.buildings, j.found, j.cx, j.cy, config.PLOT_TOLERANCE) or nil,
     allDist = measure.allDistances(j.found, j.cx, j.cy),
+    controlled = ours ~= nil,
+    modTarget = ours and ours.landUse or nil,
+    takenInitial = ours and ours.initial or nil,
   }
+  if sample.change ~= nil then
+    sample.change.recovered = j.recovered
+    sample.change.recoveredCapacity = j.recoveredCapacity
+  end
   say(measure.line(sample))
   measured[e] = { lastMs = j.startMs, buildings = j.found }
 end
 
-local function measureStep(now : number)
+local function measureStep(now : number, entries : {Engine.Entity : TownControlEntry})
   if job == nil then
     local towns = listTowns()
     local visits : {TownPace.Visit} = {}
@@ -570,7 +645,7 @@ local function measureStep(now : number)
       measured[e] = { lastMs = now, buildings = {} }
       return
     end
-    job = { town = e, ids = ids, index = 1, startMs = now, cx = centre.x, cy = centre.y, found = {} }
+    job = { town = e, ids = ids, index = 1, startMs = now, cx = centre.x, cy = centre.y, found = {}, recovered = 0, recoveredCapacity = { 0, 0, 0 } }
   end
 
   local j = job
@@ -580,24 +655,34 @@ local function measureStep(now : number)
     local id = j.ids[j.index]
     j.index = j.index + 1
     -- A building keeps its position, plot and capacity for as long as its id exists, so known ones are not read again.
+    -- One whose capacity could not be read (landUse 0) is read again, since the engine may have it by now.
     local b = known[id]
     if b == nil then
       b = readBuilding(id)
       reads = reads + 1
+    elseif b.landUse < 1 then
+      local again = readBuilding(id)
+      reads = reads + 1
+      if again ~= nil and again.landUse >= 1 and again.landUse <= 3 then
+        j.recovered = j.recovered + 1
+        j.recoveredCapacity[again.landUse] = j.recoveredCapacity[again.landUse] + again.capacity
+        b = again
+      end
     end
     if b ~= nil then j.found[id] = b end
   end
   if j.index > #j.ids then
     job = nil
-    finishJob(j, now)
+    finishJob(j, now, entries[j.town])
   end
 end
 
-local function runMeasure(now : number)
+local function runMeasure(now : number, state : GameScriptState<TownControlState>)
   if measureStopped or now < nextMeasureMs then return end
   nextMeasureMs = now + config.MEASURE_STEP_DAYS * dayMs()
   local ok, err = pcall(function() : string
-    measureStep(now)
+    local saved = state:get()
+    measureStep(now, saved and saved.towns or {})
     return ""
   end)
   if not ok then
@@ -643,7 +728,9 @@ local ret : GameScript<TownControlState> = {
       end)
       if not ok then fail(state, err) end
     end
-    runMeasure(now as number)
+    local at = now as number
+    pcall(runLaterTraces, at)
+    runMeasure(at, state)
   end,
 
   -- Counts the experience the base script drops for towns with development off. Mirrors addExperience's own check:

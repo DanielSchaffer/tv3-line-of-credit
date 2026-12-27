@@ -192,6 +192,8 @@ global record TownMeasureChange
 	lostCapacity : {number}      -- R/C/I capacity of removed ids nothing replaced
 	unreadable : integer         -- added ids whose capacity could not be read
 	levels : {integer}           -- added ids per level 1..4
+	recovered : integer          -- known ids whose capacity could not be read before and was read now
+	recoveredCapacity : {number} -- R/C/I capacity of those
 	addedDist : TownMeasureStats
 	freshDist : TownMeasureStats
 end
@@ -216,6 +218,27 @@ global record TownMeasureSample
 	radii : {integer}
 	change : TownMeasureChange   -- nil for the baseline
 	allDist : TownMeasureStats
+	controlled : boolean         -- the mod controls the town (it is in the saved state)
+	modTarget : {number}         -- the mod's own target, when controlled
+	takenInitial : {number}      -- initialLandUseCapacities captured at take-over, when controlled
+end
+
+-- One TGMEAS TRACE line: the live growth numbers of one town at a moment (before take-over, after development went off, ...).
+global record TownTraceSample
+	label : string
+	date : string
+	day : number
+	name : string
+	option : string
+	developmentActive : boolean
+	level : integer
+	initial : {number}
+	sizes : {number}
+	engineTarget : {number}
+	built : {number}
+	buildings : integer
+	modTarget : {number}         -- nil when not controlled
+	takenInitial : {number}
 end
 
 global record TownMeasureLogic
@@ -226,5 +249,6 @@ global record TownMeasureLogic
 	compare : function(prev : {integer : TownMeasureBuilding}, cur : {integer : TownMeasureBuilding}, cx : number, cy : number, tolerance : number) : TownMeasureChange
 	allDistances : function(cur : {integer : TownMeasureBuilding}, cx : number, cy : number) : TownMeasureStats
 	line : function(s : TownMeasureSample) : string
+	traceLine : function(t : TownTraceSample) : string
 	problem : function(text : string) : string
 end
