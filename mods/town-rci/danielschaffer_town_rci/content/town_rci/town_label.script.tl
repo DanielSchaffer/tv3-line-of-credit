@@ -45,7 +45,6 @@ local TownRciHudIcon = react.RegisterRecipe("TownRciHudIcon", function(params : 
         layout = builtin.BoxLayout{
           orientation = builtin.type.Orientation.Vertical,
           children = {
-            builtin.Component{ meta = { class = "rci-tab-spacer" } },
             builtin.BoxLayout{
               orientation = builtin.type.Orientation.Horizontal,
               children = pills,

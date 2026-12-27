@@ -9,10 +9,6 @@ function data()
   local colorDefault = api.gui.genericRep.get(api.gui.genericRep.find("::/gui/main/default_colors.gres")).data
   local transparency = api.gui.genericRep.get(api.gui.genericRep.find("::/gui/main/transparency.gres")).data
 
-  -- The tab's top edge is pulled this many px up under the label's bottom edge (negative innerSpacing of the
-  -- wrapper), so the surface image's rounded top corners are hidden inside the label body.
-  local overlap = 6
-
   local white = { 1, 1, 1, 1 }
   -- Dark pill backgrounds (white text stays readable): residential green, commercial blue, industrial amber.
   local colors = {
@@ -51,25 +47,23 @@ function data()
     visibility = "none",
   })
 
+  -- The tab sits flush under the label, with no overlap. The label is 3 px shorter when the town's development
+  -- is off (no growth bar), so any fixed overlap would cover its text.
   a("R::TownRciHudIcon BoxLayout!rci-wrapper", {
-    innerSpacing = { 0, -overlap },
+    innerSpacing = { 0, 0 },
   })
 
   -- Same surface and colour as the town label, centred under it.
   a("R::TownRciHudIcon R::Component!rci-tab", {
     gravity = { 0.5, 0 },
     innerSpacing = { 0, 0 },
-    padding = { 3, 8, 7, 8 },
+    padding = { 4, 8, 6, 8 },
     backgroundImage1 = {
       fileName = "::/gui/builtin/button/default_surface.tga",
       horizontal = { 0, 9, 21, 30 },
       vertical = { 0, 9, 21, 30 },
     },
     backgroundColor1 = color_util.withTransparencyRaw(colorDefault.BaseDark, transparency.VeryLow),
-  })
-
-  a("R::TownRciHudIcon R::Component!rci-tab-spacer", {
-    size = { -1, overlap },
   })
 
   a("R::TownRciHudIcon BoxLayout!rci-row", {
