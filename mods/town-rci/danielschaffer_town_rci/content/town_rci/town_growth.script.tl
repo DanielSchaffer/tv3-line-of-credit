@@ -14,6 +14,8 @@ local gstate = ug_require "danielschaffer_town_rci::/town_rci/growth_state.tl" a
 local glog = ug_require "danielschaffer_town_rci::/town_rci/growth_log.tl" as TownControlLog
 local measure = ug_require "danielschaffer_town_rci::/town_rci/growth_measure.tl" as TownMeasureLogic
 local demand = ug_require "danielschaffer_town_rci::/town_rci/demand.tl" as TownRciDemand
+-- TEST CODE (transport probe): logging only.
+local probe = ug_require "danielschaffer_town_rci::/town_rci/transport_probe.tl" as TransportProbe
 local entity_util = ug_require "::/scripts/entity_util.tl" as EntityUtil
 local town_util = ug_require "::/game_mechanics/towns/town_util.tl" as TownUtil
 local town_cargo_util = ug_require "::/game_mechanics/towns/town_cargo_util.tl" as TownCargoUtil
@@ -754,6 +756,7 @@ end
 
 local ret : GameScript<TownControlState> = {
   update = function(_userParams : table, state : GameScriptState<TownControlState>, dt : number) : any
+    probe.tick(dt)
     if not stopped then subscribe(state) end
     if dt == 0.0 then return end
     ticks = ticks + 1
