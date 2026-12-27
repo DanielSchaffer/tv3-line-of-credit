@@ -59,6 +59,15 @@ global record Engine
 			distance : number
 		end
 
+		record LineVehicleInfo
+			transportModes : {any : boolean}
+		end
+
+		record Line
+			stops : {any}
+			vehicleInfo : LineVehicleInfo
+		end
+
 		record Name
 			name : string
 		end
@@ -107,6 +116,7 @@ global record ApiTypeComponentType
 	TRANSPORT_NETWORK : integer
 	STATION : integer
 	LINE : integer
+	TRANSPORT_VEHICLE : integer
 end
 
 global record ApiTypeMoveMode
@@ -119,6 +129,7 @@ end
 
 global record ApiTypeEnum
 	TransportMode : table
+	LineProblem : table
 	MoveMode : ApiTypeMoveMode
 	DateFormat : ApiTypeDateFormat
 end
@@ -134,6 +145,7 @@ global record ApiType
 end
 
 global record ApiTownUtil
+	isLineStoppingInTown : function(Engine.Entity, Engine.Entity) : boolean
 	computeActualTownBuildingCapacityPerType : function(Engine.Entity) : {{integer}}
 	computeWeightedTargetTownBuildingCapacityPerType : function(Engine.Entity) : {{integer}}
 	computeUnweightedTargetTownBuildingCapacityPerType : function(Engine.Entity) : {{integer}}
@@ -147,6 +159,7 @@ end
 
 global record ApiUtilVehicle
 	getVehicles : function() : {Engine.Entity}
+	getVehicleCapacities : function(Engine.Entity) : {integer}
 	getPosition : function(Engine.Entity) : Vec3f
 end
 
@@ -159,6 +172,7 @@ end
 
 global record ApiUtilStation
 	calculateStationUsage : function(Engine.Entity) : ApiUtilStationUsage
+	isStationOfType : function(Engine.Entity, boolean) : boolean
 end
 
 global record ApiUtilLineUsage
@@ -169,6 +183,16 @@ end
 global record ApiUtilLine
 	getLineCapacityUsages : function(Engine.Entity, boolean) : {integer : ApiUtilLineUsage}
 	getMaxFrequency : function(Engine.Entity) : number
+	getLineTransportModesUnion : function(Engine.Entity) : {any : boolean}
+	getLineProblems : function() : {{any}}
+end
+
+global record ApiUtilCargoData
+	countTotal : integer
+end
+
+global record ApiUtilCargo
+	getCargoQualityDataAtStation : function(Engine.Entity, integer) : ApiUtilCargoData
 end
 
 global record ApiEngineUtil
@@ -176,6 +200,7 @@ global record ApiEngineUtil
 	station : ApiUtilStation
 	line : ApiUtilLine
 	town : ApiTownUtil
+	cargo : ApiUtilCargo
 	octree : ApiOctree
 	getWorld : function() : Engine.Entity
 	getEntityName : function(Engine.Entity) : string
@@ -198,7 +223,19 @@ global record ApiCatchmentAreaSystem
 	getStation2edgesMap : function() : {Engine.Entity : {{any}}}
 end
 
+global record ApiLineSystem
+	getLineStopsForStation : function(Engine.Entity) : {{Engine.Entity}}
+	getStationGroup2LineStopsMap : function() : {Engine.Entity : {{Engine.Entity}}}
+end
+
+global record ApiTransportVehicleSystem
+	getLineVehicles : function(Engine.Entity) : {Engine.Entity}
+	getNoPathVehicles : function() : {Engine.Entity}
+end
+
 global record ApiEngineSystem
+	lineSystem : ApiLineSystem
+	transportVehicleSystem : ApiTransportVehicleSystem
 	catchmentAreaSystem : ApiCatchmentAreaSystem
 	townBuildingSystem : ApiTownBuildingSystem
 	streetSystem : ApiStreetSystem
@@ -255,6 +292,7 @@ end
 
 global record ApiResCargoTypeRep
 	get : function(integer) : ApiResCargoType
+	getPassengerCargoTypeId : function() : integer
 end
 
 global record ApiResEconomyRep
@@ -275,7 +313,12 @@ global record ApiResBaseConfig
 	economy : ApiResBaseEconomy
 end
 
+global record ApiResModelRep
+	get : function(integer) : table
+end
+
 global record ApiRes
+	modelRep : ApiResModelRep
 	genericRep : ApiResGenericRep
 	cargoTypeRep : ApiResCargoTypeRep
 	economyRep : ApiResEconomyRep

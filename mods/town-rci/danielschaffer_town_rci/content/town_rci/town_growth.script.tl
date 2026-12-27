@@ -756,7 +756,7 @@ end
 
 local ret : GameScript<TownControlState> = {
   update = function(_userParams : table, state : GameScriptState<TownControlState>, dt : number) : any
-    probe.tick(dt)
+    probe.tick(dt, state)
     if not stopped then subscribe(state) end
     if dt == 0.0 then return end
     ticks = ticks + 1
