@@ -9,7 +9,11 @@ local M : TownRciBars = {
   -- Height steps per direction; the css defines one style class per step (town_label.css.lua).
   STEPS = 8,
   -- Pixels per step.
-  STEP_PX = 2,
+  STEP_PX = 3,
+  -- Width of every bar column, in pixels (fill, gap and middle line).
+  BAR_WIDTH = 20,
+  -- Thickness of the middle line, in pixels.
+  AXIS_PX = 2,
 }
 
 -- Signed fraction of full height in [-1, 1]: positive = target above built (wants more), negative = built above target.

@@ -66,7 +66,7 @@ local TownRciHudIcon = react.RegisterRecipe("TownRciHudIcon", function(params : 
     local children : {TreeNodeId} = {}
     if bars.STEPS - up > 0 then children[#children + 1] = builtin.Component{ meta = { class = "rci-gap, rci-h" .. tostring(bars.STEPS - up) } } end
     if up > 0 then children[#children + 1] = builtin.Component{ meta = { class = "rci-fill, rci-fill-" .. key .. ", rci-h" .. tostring(up) } } end
-    children[#children + 1] = builtin.Component{ meta = { class = "rci-axis" } }
+    children[#children + 1] = builtin.Component{ meta = { class = "rci-axis, rci-axis-" .. key } }
     if down > 0 then children[#children + 1] = builtin.Component{ meta = { class = "rci-fill, rci-fill-" .. key .. ", rci-h" .. tostring(down) } } end
     if bars.STEPS - down > 0 then children[#children + 1] = builtin.Component{ meta = { class = "rci-gap, rci-h" .. tostring(bars.STEPS - down) } } end
     columns[landUse] = builtin.BoxLayout{

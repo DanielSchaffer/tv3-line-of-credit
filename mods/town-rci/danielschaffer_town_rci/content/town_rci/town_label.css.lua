@@ -62,7 +62,7 @@ function data()
     })
   end
 
-  -- A nearly flat 9-slice (1 px corners) so a 2 px high bar is not distorted.
+  -- A nearly flat 9-slice (1 px corners) so a thin bar is not distorted.
   local flatSurface = {
     fileName = "::/gui/builtin/button/default_surface.tga",
     horizontal = { 0, 1, 29, 30 },
@@ -87,7 +87,7 @@ function data()
   })
 
   -- Bars: every part of a column is BAR_WIDTH wide; heights come from one class per step (bars.STEPS, bars.STEP_PX).
-  local barWidth = 10
+  local barWidth = bars.BAR_WIDTH
   a("R::TownRciHudIcon BoxLayout!rci-bar", {
     innerSpacing = { 0, 0 },
   })
@@ -96,17 +96,17 @@ function data()
       size = { barWidth, n * bars.STEP_PX },
     })
   end
-  -- Middle line: dim white, so it reads on the dark label and stays visible where a bar is empty.
+  -- Middle line: in the land-use colour, so R, C and I can be told apart where a bar is empty.
   a("R::TownRciHudIcon R::Component!rci-axis", {
-    size = { barWidth, 1 },
+    size = { barWidth, bars.AXIS_PX },
     backgroundImage1 = flatSurface,
-    backgroundColor1 = { 1, 1, 1, 0.55 },
   })
   a("R::TownRciHudIcon R::Component!rci-fill", {
     backgroundImage1 = flatSurface,
   })
   for key, color in pairs(colors) do
     a("R::TownRciHudIcon R::Component!rci-fill!rci-fill-" .. key, { backgroundColor1 = color })
+    a("R::TownRciHudIcon R::Component!rci-axis!rci-axis-" .. key, { backgroundColor1 = color })
   end
 
   -- Hidden at the same zoom level as the town population.
