@@ -243,7 +243,7 @@ local function edgeMidpoint(id : integer) : Vec2f
 end
 
 -- Which of the candidate segments to build on: `wanted` of them, drawn by odds (site_score.tl): closeness to the town
--- centre, raised by the best counted stop nearby and by free-flowing roads. Every segment keeps some chance.
+-- centre, raised by the best counted stop nearby (lowered when it is overcrowded) and by free-flowing roads. Every segment keeps some chance.
 local function chooseSites(s : TownControlState, e : Engine.Entity, candidates : {integer}, wanted : integer) : {integer}
   local centre = entity_util.getPosition(e)
   local stops : {TownStopRecord} = {}
@@ -252,9 +252,9 @@ local function chooseSites(s : TownControlState, e : Engine.Entity, candidates :
   for i, id in ipairs(candidates) do
     local at = edgeMidpoint(id)
     local distance = math.sqrt((at.x - centre.x) ^ 2 + (at.y - centre.y) ^ 2)
-    local stopValue = score.bestStop(at.x, at.y, stops, config.STOP_RANGE_METRES, config.NO_ROOM_FACTOR)
+    local stopScore = score.bestStop(at.x, at.y, stops, config.STOP_RANGE_METRES, config.NO_ROOM_FACTOR)
     local roadValue = score.roadValue(reader.roadRatio(id as Engine.Entity), config.FREE_FLOW_RATIO)
-    weights[i] = score.odds(score.closeness(distance, config.CLOSENESS_HALF_METRES), stopValue, roadValue, config.STOP_BONUS, config.ROAD_BONUS)
+    weights[i] = score.odds(score.closeness(distance, config.CLOSENESS_HALF_METRES), stopScore, roadValue, config.STOP_BONUS, config.ROAD_BONUS, config.OVERCROWD_DIVISOR)
   end
   return score.pick(weights, wanted, math.random)
 end

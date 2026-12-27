@@ -15,14 +15,10 @@ function M.observe(rec : TownStopRecord, nowMs : number, full : boolean, halfLif
   rec.sampledMs = nowMs
 end
 
--- Ids of up to `max` records, the longest unread first (never read first), for the stops that are counted.
-function M.pickRead(stops : {integer : TownStopRecord}, max : integer) : {integer}
-  local list : {integer} = {}
-  for id, rec in pairs(stops) do
-    if rec.working then list[#list + 1] = id end
-  end
+-- The ids of `list`, the oldest `stamp` first (never stamped first), at most `max`.
+local function oldest(stops : {integer : TownStopRecord}, list : {integer}, stamp : function(TownStopRecord) : number | nil, max : integer) : {integer}
   table.sort(list, function(a : integer, b : integer) : boolean
-    local la, lb = stops[a].sampledMs or -math.huge, stops[b].sampledMs or -math.huge
+    local la, lb = stamp(stops[a]) or -math.huge, stamp(stops[b]) or -math.huge
     if la ~= lb then return la < lb end
     return a < b
   end)
@@ -31,20 +27,22 @@ function M.pickRead(stops : {integer : TownStopRecord}, max : integer) : {intege
   return out
 end
 
+-- Ids of up to `max` records, the longest unread first (never read first), for the stops that are counted.
+function M.pickRead(stops : {integer : TownStopRecord}, max : integer) : {integer}
+  local list : {integer} = {}
+  for id, rec in pairs(stops) do
+    if rec.working then list[#list + 1] = id end
+  end
+  return oldest(stops, list, function(r : TownStopRecord) : number | nil return r.sampledMs end, max)
+end
+
 -- Ids of up to `max` records whose lines were last looked at `refreshMs` or more ago (never looked at first, then the oldest).
 function M.pickClassify(stops : {integer : TownStopRecord}, nowMs : number, refreshMs : number, max : integer) : {integer}
   local list : {integer} = {}
   for id, rec in pairs(stops) do
     if rec.classifiedMs == nil or nowMs - rec.classifiedMs >= refreshMs then list[#list + 1] = id end
   end
-  table.sort(list, function(a : integer, b : integer) : boolean
-    local la, lb = stops[a].classifiedMs or -math.huge, stops[b].classifiedMs or -math.huge
-    if la ~= lb then return la < lb end
-    return a < b
-  end)
-  local out : {integer} = {}
-  for i = 1, math.min(max, #list) do out[i] = list[i] end
-  return out
+  return oldest(stops, list, function(r : TownStopRecord) : number | nil return r.classifiedMs end, max)
 end
 
 -- Records `working` and `room` for a stop. A stop that stops working loses its history, so it starts again if it works again.

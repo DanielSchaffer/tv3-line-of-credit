@@ -24,14 +24,17 @@ local M : TownControlConfig = {
   MAX_HOPS = 6,
   MAX_CANDIDATES = 120,
 
-  -- Where a town builds: the odds of a street segment are closeness x (1 + STOP_BONUS x stop value + ROAD_BONUS x road
+  -- Where a town builds: the odds of a street segment are closeness x (1 + STOP_BONUS x stop score + ROAD_BONUS x road
   -- value); nothing is ever ruled out. Closeness is 1 at the centre and half at CLOSENESS_HALF_METRES.
   CLOSENESS_HALF_METRES = 300,
-  -- A local stop with a working line counts for a segment within STOP_RANGE_METRES. Its value is 1 minus the share of
-  -- time it was full, times a factor that falls to NO_ROOM_FACTOR when all its lines have no room.
+  -- A local stop with a working line counts for a segment within STOP_RANGE_METRES; the best one counts. Its score by
+  -- share of time full: 1 at 0, 0 at half, -1 at 1. A positive score adds STOP_BONUS x score (3 times the odds at 1),
+  -- lowered by up to NO_ROOM_FACTOR when all its lines have no room (never a penalty). A negative score divides the
+  -- site's whole odds, roads included, by up to OVERCROWD_DIVISOR (at -1), evenly in between.
   STOP_RANGE_METRES = 250,
   STOP_BONUS = 2,
   NO_ROOM_FACTOR = 0.3,
+  OVERCROWD_DIVISOR = 1.5,
   -- The road value is the lowest car-lane speed ratio (current speed over the limit) over FREE_FLOW_RATIO, at most 1:
   -- an empty street reads about 0.67 (measured in play). The bonus is smaller than STOP_BONUS.
   ROAD_BONUS = 1,
@@ -44,12 +47,14 @@ local M : TownControlConfig = {
   USAGE_SKIP_MS = 60000,
   USAGE_HALF_LIFE_MS = 600000,
   USAGE_READS_PER_SAMPLE = 40,
-  -- Looking for stops: each sample searches STOP_SEARCH_RADIUS around one controlled town's centre (towns in turn).
-  STOP_SEARCH_RADIUS = 600,
-  -- Which lines a stop has, whether they work and how much room they have is looked at again every LINES_RECHECK_MS,
-  -- for at most LINES_PER_SAMPLE stops per sample (the line calls are the costly ones).
+  -- Looking for stops: each sample searches STOP_SEARCH_RADIUS around one controlled town's centre (towns in turn), enough
+  -- to reach the edge of a big town.
+  STOP_SEARCH_RADIUS = 1200,
+  -- Which lines a stop has, whether they work and how much room they have is looked at again when the last look is at least
+  -- LINES_RECHECK_MS old, for at most LINES_PER_SAMPLE stops per sample (the line calls are the costly ones). So a full
+  -- pass takes records / LINES_PER_SAMPLE samples: 500 stops take about 10 minutes.
   LINES_RECHECK_MS = 60000,
-  LINES_PER_SAMPLE = 4,
+  LINES_PER_SAMPLE = 10,
 
   -- Arguments of makeTownDevelopAtCmd(position, developStreets, upgradeBuildings). Streets stay off.
   DEVELOP_STREETS = false,
