@@ -14,10 +14,12 @@
                 "On"
             ],
             "numbers": [
-                0,
-                1
+                0.0,
+                1.0
             ],
-            "defaultIndex": 0
+            "defaultIndex": 0,
+            "yearFrom": 0,
+            "yearTo": 0
         }
     ],
     "postRunScript": {

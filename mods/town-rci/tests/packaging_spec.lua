@@ -44,6 +44,16 @@ test("packaging: mod.json modId matches the folder name", function()
   eq(read(modDir .. "mod.json"):match('"modId"%s*:%s*"([^"]+)"'), "danielschaffer_town_rci")
 end)
 
+test("packaging: mod.json \"numbers\" holds only floating-point literals (an integer literal makes the game skip the mod)", function()
+  -- JSON parsers read 0 and 0.0 alike, so this checks the raw text.
+  local text, count = read(modDir .. "mod.json"), 0
+  for body in text:gmatch('"numbers"%s*:%s*%[(.-)%]') do
+    count = count + 1
+    for lit in body:gmatch("[^,%s]+") do ok(lit:match("^%-?%d+%.%d+$"), "numbers entry is not a float literal: " .. lit) end
+  end
+  ok(count > 0, "mod.json has no numbers array to check")
+end)
+
 test("packaging: every <modId>::/ path in the scripts resolves to a mod file", function()
   local p = assert(io.popen('ls "' .. contentDir .. 'town_rci"'))
   local count = 0
@@ -65,7 +75,7 @@ test("packaging: the mod option in mod.json is the one growth_option.tl reads", 
   local option = ug_require "/town_rci/growth_option.tl"
   local modJson = read(modDir .. "mod.json")
   ok(modJson:find('"key"%s*:%s*"' .. option.KEY .. '"'), "mod.json has no param " .. option.KEY)
-  ok(modJson:find('"numbers"%s*:%s*%[%s*0%s*,%s*1%s*%]'), "param numbers are not [0, 1]")
+  ok(modJson:find('"numbers"%s*:%s*%[%s*0%.0%s*,%s*1%.0%s*%]'), "param numbers are not [0.0, 1.0]")
   ok(modJson:find('"defaultIndex"%s*:%s*0'), "param is not off by default")
 end)
 
