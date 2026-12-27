@@ -37,6 +37,29 @@ test("demand: texts with the other target are demand/other", function()
   eq(x[1], "2/9"); eq(x[2], "4/-1"); eq(x[3], "3/0")
 end)
 
+local function selectCalls(mode, compare)
+  local calls = { w = 0, u = 0 }
+  local built = perType({ 1 }, { 1 }, { 1 })
+  local r = D.select(mode, compare, built,
+    function() calls.w = calls.w + 1; return perType({ 5 }, { 5 }, { 5 }) end,
+    function() calls.u = calls.u + 1; return perType({ 9 }, { 9 }, { 9 }) end)
+  return r, calls
+end
+
+test("select: without compare only the chosen target is fetched", function()
+  local r, c = selectCalls("weighted", false)
+  eq(c.w, 1); eq(c.u, 0); eq(r.main[1], 4); eq(r.other, nil)
+  r, c = selectCalls("unweighted", false)
+  eq(c.w, 0); eq(c.u, 1); eq(r.main[1], 8); eq(r.other, nil)
+end)
+
+test("select: with compare both targets are fetched, main follows the mode", function()
+  local r, c = selectCalls("weighted", true)
+  eq(c.w, 1); eq(c.u, 1); eq(r.main[1], 4); eq(r.other[1], 8)
+  r = selectCalls("unweighted", true)
+  eq(r.main[1], 8); eq(r.other[1], 4)
+end)
+
 test("config: debug compare is off by default", function() eq(C.DEBUG_COMPARE, false) end)
 
 test("config: target mode is weighted or unweighted", function()

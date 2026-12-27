@@ -12,12 +12,9 @@ local function readDemand(entity)
   local ok, result = pcall(function()
     local util = api.engine.util.town
     local built = util.computeActualTownBuildingCapacityPerType(entity)
-    local weighted = demand.demand(util.computeWeightedTargetTownBuildingCapacityPerType(entity), built)
-    local unweighted = demand.demand(util.computeUnweightedTargetTownBuildingCapacityPerType(entity), built)
-    if config.TARGET_MODE == "unweighted" then
-      return { main = unweighted, other = weighted }
-    end
-    return { main = weighted, other = unweighted }
+    return demand.select(config.TARGET_MODE, config.DEBUG_COMPARE, built,
+      function() return util.computeWeightedTargetTownBuildingCapacityPerType(entity) end,
+      function() return util.computeUnweightedTargetTownBuildingCapacityPerType(entity) end)
   end)
   if ok then return result end
   return nil
@@ -31,7 +28,7 @@ local TownRciHudIcon = react.RegisterRecipe("TownRciHudIcon", function(params, s
 
   react.setMouseTransparent(true)
   local pills = {}
-  for landUse, text in ipairs(demand.texts(current.main, config.DEBUG_COMPARE and current.other or nil)) do
+  for landUse, text in ipairs(demand.texts(current.main, current.other)) do
     pills[landUse] = builtin.TextView{
       text = text,
       meta = { class = "rci-pill, rci-pill-" .. demand.LAND_USES[landUse]:lower() .. (config.DEBUG_COMPARE and ", rci-pill-wide" or "") },

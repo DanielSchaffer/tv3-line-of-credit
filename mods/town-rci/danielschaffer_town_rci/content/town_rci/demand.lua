@@ -31,6 +31,18 @@ function M.demand(targetPerType, builtPerType)
   return out
 end
 
+-- Demand against the target chosen by `mode` ("weighted" or "unweighted"); with `compare`, also against the other one.
+-- getWeighted / getUnweighted return the per-type target tables and are called only when needed,
+-- so the second engine call happens only when `compare` is true.
+-- Returns {main = {r, c, i}, other = {r, c, i} or nil}.
+function M.select(mode, compare, builtPerType, getWeighted, getUnweighted)
+  local mainGet, otherGet = getWeighted, getUnweighted
+  if mode == "unweighted" then mainGet, otherGet = getUnweighted, getWeighted end
+  local out = { main = M.demand(mainGet(), builtPerType) }
+  if compare then out.other = M.demand(otherGet(), builtPerType) end
+  return out
+end
+
 -- {"120", "45", "-3"}: one text per land use, in R, C, I order.
 -- With `other` (demand against the other target) each text is "<demand>/<other>".
 function M.texts(demand, other)
