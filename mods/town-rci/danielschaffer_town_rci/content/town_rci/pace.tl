@@ -1,17 +1,21 @@
 -- PURE: how many buildings to ask for, and the books on whether the calls worked. No engine globals, no module loads.
 local M : TownPace = {}
 
--- Calls to make now. `built`/`target` are capacity per land use (R, C, I); a type above its target counts as no gap.
+-- Calls to make now. `built`/`target` are capacity per land use (R, C, I). Only the totals count: once total built
+-- reaches total target nothing is asked for, even when one type is short, because the engine picks the type of each
+-- building itself and a short type would otherwise draw the other types far past the target (Golden Glades, seen in play).
 -- `buildings` is the town's building count, used for the average capacity of one building (`fallbackCapacity` when 0).
 -- A gap of less than half an average building asks for nothing, so the town does not overshoot its target.
 -- `speed` scales the cap `maxCalls`; the result is at most that and 0 when the town is at or above its target.
 function M.callsNeeded(built : {number}, target : {number}, buildings : integer, fallbackCapacity : number, speed : number, maxCalls : integer) : integer
-  local gap : number = 0
+  local targetTotal : number = 0
   local builtTotal : number = 0
   for i = 1, 3 do
-    gap = gap + math.max(0, (target[i] or 0) - (built[i] or 0))
+    targetTotal = targetTotal + (target[i] or 0)
     builtTotal = builtTotal + (built[i] or 0)
   end
+  local gap = targetTotal - builtTotal
+  if gap <= 0 then return 0 end
   local average = buildings > 0 and builtTotal / buildings or fallbackCapacity
   if average < 1 then average = 1 end
   local need = math.floor(gap / average + 0.5)

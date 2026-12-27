@@ -155,6 +155,13 @@ local function giveAllBack(s : TownControlState, why : string)
   if #list > 0 then say(string.format("%s RESTORED %d towns (%s)", glog.PREFIX, #list, why)) end
 end
 
+-- Sets the town's initial capacities so that the game's own target (initial x sizeFactors) is the mod's. The first
+-- makeTownDevelopAtCmd, and each one after it, resets them to what is built (seen in game), so this is queued after every
+-- call and again at the start of each visit. sizeFactors stay frozen while development is off, so dividing by them is stable.
+local function restoreInitial(e : Engine.Entity, wanted : {number}, sizeFactors : {number})
+  api.cmd.sendCommand(api.cmd.makeTownSetInitialLandUseCapacitiesCmd(e, gstate.initialFor(wanted, sizeFactors)))
+end
+
 -- ---- roads -----------------------------------------------------------------------------------------------------
 
 local record StepContext
@@ -298,6 +305,8 @@ local function visit(s : TownControlState, ctx : StepContext, e : Engine.Entity,
   local built = demand.totals(api.engine.util.town.computeActualTownBuildingCapacityPerType(e))
   local wanted = pace.callsNeeded(built as {number}, entry.landUse, buildingsNow, config.FALLBACK_BUILDING_CAPACITY,
     config.SPEED_MULTIPLIER, config.MAX_CALLS_PER_VISIT)
+  -- The game's own target (and the town label) follow the mod's target, not what was built last.
+  restoreInitial(e, entry.landUse, town.sizeFactors as {number})
   if wanted <= 0 then return end
 
   local candidates = candidateEdges(ctx, e, entry)
@@ -308,6 +317,7 @@ local function visit(s : TownControlState, ctx : StepContext, e : Engine.Entity,
     local at = edgeMidpoint(candidates[index])
     if at ~= nil then
       api.cmd.sendCommand(api.cmd.makeTownDevelopAtCmd(at, config.DEVELOP_STREETS, config.UPGRADE_BUILDINGS))
+      restoreInitial(e, entry.landUse, town.sizeFactors as {number})   -- each call resets the initial to what is built
       made = made + 1
     end
   end

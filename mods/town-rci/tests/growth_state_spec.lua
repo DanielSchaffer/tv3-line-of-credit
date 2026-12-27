@@ -71,3 +71,16 @@ test("state: an estimated initial divides the reset live values by the size fact
   ok(math.abs(est[1] - 63.05) < 0.01)
   ok(math.abs(est[2] - 78.1) < 0.1 and math.abs(est[3] - 109.6) < 0.1)
 end)
+
+test("controlled town: initial = mod target over size factors, so the game's own target is the mod's (Golden Glades)", function()
+  local sf = { 2.099, 1.394, 1.228 }
+  local target = { 426, 176, 268 }
+  local out = gs.initialFor(target, sf)
+  eq(out[1], 203); eq(out[2], 126); eq(out[3], 218)   -- the values it had before the take-over
+  for i = 1, 3 do ok(math.abs(out[i] * sf[i] - target[i]) < sf[i], "initial x sizeFactors within one unit of the target") end
+  -- after the first DevelopAt the game had reset it to what was built (430/171/261): setting it again undoes that
+  local reset = { 430, 171, 261 }
+  local back = gs.initialFor(target, sf)
+  ok(back[1] * sf[1] < reset[1] and back[1] * sf[1] > 400)
+  eq(gs.initialFor({ 10, 10, 10 }, { 0, -1, 2 })[3], 5)
+end)
