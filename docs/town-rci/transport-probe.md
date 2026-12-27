@@ -1,31 +1,32 @@
 # Transport probe (test code, not for merging)
 
-Logs which transport signals a game script can read. Read-only: it sends no commands and changes nothing. Code: `mods/town-rci/danielschaffer_town_rci/content/town_rci/transport_probe.tl`; its only hook is `probe.tick(dt)` at the top of `update` in `town_growth.script.tl`, before the `stopped` check, so it runs with 'Control town growth' on or off. What the signals are, with evidence: [`../api/transport-signals.md`](../api/transport-signals.md).
+Logs how full the public transport stops of one town are over time, which lines serve them, and what sampling costs. Read-only: it sends no commands and changes nothing. Code: `mods/town-rci/danielschaffer_town_rci/content/town_rci/transport_probe.tl`; its only hook is `probe.tick(dt, state)` at the top of `update` in `town_growth.script.tl`, so it runs with 'Control town growth' on or off. The calls it uses, each marked tested or only read from the files: [`../api/transport-signals.md`](../api/transport-signals.md) (tested 2026-12-27) and [`../api/transport-stops-lines.md`](../api/transport-stops-lines.md) (files only until this test has run). The earlier road-speed logging is gone: it was answered.
+
+## What it does
+
+- **Probe town**: the town with most buildings, chosen once per session (ties to the lower entity id) and never changed. Stops are the `STATION` entities within 500 m of its centre.
+- **Only stops with a working line are tracked.** A stop is working when at least one line stopping there has at least 2 stops, a vehicle that is not stopped by the player and has a path, and no `NO_PATH`, `ZERO_OR_ONE_STATION` or `INCOMPATIBLE_STATIONS` problem. Every stop logs once when first seen (`WORKING, tracked` or `SKIPPED` with the reason: `no line`, or the broken lines with why), and again whenever it changes between working and not working. Health is rechecked every 10 s of game time.
+- **Sampling**: every 2 s of *game* time, `calculateStationUsage` per working stop (used = `totalUsed`, capacity = `terminalCapacity`, full = `overflow > 0` or used at or over capacity) and the waiting passengers (`getCargoQualityDataAtStation`). `dt == 0` (paused) adds nothing and game time does not advance, so speed and pauses do not change the cadence per game second. A sample stands for at most 6 s.
+- **Copies**: game scripts run in 10 to 14 Lua states, each with its own copy of the probe. Every line carries `c=<tag>`; each copy samples and logs on its own. Pick one tag from a `copy started` line and `grep "TPROBE c=<tag>"`. Raw series are logged only by copies whose tag hashes even.
 
 ## In-game test
 
-1. Install the mod from this branch (staging link as usual), load a save with a few towns and some lines. Leave 'Control town growth' as you like.
-2. Play ~1 minute: the first snapshot comes ~5 s after the first update, then one every 20 s; the heavy probe at ~15 s.
-3. Turn on the traffic flow overlay. Let a few snapshots log, then pause, and wait 40 s. Look at the colours of the roads in the log (below) and note which are empty, flowing and jammed.
-4. Unpause, quit, then `grep TPROBE` the latest log (the game's `stdout.txt`/`stdout*.txt`; `just log` shows only errors, so use grep).
+1. Install the mod from this branch (staging link as usual). Use a save with a town with several stops and lines. In range of that town's centre (500 m), if easy: one stop with no line, and one stop whose line is broken (for example every vehicle stopped with the stop button, or a line with one stop). A light rail or tram line and a train line through the town help.
+2. 'Control town growth': on gives the best check of whether copies share `state:get()`; off is fine otherwise.
+3. Load the save and play at speed 1 for 15 minutes (3 short windows if game time runs about as fast as real time; the `short window` line says how much real time passed against game time). Then 5 minutes at the highest speed, then pause for 1 minute, then unpause for a minute. During the first part, change the broken line (start the vehicles again) to see a `changed ... -> working` line.
+4. Quit and `grep TPROBE` the latest game log (`stdout.txt`; `just log` shows only errors). Send the grep output, or the lines of one tag.
 
 ## Reading the log
 
-Every line starts with `TPROBE`. `grep TPROBE <log>`.
+All lines `TPROBE c=<tag> ...`.
 
-- `probe started ...`: whether `os.time` and `os.clock` work. Without `os.time` the cadence counts `update` calls (about 60 per second at normal speed).
-- `town chosen: <name> ... centre=(x,y)`: the probe town is the one with most buildings. Roads are the street segments within 300 m of its centre.
-- `snapshot N day-ms=... paused=... updates(running=a paused=b since last)`: if `paused=true` snapshots appear, the script runs while the game is paused, and the last snapshots show the frozen values. `b` counts `update` calls with `dt == 0`. If none appear after you paused, the last snapshot before the pause is the one to use (`day-ms` stops advancing).
-- `road seq=N paused=.. set=near|spread|low|high id=<entity> name=<NAME component or -> tpl=<road template> at=(x,y) <compass> <dist>m from <town> centre len=<m> vehNear=<n> lowestRatio=<r> lanes=<n> L<i>[<modes> cur= lim= crv= r=]...`
-  - `set`: `near` = 8 stable roads nearest the centre; `spread` = 6 stable roads spread across the circle (the same ids every snapshot); `low`/`high` = the 3 lowest and highest `lowestRatio` among the other roads in that snapshot.
-  - Find a road in game by its position: `at=(x,y)` are world coordinates, and `compass`/`dist` are relative to the town centre. The `name` is whatever the NAME component gives (probably `-` for streets). The entity id shows in the debug panel if you use it.
-  - Lane `L<i>`: index in the segment's TRANSPORT_NETWORK edges (zero-based); modes c=car b=bus t=truck m=tram e=electric tram p=person g=cargo; `cur`=curSpeed, `lim`=speedLimit, `crv`=curveSpeedLimit, `r`=cur/min(positive limits). `lowestRatio` is the lowest `r` over the segment's lanes.
-  - `vehNear`: player vehicles (from `getVehicles`, by distance to the segment midpoint, reach = half its length + 10 m). It does not see town traffic. `n/a` = not readable.
-- `---- heavy probe` block, every 10 minutes:
-  - `getStation2edgesMap: N stations, M edge entries; call X ms, counting it Y ms`, a content sample, and `EdgeId lookup: ... edges[index]=... edges[index+1]=...`, which says whether the key can be looked up and if it is zero-based.
-  - `stations within 500m ...` then `calculateStationUsage` per stop (up to 8).
-  - `lines in the world: N`, then `getLineCapacityUsages` and `getMaxFrequency` for up to 6 lines.
-  - `timing run 1..3`: 240 TRANSPORT_NETWORK reads in one step, with every edge record of each segment read.
-- `ERR <label>: <message>`: a call that failed; the other probes still run.
+- `copy started`: os.time/os.clock availability, game ms, day length, sample cadence. `state check`: a fingerprint of `state:get()`; the same values from several tags at the same game time (they should change when the growth control visits towns) mean the state is shared. It repeats every long window.
+- `town chosen`: town, buildings, centre. If two tags chose different towns, say so.
+- `stop <id> <name> kind=pax|cargo|pax+cargo: WORKING, tracked | SKIPPED, not tracked (lines=n) -> <reason>`, and `stop ... changed ...` lines.
+- `line <id> ...`: once per line: stops, health, mode union, vehicle count, `isLightrail(true/false/unreadable, read at ...)`, model `filterTags`, capacity per vehicle, `stopsInProbeTown`, `otherTowns`, `townsServed`, `allStopsInOneTown`, `capacityUsages`, `maxFrequency`, and its time in ms.
+- `raw stop=<id> t=.. step=2s used/capacity[pPassengers]: ...`: samples of one minute, for the first 3 stops during the first 10 game minutes and for any minute with a full reading (at most 60 per copy).
+- `stopwin win=short|long t=[a..b] stop=.. samples= covered= mean= max= capMean= overShare= longestFull= last=used/cap lastOver= pax(mean max last)`: per stop and window (short 5 game minutes, long 30). `mean` and `overShare` are weighted by game time; `last` is the single latest reading, to compare with the tracked values. `longestFull` counts consecutive samples at or over capacity.
+- `cost t=[..]`: sampling passes, ms per pass and per stop sample, per game minute, health check cost, and an estimate for all towns (station groups with line stops in the world times the cost per stop). `world:` gives those counts and what the two map calls cost. All per copy: multiply by the number of copies for the real load.
+- `ERR <label>: <message>`: a call that failed (once per distinct message).
 
-Rate: 1 snapshot per 20 s (about 20 lines), heavy probe per 10 min, at most 400 snapshots per session.
+Volume: about one line per working stop per 5 game minutes per copy, plus the raw lines.

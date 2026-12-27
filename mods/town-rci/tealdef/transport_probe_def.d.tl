@@ -2,5 +2,5 @@
 
 global record TransportProbe
 	--- Called from every `update` of the game script, paused or not. Never throws.
-	tick : function(dt : number)
+	tick : function(dt : number, state : GameScriptState<TownControlState>)
 end
