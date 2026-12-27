@@ -2,41 +2,220 @@
 -- syntax and the mods' own types without the game. It is NOT the game's declarations and does not check that
 -- engine calls have the right names, arguments or return types. Used only with TL_STUBS=1.
 
+global record Vec2f
+	x : number
+	y : number
+end
+
+global record Vec3f
+	x : number
+	y : number
+	z : number
+end
+
+global record NativeLuaTable
+	findPath : function(NativeLuaTable, {any}) : NativeLuaTable
+	asTable : function(NativeLuaTable) : table
+end
+
 global record Engine
 	type Entity = integer
+
 	record Component
 		record Town
 			developmentActive : boolean
+			initialLandUseCapacities : {integer}
+			sizeFactors : {number}
+		end
+
+		record GameTime
+			gameTime : number
+		end
+
+		record GameScript<T>
+			state : T
+			state_native : NativeLuaTable
+		end
+
+		record BaseEdge
+			node0 : Engine.Entity
+			node1 : Engine.Entity
+			position0 : Vec3f
+			position1 : Vec3f
+			roadDevelopmentLocked : boolean
+		end
+
+		record TownBuilding
+			town : Engine.Entity
+		end
+
+		record SimCargo
+			cargoType : integer
+		end
+
+		record SimPerson
+			targetOrAtEntity : Engine.Entity
+			lastMoveMode : integer
+			lastNonResType : integer
+			destinations : {Engine.Entity}
 		end
 	end
 end
 
 global record ApiTypeComponentType
 	TOWN : integer
+	GAME_TIME : integer
+	GAME_SCRIPT : integer
+	BASE_EDGE : integer
+	BASE_EDGE_STREET : integer
+	TOWN_BUILDING : integer
+	SIM_CARGO : integer
+	SIM_PERSON : integer
+end
+
+global record ApiTypeMoveMode
+	LINES : integer
+end
+
+global record ApiTypeDateFormat
+	SHORT : integer
+end
+
+global record ApiTypeEnum
+	MoveMode : ApiTypeMoveMode
+	DateFormat : ApiTypeDateFormat
+end
+
+global record ApiTypeVec2f
+	new : function(number, number) : Vec2f
 end
 
 global record ApiType
 	ComponentType : ApiTypeComponentType
+	Vec2f : ApiTypeVec2f
+	["enum"] : ApiTypeEnum
 end
 
 global record ApiTownUtil
 	computeActualTownBuildingCapacityPerType : function(Engine.Entity) : {{integer}}
 	computeWeightedTargetTownBuildingCapacityPerType : function(Engine.Entity) : {{integer}}
 	computeUnweightedTargetTownBuildingCapacityPerType : function(Engine.Entity) : {{integer}}
+	getTownLineUsage : function(Engine.Entity) : number
+	isNeighbourTown : function(Engine.Entity, Engine.Entity) : boolean
+end
+
+global record ApiOctree
+	findEntitiesInCircle : function(Vec2f, number, integer) : {Engine.Entity}
 end
 
 global record ApiEngineUtil
 	town : ApiTownUtil
+	octree : ApiOctree
+	getWorld : function() : Engine.Entity
+	getEntityName : function(Engine.Entity) : string
+	getCalendarDate : function(number) : any
+end
+
+global record ApiTownBuildingSystem
+	getTown2BuildingMap : function() : {Engine.Entity : {Engine.Entity}}
+end
+
+global record ApiStreetSystem
+	getNode2StreetEdgeMap : function() : {Engine.Entity : {Engine.Entity}}
+end
+
+global record ApiGameScriptSystem
+	getEntityForGameScript : function(string) : Engine.Entity
+end
+
+global record ApiEngineSystem
+	townBuildingSystem : ApiTownBuildingSystem
+	streetSystem : ApiStreetSystem
+	gameScriptSystem : ApiGameScriptSystem
+end
+
+global record ApiEngineConfig
+	getModParams : function() : {string : table}
 end
 
 global record ApiEngine
 	util : ApiEngineUtil
+	system : ApiEngineSystem
+	config : ApiEngineConfig
 	getComponent : function(Engine.Entity, integer) : any
+	entityExists : function(Engine.Entity) : boolean
+	forEachEntityWithComponent : function(function(Engine.Entity), integer)
+end
+
+global record ApiCmd
+	sendCommand : function(any)
+	makeTownSetDevelopmentActiveCmd : function(Engine.Entity, boolean) : any
+	makeTownSetInitialLandUseCapacitiesCmd : function(Engine.Entity, {integer}) : any
+	makeTownDevelopAtCmd : function(Vec2f, boolean, boolean) : any
+	makeScriptingSendEventCmd : function(string, string, string, any) : any
+end
+
+global record ApiUtil
+	formatDate : function(any, integer) : string
+	getDefaultDayDuration : function() : number
+end
+
+global record ApiResCargoCategory
+	tier : integer
+end
+
+global record ApiResEconomy
+	cargoCategories : {string : ApiResCargoCategory}
+end
+
+global record ApiResCargoType
+	category : string
+end
+
+global record ApiResData
+	data : table
+end
+
+global record ApiResGenericRep
+	find : function(string) : integer
+	get : function(integer) : ApiResData
+end
+
+global record ApiResCargoTypeRep
+	get : function(integer) : ApiResCargoType
+end
+
+global record ApiResEconomyRep
+	find : function(string) : integer
+	get : function(integer) : ApiResEconomy
+end
+
+global record ApiResTownDevelopment
+	townGrowthMinDistrictFraction : number
+end
+
+global record ApiResBaseEconomy
+	townDevelopment : ApiResTownDevelopment
+end
+
+global record ApiResBaseConfig
+	economyId : string
+	economy : ApiResBaseEconomy
+end
+
+global record ApiRes
+	genericRep : ApiResGenericRep
+	cargoTypeRep : ApiResCargoTypeRep
+	economyRep : ApiResEconomyRep
+	getBaseConfig : function() : ApiResBaseConfig
 end
 
 global record Api
 	engine : ApiEngine
 	type : ApiType
+	cmd : ApiCmd
+	util : ApiUtil
+	res : ApiRes
 end
 
 global api : Api
