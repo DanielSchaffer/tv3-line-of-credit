@@ -82,7 +82,7 @@ function data()
   a("R::TownRciHudIcon TextView!rci-pill", {
     color = white,
     fontWeight = "Bold",
-    size = { 20, 20 },
+    size = { layout.PILL_HEIGHT, layout.PILL_HEIGHT },
     textAlignment = { 0.5, 0.5 },
     backgroundImage1 = {
       fileName = "::/gui/builtin/button/default_surface.tga",
@@ -91,10 +91,12 @@ function data()
     },
   })
 
-  a("R::TownRciHudIcon TextView!rci-pill!rci-pill-wide", {
-    size = { -1, 20 },
-    padding = { 0, 6, 0, 6 },
-  })
+  -- One width per text length (label_layout.pillWidth), so three digits or a minus sign are not clipped.
+  for chars = 1, layout.PILL_MAX_CHARS do
+    a("R::TownRciHudIcon TextView!rci-pill!rci-pill-w" .. chars, {
+      size = { layout.pillWidth(string.rep("0", chars)), layout.PILL_HEIGHT },
+    })
+  end
 
   for key, color in pairs(colors) do
     a("R::TownRciHudIcon TextView!rci-pill-" .. key, { backgroundColor1 = color })

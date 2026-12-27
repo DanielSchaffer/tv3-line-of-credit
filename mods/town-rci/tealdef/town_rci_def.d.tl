@@ -26,6 +26,12 @@ global record TownRciLabelLayout
 	GROWTH_BAR_SPACE : integer
 	SUFFIX_GROWTH_BAR : string
 	SUFFIX_NO_GROWTH_BAR : string
+	PILL_HEIGHT : integer
+	PILL_PADDING : integer
+	PILL_CHAR_WIDTH : integer
+	PILL_MAX_CHARS : integer
+	pillWidth : function(text : string) : integer
+	pillWidthClass : function(text : string) : string
 	tabOverlap : function(developmentActive : boolean) : integer
 	suffix : function(developmentActive : boolean) : string
 end

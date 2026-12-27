@@ -7,3 +7,4 @@ tools/build-lua.sh
 "$LUA" mods/line-of-credit/tests/run.lua
 "$LUA" mods/town-rci/tests/run.lua
 tools/test_log.sh
+tools/test_validate.sh
