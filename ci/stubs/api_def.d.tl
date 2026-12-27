@@ -4,6 +4,19 @@
 
 global record Engine
 	type Entity = integer
+	record Component
+		record Town
+			developmentActive : boolean
+		end
+	end
+end
+
+global record ApiTypeComponentType
+	TOWN : integer
+end
+
+global record ApiType
+	ComponentType : ApiTypeComponentType
 end
 
 global record ApiTownUtil
@@ -18,10 +31,12 @@ end
 
 global record ApiEngine
 	util : ApiEngineUtil
+	getComponent : function(Engine.Entity, integer) : any
 end
 
 global record Api
 	engine : ApiEngine
+	type : ApiType
 end
 
 global api : Api

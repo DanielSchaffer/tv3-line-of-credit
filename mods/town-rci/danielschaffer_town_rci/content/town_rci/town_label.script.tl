@@ -7,6 +7,7 @@ local engine_react_util = ug_require "::/gui/main/engine_react_util.tl" as Engin
 local town_hud_react_util = ug_require "::/gui/main/town_hud_react_util.tl" as TownHudReactUtil
 local config = ug_require "danielschaffer_town_rci::/town_rci/config.tl" as TownRciConfig
 local demand = ug_require "danielschaffer_town_rci::/town_rci/demand.tl" as TownRciDemand
+local label_layout = ug_require "danielschaffer_town_rci::/town_rci/label_layout.tl" as TownRciLabelLayout
 
 local function readDemand(entity : Engine.Entity) : TownRciDemand.Result
   local ok, result = pcall(function() : TownRciDemand.Result
@@ -20,11 +21,23 @@ local function readDemand(entity : Engine.Entity) : TownRciDemand.Result
   return nil
 end
 
+-- The label only has its growth bar (and so its full height) while the town's development is on.
+local function isDevelopmentActive(entity : Engine.Entity) : boolean
+  local ok, active = pcall(function() : boolean
+    local town = api.engine.getComponent(entity, api.type.ComponentType.TOWN) as Engine.Component.Town
+    return town == nil or town.developmentActive
+  end)
+  return not ok or active
+end
+
 local TownRciHudIcon = react.RegisterRecipe("TownRciHudIcon", function(params : Builtin.HudIconParam, showGrowth : boolean, showCargo : boolean) : TreeNodeId
   -- The game's declarations have no CallOriginalRecipe overload for a recipe with three parameters.
   local original = ((react as table).CallOriginalRecipe as function(Recipe3<Builtin.HudIconParam, boolean, boolean>, Builtin.HudIconParam, boolean, boolean) : TreeNodeId)(
     town_hud_react_util.TownHudIcon, params, showGrowth, showCargo)
   local state = engine_react_util.useStepStateTimer(function() : TownRciDemand.Result return readDemand(params.entity) end, config.REFRESH_SECONDS)
+  -- Its own state, so a change in development re-renders the tab even when the demand is unchanged. Called before any
+  -- early return so the hook order stays fixed.
+  local development = engine_react_util.useStepStateTimer(function() : boolean return isDevelopmentActive(params.entity) end, config.REFRESH_SECONDS)
   local current = state:old()
   if current == nil then return original end
 
@@ -36,6 +49,7 @@ local TownRciHudIcon = react.RegisterRecipe("TownRciHudIcon", function(params : 
       meta = { class = "rci-pill, rci-pill-" .. demand.LAND_USES[landUse]:lower() .. (config.DEBUG_COMPARE and ", rci-pill-wide" or "") },
     }
   end
+  local suffix = "rci-" .. label_layout.suffix(development:old())
   -- Pills sit in their own container (a "tab") that hangs from the label's bottom edge.
   return builtin.BoxLayout{
     orientation = builtin.type.Orientation.Vertical,
@@ -45,7 +59,7 @@ local TownRciHudIcon = react.RegisterRecipe("TownRciHudIcon", function(params : 
         layout = builtin.BoxLayout{
           orientation = builtin.type.Orientation.Vertical,
           children = {
-            builtin.Component{ meta = { class = "rci-tab-spacer" } },
+            builtin.Component{ meta = { class = "rci-tab-spacer, " .. suffix } },
             builtin.BoxLayout{
               orientation = builtin.type.Orientation.Horizontal,
               children = pills,
@@ -56,7 +70,7 @@ local TownRciHudIcon = react.RegisterRecipe("TownRciHudIcon", function(params : 
         meta = { class = "rci-tab" },
       },
     },
-    meta = { class = "rci-wrapper" },
+    meta = { class = "rci-wrapper, " .. suffix },
   }
 end)
 

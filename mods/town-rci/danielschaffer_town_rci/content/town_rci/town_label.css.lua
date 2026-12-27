@@ -1,5 +1,6 @@
 local ssu = require "::/gui/main/stylesheetutil.lua"
 local color_util = require "::/gui/main/color_util.tl"
+local layout = require "danielschaffer_town_rci::/town_rci/label_layout.tl"
 
 function data()
   local result = {}
@@ -8,10 +9,6 @@ function data()
 
   local colorDefault = api.gui.genericRep.get(api.gui.genericRep.find("::/gui/main/default_colors.gres")).data
   local transparency = api.gui.genericRep.get(api.gui.genericRep.find("::/gui/main/transparency.gres")).data
-
-  -- The tab's top edge is pulled this many px up under the label's bottom edge (negative innerSpacing of the
-  -- wrapper), so the surface image's rounded top corners are hidden inside the label body.
-  local overlap = 6
 
   local white = { 1, 1, 1, 1 }
   -- Dark pill backgrounds (white text stays readable): residential green, commercial blue, industrial amber.
@@ -51,9 +48,19 @@ function data()
     visibility = "none",
   })
 
-  a("R::TownRciHudIcon BoxLayout!rci-wrapper", {
-    innerSpacing = { 0, -overlap },
-  })
+  -- The tab's top edge is pulled up under the label's bottom edge (negative innerSpacing of the wrapper), so the
+  -- surface image's rounded top corners are hidden inside the label body. The label is shorter without the growth bar,
+  -- so there is one overlap (and a matching spacer inside the tab) per variant; see label_layout.tl.
+  for _, developmentActive in ipairs({ true, false }) do
+    local suffix = layout.suffix(developmentActive)
+    local overlap = layout.tabOverlap(developmentActive)
+    a("R::TownRciHudIcon BoxLayout!rci-wrapper!rci-" .. suffix, {
+      innerSpacing = { 0, -overlap },
+    })
+    a("R::TownRciHudIcon R::Component!rci-tab-spacer!rci-" .. suffix, {
+      size = { -1, overlap },
+    })
+  end
 
   -- Same surface and colour as the town label, centred under it.
   a("R::TownRciHudIcon R::Component!rci-tab", {
@@ -66,10 +73,6 @@ function data()
       vertical = { 0, 9, 21, 30 },
     },
     backgroundColor1 = color_util.withTransparencyRaw(colorDefault.BaseDark, transparency.VeryLow),
-  })
-
-  a("R::TownRciHudIcon R::Component!rci-tab-spacer", {
-    size = { -1, overlap },
   })
 
   a("R::TownRciHudIcon BoxLayout!rci-row", {
