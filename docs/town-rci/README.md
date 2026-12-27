@@ -24,5 +24,5 @@ Adds a row of three pills under each town's floating label: residential (green),
 ## Limits
 
 - Only one mod can replace `TownHudIcon`; the last by `order` wins.
-- Tested in game: the replacement loads, the row renders under the label, and the capacity calls return values.
-- Not tested in game: the pill styling, how the row scales, which target matches built capacity, and the cost with many towns.
+- Tested in game: the replacement loads, the tab and pills render and scale with zoom and hide when zoomed out, the capacity calls return values, and weighted and unweighted agreed in three towns.
+- Not tested in game: whether the targets ever differ, which target matches built capacity, and the cost with many towns.
