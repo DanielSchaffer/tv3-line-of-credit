@@ -3,7 +3,25 @@
     "incompatibilities": null,
     "modId": "danielschaffer_town_rci",
     "options": null,
-    "params": null,
+    "params": [
+        {
+            "key": "town_growth_control",
+            "name": "Control town growth (towns fill existing roads and add none)",
+            "tooltip": "On: the mod takes over each town's growth. Towns still grow like normal, but only by filling the roads that exist, and never add or change roads. Off: every town the mod changed gets its own development back. Turn this off before removing the mod.",
+            "uiType": "ComboBox",
+            "values": [
+                "Off",
+                "On"
+            ],
+            "numbers": [
+                0.0,
+                1.0
+            ],
+            "defaultIndex": 0,
+            "yearFrom": 0,
+            "yearTo": 0
+        }
+    ],
     "postRunScript": {
         "fileName": ""
     },
