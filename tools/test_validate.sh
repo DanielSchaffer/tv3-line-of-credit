@@ -42,6 +42,16 @@ FAKE_MODE=slow-json run
 expect_rc 1 slow-json; expect_out "late"
 echo "ok   validate: a half-written report is not taken as the result"
 
+FAKE_MODE=mixed run
+expect_rc 1 mixed; expect_out "VALIDATION FAILED"
+FAKE_MODE=log-mixed run
+expect_rc 1 log-mixed; expect_out "VALIDATION FAILED"
+echo "ok   validate: a failure wins over a pass, in the report's company and in the log alone"
+
+FAKE_MODE=odd-json TF3_VALIDATE_TIMEOUT=2 run
+expect_rc 3 odd-json; expect_out "TIMEOUT"; gone odd-json
+echo "ok   validate: a report with unrecognised values is not a pass"
+
 FAKE_MODE=hang TF3_VALIDATE_TIMEOUT=2 run
 expect_rc 3 hang; expect_out "TIMEOUT"; gone hang
 echo "ok   validate: no result times out with exit 3 and the game program is stopped"
@@ -52,7 +62,8 @@ echo "ok   validate: a program ignoring SIGTERM is killed"
 
 # already running: a process with the game's name that this script did not start
 cp tools/fixtures/fake-transport-fever.sh "$T/FakeTransportFever3"
-FAKE_MODE=hang "$T/FakeTransportFever3" --validate x "$T/x.json" & other=$!
+# (a script would show its interpreter in ps, as "bash <path>"; exec -a makes ps show what a native program shows)
+( FAKE_MODE=hang exec -a "$T/FakeTransportFever3" bash "$T/FakeTransportFever3" --validate x "$T/x.json" ) & other=$!
 sleep 0.5
 run
 expect_rc 2 running; expect_out "already running"
@@ -60,7 +71,39 @@ kill -0 "$other" 2>/dev/null || fail "running: the other process was stopped"
 kill "$other"; wait "$other" 2>/dev/null
 echo "ok   validate: refuses to start while the game is running, and leaves that process alone"
 
-# Ctrl+C (the script traps INT and TERM alike; a background job in a script ignores INT, so send TERM): stops the game program it started stops the game program it started
+# the game as Steam shows it ("./name", started from its folder) and mentions of the name that are not the game
+( cd "$GAME" && FAKE_MODE=hang exec -a ./FakeTransportFever3 bash ./FakeTransportFever3 --validate x "$T/x.json" ) & other=$!
+sleep 0.5
+run
+expect_rc 2 relative; expect_out "already running"
+kill "$other"; wait "$other" 2>/dev/null
+mkdir -p "$T/with space"; cp tools/fixtures/fake-transport-fever.sh "$T/with space/FakeTransportFever3"
+( FAKE_MODE=hang exec -a "$T/with space/FakeTransportFever3" bash "$T/with space/FakeTransportFever3" --validate x "$T/x.json" ) & other=$!
+sleep 0.5
+run
+expect_rc 2 spaces; expect_out "already running"
+kill "$other"; wait "$other" 2>/dev/null
+tail -f "$GAME/FakeTransportFever3" >/dev/null 2>&1 & other=$!   # an editor-like command that only mentions the path
+sh -c 'sleep 30; echo FakeTransportFever3' & other2=$!  # a shell that only mentions the name
+sleep 0.5
+FAKE_MODE=pass run
+expect_rc 0 mentions; expect_out "VALIDATION PASSED"
+kill "$other" "$other2" 2>/dev/null; wait "$other" "$other2" 2>/dev/null
+echo "ok   validate: detects ./name and paths with spaces, ignores commands that merely mention the name"
+
+# runs in the same second keep every copy (a stand-in `date` makes the time stamp the same)
+rm -rf "$T/backups" "$T/bin"; mkdir "$T/backups" "$T/bin"
+printf '#!/bin/sh\necho 20260101-000000\n' > "$T/bin/date"; chmod +x "$T/bin/date"
+echo "run 1" > "$LOG"
+for n in 1 2 3; do PATH="$T/bin:$PATH" FAKE_MODE=pass TF3_VALIDATE_KEEP=9 run; done
+[ "$(ls "$T/backups" | grep -c '^stdout-')" -eq 3 ] || fail "backups: expected 3 copies, got: $(ls "$T/backups")"
+grep -lx "run 1" "$T"/backups/stdout-*.txt >/dev/null || fail "backups: the first copy was overwritten"
+PATH="$T/bin:$PATH" FAKE_MODE=pass TF3_VALIDATE_KEEP=2 run
+[ "$(ls "$T/backups" | grep -c '^stdout-')" -eq 2 ] || fail "backups: pruning with suffixed names failed"
+grep -lx "run 1" "$T"/backups/stdout-*.txt >/dev/null && fail "backups: the oldest copy should have been pruned"
+echo "ok   validate: log copies are never overwritten, and pruning keeps the newest"
+
+# Ctrl+C (the script traps INT and TERM alike; a background job in a script ignores INT, so send TERM):: stops the game program it started
 FAKE_MODE=hang scripts/validate.sh >"$T/int.out" 2>&1 & v=$!
 sleep 3
 kill -TERM "$v"; wait "$v" 2>/dev/null; rc=$?

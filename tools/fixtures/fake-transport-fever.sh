@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Stand-in for the game program, used by tools/test_validate.sh. It never starts the real game.
-# FAKE_MODE: pass | warn | fail | hang (no result) | slow-json (a half-written report first)
+# FAKE_MODE: pass | warn | fail | mixed (report passes, log says both) | log-mixed (no report; log says both) | hang (no result) | slow-json (a half-written report first)
 # FAKE_LOG: the log file to write (the real game writes crash_dump/stdout.txt). FAKE_ARGS: file that receives the arguments.
 set -u
 [ -z "${FAKE_ARGS:-}" ] || printf '%s\n' "$@" > "$FAKE_ARGS"
@@ -17,6 +17,14 @@ case "${FAKE_MODE:-pass}" in
     fail)
         echo "Validation Failed." >> "$FAKE_LOG"
         echo '{"levelPc":"Error","levelConsole":"Error","criticalPc":true,"criticalConsole":true,"messages":["fake error"]}' > "$json" ;;
+    mixed)
+        printf '%s\n' "Validation Passed without issues." "Validation Failed." >> "$FAKE_LOG"
+        echo '{"levelPc":"Info","levelConsole":"Info","criticalPc":false,"criticalConsole":false,"messages":null}' > "$json" ;;
+    log-mixed)
+        printf '%s\n' "Validation Passed without issues." "Validation Failed." >> "$FAKE_LOG" ;;
+    odd-json)
+        echo "Validation Passed without issues." >> "$FAKE_LOG"
+        echo '{"criticalPc":"maybe","criticalConsole":null}' > "$json" ;;
     slow-json)
         printf '{"levelPc":"Info","levelConsole":"Info","criticalPc":true,' > "$json"
         sleep 2

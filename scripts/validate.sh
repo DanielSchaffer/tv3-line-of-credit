@@ -46,11 +46,34 @@ GAME_DIR=$(find_game_dir) || die "game program not found; set TF3_DIR to the gam
 BIN="$GAME_DIR/$BIN_NAME"
 LOG="$(dirname "$AREA")/crash_dump/stdout.txt"
 
-# Running game programs: "<pid> <command line>" lines whose command starts with, or whose path ends in, TransportFever3.
+# Does a command line ("args" from ps) run the game program? Yes when it is the bare name or "./name" (what Steam
+# shows), or a path that ends in "/name", is an existing executable file, and is followed by nothing or a space.
+# That covers an absolute path with spaces, and rejects "vim /x/name" and "bash -c ./name": their "path" does not exist.
+is_game_command() {
+    local a=$1 n=$2 rest acc=""
+    case "$a" in "$n"|"$n "*|"./$n"|"./$n "*) return 0 ;; esac
+    rest=$a
+    while [[ "$rest" == *"/$n"* ]]; do
+        acc="$acc${rest%%"/$n"*}/$n"
+        rest=${rest#*"/$n"}
+        case "$rest" in
+            ""|" "*) [ -f "$acc" ] && [ -x "$acc" ] && return 0 ;;
+        esac
+    done
+    return 1
+}
+# Running game programs, as "<pid> <command line>" lines.
 running_games() {
-    ps -axo pid=,args= | NAME=$(basename "$BIN") awk -v me="$$" '
-        { pid = $1; sub(/^ *[0-9]+ +/, ""); n = ENVIRON["NAME"]
-          if (pid != me && (index($0, n " ") == 1 || $0 == n || index($0, "/" n " ") || substr($0, length($0) - length(n)) == "/" n)) print pid, $0 }'
+    local name line pid args
+    name=$(basename "$BIN")
+    while IFS= read -r line; do
+        line=${line#"${line%%[![:space:]]*}"}
+        pid=${line%% *}
+        args=${line#* }
+        [ "$pid" = "$$" ] && continue
+        is_game_command "$args" "$name" && echo "$pid $args"
+    done < <(ps -axww -o pid=,args=)
+    return 0
 }
 RUNNING=$(running_games)
 if [ -n "$RUNNING" ]; then
@@ -63,12 +86,16 @@ fi
 BACKUP_DIR=${TF3_VALIDATE_BACKUP_DIR:-$(git -C "$HERE" worktree list --porcelain | sed -n '1s/^worktree //p')/.validate-logs}
 if [ -s "$LOG" ]; then
     mkdir -p "$BACKUP_DIR" || die "cannot create $BACKUP_DIR"
-    COPY="$BACKUP_DIR/stdout-$(date +%Y%m%d-%H%M%S).txt"
-    cp -p "$LOG" "$COPY" || die "cannot copy $LOG to $COPY"
+    STAMP=$(date +%Y%m%d-%H%M%S)
+    COPY="$BACKUP_DIR/stdout-$STAMP.txt"
+    n=1
+    while [ -e "$COPY" ]; do n=$((n + 1)); COPY="$BACKUP_DIR/stdout-$STAMP-$(printf %02d "$n").txt"; done  # never overwrite a copy
+    cp -p -- "$LOG" "$COPY" || die "cannot copy $LOG to $COPY"
     echo "copied the current game log to $COPY"
-    # keep only the newest $KEEP copies this script made (names sort by time)
+    # keep only the newest $KEEP copies this script made (names sort by time, then by suffix)
     i=0
-    for f in $(ls -1 "$BACKUP_DIR" | grep -E '^stdout-[0-9]{8}-[0-9]{6}[.]txt$' | sort -r); do
+    for f in $(ls -1 "$BACKUP_DIR" | grep -E '^stdout-[0-9]{8}-[0-9]{6}(-[0-9]{2})?[.]txt$' | sed 's/[.]txt$//' | sort -r); do
+        f="$f.txt"
         i=$((i + 1))
         [ "$i" -gt "$KEEP" ] && rm -f "$BACKUP_DIR/$f"
     done
@@ -118,8 +145,8 @@ json_complete() {
 }
 log_result() {  # prints passed|failed when the log, written after we started, has a result line
     [ "$LOG" -nt "$MARK" ] || return 1
-    if grep -qi 'Validation Passed' "$LOG"; then echo passed
-    elif grep -qi 'Validation Failed' "$LOG"; then echo failed
+    if grep -qi 'Validation Failed' "$LOG"; then echo failed      # a failure wins over a pass
+    elif grep -qi 'Validation Passed' "$LOG"; then echo passed
     else return 1; fi
 }
 
@@ -129,8 +156,10 @@ while [ "$waited" -lt "$max" ]; do
     if json_complete; then
         size=$(wc -c < "$JSON" | tr -d ' ')
         if [ "$size" = "$LAST_SIZE" ]; then
-            if grep -Eq '"critical(Pc|Console)"[[:space:]]*:[[:space:]]*true' "$JSON"; then RESULT=failed; else RESULT=passed; fi
-            SOURCE="report"; break
+            # failed if either flag is true or the log says so; passed only if both flags are false; else keep waiting
+            if grep -Eq '"critical(Pc|Console)"[[:space:]]*:[[:space:]]*true' "$JSON" || [ "$(log_result)" = failed ]; then RESULT=failed
+            elif grep -Eq '"criticalPc"[[:space:]]*:[[:space:]]*false' "$JSON" && grep -Eq '"criticalConsole"[[:space:]]*:[[:space:]]*false' "$JSON"; then RESULT=passed; fi
+            if [ -n "$RESULT" ]; then SOURCE="report"; break; fi
         fi
         LAST_SIZE=$size
     fi
