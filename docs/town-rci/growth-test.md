@@ -21,7 +21,8 @@ The `.gs.lua` resource is registered the way the base `loan.gs.lua` is. Whether 
 | `DEVELOPMENT_OFF` | `true` | `true`: development off, mod drives growth. `false`: development on, extra DevelopAt calls added (comparison) |
 | `INTERVAL_DAYS` | `10` | Game days per cycle |
 | `BATCH_SIZE` | `5` | DevelopAt calls per cycle, taken in turn along the town's segments |
-| `TOWN_RADIUS` | `400` | Metres from the centre within which street segments count |
+| `NEAR_BUILDING_RADIUS` | `60` | A street segment within this many metres of one of the town's buildings is the town's own |
+| `TOWN_RADIUS` | `400` | Second measure (`radius-segments`): street segments within this many metres of the centre, to catch streets with no building yet |
 | `DEVELOP_STREETS`, `UPGRADE_BUILDINGS` | `false`, `true` | DevelopAt arguments |
 | `DRIVE_SIZE`, `SIZE_EVERY_N_CYCLES`, `SIZE_STEP`, `SIZE_MAX_GAIN` | `true`, `3`, `0.02`, `0.3` | Raise the town's size factors by 2 % on every third cycle (a size-only cycle, no DevelopAt calls), up to 30 % above the start |
 
@@ -29,7 +30,8 @@ The `.gs.lua` resource is registered the way the base `loan.gs.lua` is. Whether 
 
 - On start it records the town's size factors, turns development off if it was on, and then runs a cycle every `INTERVAL_DAYS`.
 - Turning `ENABLED` off, changing `TOWN_NAME` or setting `DEVELOPMENT_OFF` false turns development back on (only if the experiment turned it off) and sets the size factors back to the start values.
-- Segments are street edges whose midpoint lies within `TOWN_RADIUS` of the town centre, so a nearby town's streets can be counted too. The change between samples is what matters.
+- `segments` counts street edges near the town's own buildings and is where DevelopAt is triggered (their midpoints, in turn). `radius-segments` also counts a nearby town's streets, so only its change matters. The verdict counts growth in either as new streets.
+- An engine error is logged once as `TGTEST ERROR ...`, the experiment stops until the save is reloaded, and development and size are restored if the experiment had changed them. State is saved before each command so a failed run can be restored.
 - The sample is taken before a cycle's calls, so the effect of a cycle shows in the next line.
 - State is saved in the game script state: the town, the first sample, the call counts and whether the mod switched development off.
 

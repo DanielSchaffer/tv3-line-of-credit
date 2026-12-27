@@ -4,7 +4,7 @@ local growth = ug_require "/town_rci/growth.tl"
 local config = ug_require "/town_rci/growth_config.tl"
 
 local function sample(o)
-  local s = { cycle = 1, kind = "develop", date = "1 Jan 1900", segments = 40, buildings = 100, target = { 10, 5, 3 },
+  local s = { cycle = 1, kind = "develop", date = "1 Jan 1900", segments = 40, radiusSegments = 70, buildings = 100, target = { 10, 5, 3 },
     built = { 8, 5, 3 }, size = { 1, 1, 1 }, developmentActive = false, developCalls = 0, sizeCalls = 0 }
   for k, v in pairs(o or {}) do s[k] = v end
   return s
@@ -73,6 +73,7 @@ test("growth: verdict says YES only for buildings up with streets unchanged", fu
   ok(growth.verdict(first, sample({ buildings = 104, developCalls = 10 })):find("^YES"))
   ok(growth.verdict(first, sample({ buildings = 104, segments = 43, developCalls = 10 })):find("^MIXED"))
   ok(growth.verdict(first, sample({ segments = 43, developCalls = 10 })):find("^NO: street"))
+  ok(growth.verdict(first, sample({ buildings = 104, radiusSegments = 72, developCalls = 10 })):find("^MIXED"))
   ok(growth.verdict(first, sample({ developCalls = 10 })):find("^NO GROWTH"))
   ok(growth.verdict(first, sample({ buildings = 104 })):find("^NO DATA"))
 end)
@@ -80,7 +81,7 @@ end)
 test("growth: log lines carry the one prefix, the date and the numbers", function()
   local line = growth.sampleLine(sample({ cycle = 4, kind = "size", developCalls = 15, sizeCalls = 1 }))
   eq(line:sub(1, #growth.PREFIX + 1), "TGTEST ")
-  ok(line:find("1 Jan 1900", 1, true)); ok(line:find("segments=40", 1, true)); ok(line:find("buildings=100", 1, true))
+  ok(line:find("1 Jan 1900", 1, true)); ok(line:find("segments=40 radius-segments=70", 1, true)); ok(line:find("buildings=100", 1, true))
   ok(line:find("target(RCI)=10/5/3", 1, true)); ok(line:find("built(RCI)=8/5/3", 1, true))
   ok(line:find("calls(develop=15 size=1)", 1, true))
   local summary = growth.summaryLine(sample(), sample({ buildings = 104, developCalls = 10 }))

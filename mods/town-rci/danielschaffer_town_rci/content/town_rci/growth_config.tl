@@ -17,7 +17,11 @@ local M : TownGrowthTestConfig = {
   -- Trigger points per cycle, taken in turn along the town's street segments.
   BATCH_SIZE = 5,
 
-  -- Street segments within this many metres of the town centre count as the town's streets.
+  -- A street segment within this many metres of one of the town's own buildings counts as the town's street.
+  NEAR_BUILDING_RADIUS = 60,
+
+  -- Second measure, for streets that have no building yet: segments within this many metres of the town centre.
+  -- A nearby town's streets can be counted too, so only its change over time matters.
   TOWN_RADIUS = 400,
 
   -- Arguments of makeTownDevelopAtCmd(position, developStreets, upgradeBuildings).

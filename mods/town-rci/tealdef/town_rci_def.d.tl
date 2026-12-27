@@ -29,6 +29,7 @@ global record TownGrowthTestConfig
 	INTERVAL_DAYS : number
 	BATCH_SIZE : integer
 	TOWN_RADIUS : number
+	NEAR_BUILDING_RADIUS : number
 	DEVELOP_STREETS : boolean
 	UPGRADE_BUILDINGS : boolean
 	DRIVE_SIZE : boolean
@@ -43,6 +44,7 @@ global record TownGrowthTest
 		kind : string
 		date : string
 		segments : integer
+		radiusSegments : integer
 		buildings : integer
 		target : {integer}
 		built : {integer}

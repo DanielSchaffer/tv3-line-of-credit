@@ -33,7 +33,7 @@ end
 -- Each factor grows by `step`, capped at start * (1 + maxGain). Returns the new factors and whether any changed.
 function M.nextSizeFactors(current : {number}, start : {number}, step : number, maxGain : number) : {number}, boolean
   local out : {number} = {}
-  local changed = false
+  local changed: boolean = false
   for i = 1, #current do
     local cap = start[i] * (1 + maxGain)
     local grown = math.min(current[i] * (1 + step), cap)
@@ -51,14 +51,14 @@ end
 -- One log line per cycle.
 function M.sampleLine(s : TownGrowthTest.Sample) : string
   return string.format(
-    "%s %s cycle=%d kind=%s dev=%s segments=%d buildings=%d target(RCI)=%s built(RCI)=%s size=%.3f/%.3f/%.3f calls(develop=%d size=%d)",
-    M.PREFIX, s.date, s.cycle, s.kind, tostring(s.developmentActive), s.segments, s.buildings,
+    "%s %s cycle=%d kind=%s dev=%s segments=%d radius-segments=%d buildings=%d target(RCI)=%s built(RCI)=%s size=%.3f/%.3f/%.3f calls(develop=%d size=%d)",
+    M.PREFIX, s.date, s.cycle, s.kind, tostring(s.developmentActive), s.segments, s.radiusSegments, s.buildings,
     triple(s.target), triple(s.built), s.size[1] or 0, s.size[2] or 0, s.size[3] or 0, s.developCalls, s.sizeCalls)
 end
 
 -- The answer in one phrase, from the first and the latest sample.
 function M.verdict(first : TownGrowthTest.Sample, last : TownGrowthTest.Sample) : string
-  local segments = last.segments - first.segments
+  local segments = math.max(last.segments - first.segments, last.radiusSegments - first.radiusSegments)
   local buildings = last.buildings - first.buildings
   if last.developCalls == 0 then return "NO DATA YET: no DevelopAt calls made" end
   if buildings > 0 and segments <= 0 then return "YES: buildings grew with no new street segments" end
@@ -71,8 +71,8 @@ end
 function M.summaryLine(first : TownGrowthTest.Sample, last : TownGrowthTest.Sample) : string
   local function d(a : integer, b : integer) : string return string.format("%d -> %d (%+d)", a, b, b - a) end
   return string.format(
-    "%s SUMMARY %s to %s: segments %s, buildings %s, target(RCI) %s -> %s, built(RCI) %s -> %s, calls(develop=%d size=%d) => %s",
-    M.PREFIX, first.date, last.date, d(first.segments, last.segments), d(first.buildings, last.buildings),
+    "%s SUMMARY %s to %s: segments %s, radius-segments %s, buildings %s, target(RCI) %s -> %s, built(RCI) %s -> %s, calls(develop=%d size=%d) => %s",
+    M.PREFIX, first.date, last.date, d(first.segments, last.segments), d(first.radiusSegments, last.radiusSegments), d(first.buildings, last.buildings),
     triple(first.target), triple(last.target), triple(first.built), triple(last.built),
     last.developCalls, last.sizeCalls, M.verdict(first, last))
 end
