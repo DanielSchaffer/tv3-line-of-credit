@@ -259,6 +259,7 @@ global record TownRciBars
 	steps : function(target : integer, built : integer) : integer
 	allSteps : function(targets : {integer}, built : {integer}) : {integer}
 	split : function(steps : integer) : {integer}
+	cells : function(steps : integer) : {string}
 	sameView : function(a : TownRciDemand.Result, b : TownRciDemand.Result) : boolean
 	tooltip : function(targets : {integer}, built : {integer}, names : {string}, other : {integer}) : string
 end

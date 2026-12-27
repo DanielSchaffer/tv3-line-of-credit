@@ -55,20 +55,20 @@ local TownRciHudIcon = react.RegisterRecipe("TownRciHudIcon", function(params : 
   if current == nil then return original end
 
   react.setMouseTransparent(true)
-  -- One column per land use: [gap][fill up] line [fill down][gap], so every column has the same height and the line sits
-  -- at the same place. Heights are style classes per step (town_label.css.lua); zero-height parts are left out.
+  -- One column per land use, made of 2 * STEPS + 1 fixed-size cells (bars.cells): STEPS above the line, the line, STEPS
+  -- below. Every column has the same cells at the same sizes whatever the value; a filled cell only gets a colour class
+  -- (town_label.css.lua), so the line is at one height in all columns and nothing is resized.
   local columns : {TreeNodeId} = {}
   local steps = bars.allSteps(current.target, current.built)
   for landUse, n in ipairs(steps) do
     local key = demand.LAND_USES[landUse]:lower()
-    local parts = bars.split(n)
-    local up, down = parts[1], parts[2]
     local children : {TreeNodeId} = {}
-    if bars.STEPS - up > 0 then children[#children + 1] = builtin.Component{ meta = { class = "rci-gap, rci-h" .. tostring(bars.STEPS - up) } } end
-    if up > 0 then children[#children + 1] = builtin.Component{ meta = { class = "rci-fill, rci-fill-" .. key .. ", rci-h" .. tostring(up) } } end
-    children[#children + 1] = builtin.Component{ meta = { class = "rci-axis, rci-axis-" .. key } }
-    if down > 0 then children[#children + 1] = builtin.Component{ meta = { class = "rci-fill, rci-fill-" .. key .. ", rci-h" .. tostring(down) } } end
-    if bars.STEPS - down > 0 then children[#children + 1] = builtin.Component{ meta = { class = "rci-gap, rci-h" .. tostring(bars.STEPS - down) } } end
+    for _, kind in ipairs(bars.cells(n)) do
+      local class = "rci-cell"
+      if kind == "axis" then class = "rci-axis, rci-axis-" .. key
+      elseif kind == "on" then class = "rci-cell, rci-on-" .. key end
+      children[#children + 1] = builtin.Component{ meta = { class = class } }
+    end
     columns[landUse] = builtin.BoxLayout{
       orientation = builtin.type.Orientation.Vertical,
       children = children,

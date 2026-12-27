@@ -62,13 +62,6 @@ function data()
     })
   end
 
-  -- A nearly flat 9-slice (1 px corners) so a thin bar is not distorted.
-  local flatSurface = {
-    fileName = "::/gui/builtin/button/default_surface.tga",
-    horizontal = { 0, 1, 29, 30 },
-    vertical = { 0, 1, 29, 30 },
-  }
-
   -- Same surface and colour as the town label, centred under it.
   a("R::TownRciHudIcon R::Component!rci-tab", {
     gravity = { 0.5, 0 },
@@ -86,27 +79,26 @@ function data()
     innerSpacing = { 4, 0 },
   })
 
-  -- Bars: every part of a column is BAR_WIDTH wide; heights come from one class per step (bars.STEPS, bars.STEP_PX).
+  -- Bars: every column is 2 * bars.STEPS + 1 cells of the same size (script: bars.cells), so the geometry is the same
+  -- for every value; a cell only changes colour. Plain backgroundColor, no image: the base game draws its 1 px
+  -- separators the same way (content_card.css.lua, R::Component with size and backgroundColor), and a 9-slice image has
+  -- rounded edges and a minimum size of its own.
   local barWidth = bars.BAR_WIDTH
   a("R::TownRciHudIcon BoxLayout!rci-bar", {
     innerSpacing = { 0, 0 },
+    padding = { 0, 0, 0, 0 },
   })
-  for n = 1, bars.STEPS do
-    a("R::TownRciHudIcon R::Component!rci-h" .. n, {
-      size = { barWidth, n * bars.STEP_PX },
-    })
-  end
+  a("R::TownRciHudIcon R::Component!rci-cell", {
+    size = { barWidth, bars.STEP_PX },
+    backgroundColor = colorDefault.Invisible,
+  })
   -- Middle line: in the land-use colour, so R, C and I can be told apart where a bar is empty.
   a("R::TownRciHudIcon R::Component!rci-axis", {
     size = { barWidth, bars.AXIS_PX },
-    backgroundImage1 = flatSurface,
-  })
-  a("R::TownRciHudIcon R::Component!rci-fill", {
-    backgroundImage1 = flatSurface,
   })
   for key, color in pairs(colors) do
-    a("R::TownRciHudIcon R::Component!rci-fill!rci-fill-" .. key, { backgroundColor1 = color })
-    a("R::TownRciHudIcon R::Component!rci-axis!rci-axis-" .. key, { backgroundColor1 = color })
+    a("R::TownRciHudIcon R::Component!rci-cell!rci-on-" .. key, { backgroundColor = color })
+    a("R::TownRciHudIcon R::Component!rci-axis!rci-axis-" .. key, { backgroundColor = color })
   end
 
   -- Hidden at the same zoom level as the town population.
