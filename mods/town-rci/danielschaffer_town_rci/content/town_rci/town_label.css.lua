@@ -1,6 +1,7 @@
 local ssu = require "::/gui/main/stylesheetutil.lua"
 local color_util = require "::/gui/main/color_util.tl"
 local layout = require "danielschaffer_town_rci::/town_rci/label_layout.tl"
+local bars = require "danielschaffer_town_rci::/town_rci/bars.tl"
 
 function data()
   local result = {}
@@ -10,12 +11,11 @@ function data()
   local colorDefault = api.gui.genericRep.get(api.gui.genericRep.find("::/gui/main/default_colors.gres")).data
   local transparency = api.gui.genericRep.get(api.gui.genericRep.find("::/gui/main/transparency.gres")).data
 
-  local white = { 1, 1, 1, 1 }
-  -- Dark pill backgrounds (white text stays readable): residential green, commercial blue, industrial amber.
+  -- Bar colours, bright, because they sit directly on the dark label: residential green, commercial blue, industrial orange.
   local colors = {
-    r = { 0.13, 0.45, 0.20, 1 },
-    c = { 0.12, 0.35, 0.68, 1 },
-    i = { 0.65, 0.38, 0.06, 1 },
+    r = { 0.20, 0.70, 0.30, 1 },
+    c = { 0.25, 0.55, 0.95, 1 },
+    i = { 0.95, 0.55, 0.10, 1 },
   }
 
   -- The base rules for the label's contents are keyed on "R::TownHudIcon". The original recipe now runs
@@ -62,6 +62,13 @@ function data()
     })
   end
 
+  -- A nearly flat 9-slice (1 px corners) so a 2 px high bar is not distorted.
+  local flatSurface = {
+    fileName = "::/gui/builtin/button/default_surface.tga",
+    horizontal = { 0, 1, 29, 30 },
+    vertical = { 0, 1, 29, 30 },
+  }
+
   -- Same surface and colour as the town label, centred under it.
   a("R::TownRciHudIcon R::Component!rci-tab", {
     gravity = { 0.5, 0 },
@@ -76,30 +83,30 @@ function data()
   })
 
   a("R::TownRciHudIcon BoxLayout!rci-row", {
-    innerSpacing = { 3, 0 },
+    innerSpacing = { 4, 0 },
   })
 
-  a("R::TownRciHudIcon TextView!rci-pill", {
-    color = white,
-    fontWeight = "Bold",
-    size = { layout.PILL_HEIGHT, layout.PILL_HEIGHT },
-    textAlignment = { 0.5, 0.5 },
-    backgroundImage1 = {
-      fileName = "::/gui/builtin/button/default_surface.tga",
-      horizontal = { 0, 9, 21, 30 },
-      vertical = { 0, 9, 21, 30 },
-    },
+  -- Bars: every part of a column is BAR_WIDTH wide; heights come from one class per step (bars.STEPS, bars.STEP_PX).
+  local barWidth = 10
+  a("R::TownRciHudIcon BoxLayout!rci-bar", {
+    innerSpacing = { 0, 0 },
   })
-
-  -- One width per text length (label_layout.pillWidth), so three digits or a minus sign are not clipped.
-  for chars = 1, layout.PILL_MAX_CHARS do
-    a("R::TownRciHudIcon TextView!rci-pill!rci-pill-w" .. chars, {
-      size = { layout.pillWidth(string.rep("0", chars)), layout.PILL_HEIGHT },
+  for n = 1, bars.STEPS do
+    a("R::TownRciHudIcon R::Component!rci-h" .. n, {
+      size = { barWidth, n * bars.STEP_PX },
     })
   end
-
+  -- Middle line: dim white, so it reads on the dark label and stays visible where a bar is empty.
+  a("R::TownRciHudIcon R::Component!rci-axis", {
+    size = { barWidth, 1 },
+    backgroundImage1 = flatSurface,
+    backgroundColor1 = { 1, 1, 1, 0.55 },
+  })
+  a("R::TownRciHudIcon R::Component!rci-fill", {
+    backgroundImage1 = flatSurface,
+  })
   for key, color in pairs(colors) do
-    a("R::TownRciHudIcon TextView!rci-pill-" .. key, { backgroundColor1 = color })
+    a("R::TownRciHudIcon R::Component!rci-fill!rci-fill-" .. key, { backgroundColor1 = color })
   end
 
   -- Hidden at the same zoom level as the town population.

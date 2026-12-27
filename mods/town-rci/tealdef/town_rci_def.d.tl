@@ -9,8 +9,9 @@ end
 
 global record TownRciDemand
 	record Result
-		main : {integer}
 		other : {integer}
+		target : {integer}
+		built : {integer}
 	end
 
 	LAND_USES : {string}
@@ -18,7 +19,6 @@ global record TownRciDemand
 	totals : function({{integer}}) : {integer}
 	demand : function({{integer}}, {{integer}}) : {integer}
 	select : function(mode : string, compare : boolean, builtPerType : {{integer}}, getWeighted : function() : {{integer}}, getUnweighted : function() : {{integer}}) : TownRciDemand.Result
-	texts : function(demand : {integer}, other : {integer}) : {string}
 end
 
 global record TownRciLabelLayout
@@ -26,12 +26,6 @@ global record TownRciLabelLayout
 	GROWTH_BAR_SPACE : integer
 	SUFFIX_GROWTH_BAR : string
 	SUFFIX_NO_GROWTH_BAR : string
-	PILL_HEIGHT : integer
-	PILL_PADDING : integer
-	PILL_CHAR_WIDTH : integer
-	PILL_MAX_CHARS : integer
-	pillWidth : function(text : string) : integer
-	pillWidthClass : function(text : string) : string
 	tabOverlap : function(developmentActive : boolean) : integer
 	suffix : function(developmentActive : boolean) : string
 end
@@ -252,4 +246,17 @@ global record TownMeasureLogic
 	line : function(s : TownMeasureSample) : string
 	traceLine : function(t : TownTraceSample) : string
 	problem : function(text : string) : string
+end
+
+global record TownRciBars
+	FULL_AT_FRACTION : number
+	MET_BELOW_CAPACITY : integer
+	STEPS : integer
+	STEP_PX : integer
+	fraction : function(target : integer, built : integer) : number
+	steps : function(target : integer, built : integer) : integer
+	allSteps : function(targets : {integer}, built : {integer}) : {integer}
+	split : function(steps : integer) : {integer}
+	sameView : function(a : TownRciDemand.Result, b : TownRciDemand.Result) : boolean
+	tooltip : function(targets : {integer}, built : {integer}, names : {string}, other : {integer}) : string
 end

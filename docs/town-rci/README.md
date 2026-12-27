@@ -1,11 +1,13 @@
 # Town RCI Display: engine integration
 
-Adds a row of three pills under each town's floating label: residential (green), commercial (blue) and industrial (amber), each showing only its value, in bold white. Package: [`mods/town-rci/`](../../mods/town-rci/), `modId` `danielschaffer_town_rci`. The pills are read-only; the town growth control below changes town development when its option is on. API facts and their evidence tags: [`../api/towns.md`](../api/towns.md).
+Adds a small bar graph under each town's floating label: three bars side by side, residential (green), commercial (blue) and industrial (orange), growing from a horizontal middle line. A bar goes up when the town's target is above built capacity, down when built is above target, and is empty when demand is met. Exact numbers are in a tooltip on the tab (see Limits). Package: [`mods/town-rci/`](../../mods/town-rci/), `modId` `danielschaffer_town_rci`. The bars are read-only; the town growth control below changes town development when its option is on. API facts and their evidence tags: [`../api/towns.md`](../api/towns.md).
 
 ## How it works
 
 - `town_label.res.lua` registers a `react-replacement-config`. Its `doReplace` replaces `TownHudIcon` with `TownRciHudIcon`.
-- `TownRciHudIcon` calls the original recipe with the same arguments, then stacks a container (the tab, a `Component` wrapping a `BoxLayout`) below it in a vertical wrapper. The tab has the label's surface and colour, is centred, and holds the three `TextView` pills. The wrapper's negative `innerSpacing` pulls the tab up under the label's bottom edge, so the surface image's rounded top corners are hidden and only the bottom corners show. The label is 3 px shorter when the town's development is off (no growth bar), so the overlap is 6 px with development on and 3 px with it off (`label_layout.tl`, pure and tested; the recipe picks a style class from `town.developmentActive`, read guarded in a 5 s timer state of its own so a change re-renders the tab, and the css sets the matching `innerSpacing` and spacer height). `town_label.css.lua` holds the styles and hides the tab at the zoomed-out level. If the capacity calls fail it returns the original unchanged.
+- `TownRciHudIcon` calls the original recipe with the same arguments, then stacks a container (the tab, a `Component` wrapping a `BoxLayout`) below it in a vertical wrapper. The tab has the label's surface and colour, is centred, and holds the three bar columns. The wrapper's negative `innerSpacing` pulls the tab up under the label's bottom edge, so the surface image's rounded top corners are hidden and only the bottom corners show. The label is 3 px shorter when the town's development is off (no growth bar), so the overlap is 6 px with development on and 3 px with it off (`label_layout.tl`, pure and tested; the recipe picks a style class from `town.developmentActive`, read guarded in a 5 s timer state of its own so a change re-renders the tab, and the css sets the matching `innerSpacing` and spacer height). `town_label.css.lua` holds the styles and hides the tab at the zoomed-out level. If the capacity calls fail it returns the original unchanged.
+- Bars (`bars.tl`, pure and tested): height = (target - built) / built, full at `FULL_AT_FRACTION` (20 %) either way, in `STEPS` (8) steps of `STEP_PX` (2 px) per direction. A gap below `MET_BELOW_CAPACITY` (5, an assumed size of one small building, to tune in game) counts as met; with nothing built, any real gap is full height; a real gap shows at least one step. Each column is a vertical box `[gap][fill up] line [fill down][gap]`; heights are `rci-h1..rci-h8` style classes (one set of classes, no per-frame styling), and zero-height parts are left out. The 1 px middle line is drawn per column. Fills are a `Component` with `default_surface.tga` as a nearly flat 9-slice (1 px corners), tinted by the land-use colour. No chart component is used: `Chart` in the game's declarations is a data-series widget with its own tooltips, heavier than a few styled components.
+- The target comes from one place: `readDemand` in `town_label.script.tl` (via `demand.select`), which returns the target and built totals; the bars and the tooltip both use them.
 - Demand per land use = target capacity minus built capacity, each summed over the four levels (`demand.tl`). A negative value means built above target. It is the gap between allotted and built capacity, not market demand.
 - The values are recomputed every `REFRESH_SECONDS` (5) per label, not every frame. The label's own 0.5 s refresh is unchanged.
 
@@ -14,19 +16,20 @@ Adds a row of three pills under each town's floating label: residential (green),
 | Constant | Default | Meaning |
 |----------|---------|---------|
 | `TARGET_MODE` | `"weighted"` | `"weighted"` or `"unweighted"` target |
-| `DEBUG_COMPARE` | `false` | `true` makes each pill read `<demand>/<demand against the other target>`; only then is the second target computed (`demand.select`) |
+| `DEBUG_COMPARE` | `false` | `true` adds the gap against the other target to each tooltip line; only then is the second target computed (`demand.select`) |
 | `REFRESH_SECONDS` | `5` | Seconds between recomputations per town label |
 
 ## Layout and tests
 
-`content/town_rci/`: `config.tl` and `demand.tl` are pure (no engine globals and no `require`, checked by `purity_spec.lua`, which also checks that every module load uses a `.lua`/`.tl` path to a file that exists); `town_label.script.tl` is the only engine-facing script. `town_label.res.lua` (the resource) and `town_label.css.lua` (the styles) stay Lua: the game reads those as `data()` files. Types are in `mods/town-rci/tealdef/town_rci_def.d.tl`. `tools/test.sh lua5.2` runs the specs (also `lua5.1`, `luajit`); `tools/typecheck.sh` type-checks. See [../api/teal.md](../api/teal.md).
+`content/town_rci/`: `config.tl`, `demand.tl`, `bars.tl` and `label_layout.tl` are pure (no engine globals and no `require`, checked by `purity_spec.lua`, which also checks that every module load uses a `.lua`/`.tl` path to a file that exists); `town_label.script.tl` is the only engine-facing script. `town_label.res.lua` (the resource) and `town_label.css.lua` (the styles) stay Lua: the game reads those as `data()` files. Types are in `mods/town-rci/tealdef/town_rci_def.d.tl`. `tools/test.sh lua5.2` runs the specs (also `lua5.1`, `luajit`); `tools/typecheck.sh` type-checks. See [../api/teal.md](../api/teal.md).
 
 ## Limits
 
 - Only one mod can replace `TownHudIcon`; the last by `order` wins.
 - Tested in game (2026-12-27): the game loads `config.tl`, `demand.tl` and `town_label.script.tl` directly. Not covered: type-error behaviour in game.
-- Pill width: 20 px tall; the width comes from the text length (`label_layout.pillWidth`: at least 20, else 6 + 8 px per character, up to 12), applied as one `rci-pill-w<n>` class per length. Bold digits are about 8 px wide (read from the screenshot, not measured). A fixed 20 px width clipped 3 digits in game (2026-12-27); the new widths are not yet looked at in game. The game's styling has no known minimum-width property (searched the docs; the game's `.css.lua` sources were not on disk), so widths are fixed per length rather than min width plus padding.
-- Tested in game: the replacement loads, the tab and pills render and scale with zoom and hide when zoomed out, the capacity calls return values, and weighted and unweighted agreed in three towns.
+- Tooltip: set as `meta.tooltip` on the tab (`Meta.tooltip` exists in the game's declarations; files-only). The label recipe calls `setMouseTransparent(true)`, so the tooltip may not appear on hover; not yet tried in game. If it does not, the exact numbers are not shown anywhere.
+- Bar sizes (10 px wide, up to 16 px up and 16 px down), colours and the 1 px line are not yet looked at in game. A zero-height `Component` is avoided by leaving those parts out (not tested whether it would work).
+- Tested in game: the replacement loads, the tab renders and scale with zoom and hide when zoomed out, the capacity calls return values, and weighted and unweighted agreed in three towns.
 - Not tested in game: whether the targets ever differ, which target matches built capacity, and the cost with many towns.
 
 # Town growth control
@@ -63,7 +66,7 @@ A town is visited at most every `VISIT_DAYS` (a step every `STEP_DAYS` visits at
 
 **Calls that add nothing.** Per town, in the script state (`TownControlEntry`): `calls`, `added` (buildings those calls added, from the building count at the next visit), `empty` (calls that added none), `streak` (visits in a row that made calls or found no road and added nothing; reset by a building) and `noRoad` (visits that wanted a building and found no road). A later "needs more road" alert can read `streak`.
 
-**Log.** Every `LOG_DAYS` per town: date, name, experience, level, growth factor, the mod's target, built, the engine's own target (for comparison with the pills), buildings, calls, added, empty, streak, speed. `just log` shows warnings and errors only; the lines are in the game's log file.
+**Log.** Every `LOG_DAYS` per town: date, name, experience, level, growth factor, the mod's target, built, the engine's own target (for comparison with the bars), buildings, calls, added, empty, streak, speed. `just log` shows warnings and errors only; the lines are in the game's log file.
 
 ## Limits
 
@@ -72,7 +75,7 @@ A town is visited at most every `VISIT_DAYS` (a step every `STEP_DAYS` visits at
 - Never tested in game: everything above except what the experiment showed (see [`../api/towns.md`](../api/towns.md)). The event subscription, the experience pass-on, the option, the units of built capacity against the target, and the cost with many towns are **LIVE**.
 - The copied constants and lines are checked against the installed base files by `tests/vanilla_match_spec.lua` (skipped in CI and without the game).
 - When the player turns the option off, towns resume vanilla growth from their stored size: the first base step catches up all the growth the mod's target had made, and sends size updates (which add streets). The mod never writes the size itself.
-- Building type, zoning and the pills are untouched; a controlled town's pills compare built capacity with the engine's own target, which follows what is built.
+- Building type, zoning and the bars are untouched; a controlled town's bars compare built capacity with the engine's own target, which follows what is built.
 
 ## Growth measuring (TGMEAS)
 
