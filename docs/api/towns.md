@@ -62,3 +62,14 @@ All **files** (the `town.gs` script `towns.script.tl`, `town_growth_metadata.tl`
 - `RatingLevel` has six steps in 1/6 intervals: `VeryPoor`, `Poor`, `Mediocre`, `Good`, `VeryGood`, `Excellent`. The in-game growth names are Stagnant to Growing Lightning Fast.
 - A construction can give its closest town a bonus through `metadata.town_growth = { xpIncrease, trafficRatingIncrease, reputationRecoveryBoost }`. The town script sums them over the constructions that carry the metadata and refreshes the sums every 20 updates (`towns.script.tl`, `UpdateIntervalCheckConstructionBoni`).
 - The base `TownUtil.getTownCapacityUsages` wraps the `getTownCapacityUsage` call (table above) per land use as `residential`, `commercial`, `industrial`.
+
+## Town development and growth commands
+
+All **files** (`api/cmd.d.tl`, `api/engine.d.tl`, `game_mechanics/towns/town_growth.script.tl`); not tested in game. The experiment that tests them is in [`../town-rci/growth-test.md`](../town-rci/growth-test.md).
+
+- `api.cmd.makeTownSetDevelopmentActiveCmd(townEntity, active)` sets `TOWN.developmentActive`.
+- `api.cmd.makeTownDevelopAtCmd(position : Vec2f, developStreets, upgradeBuildings)` triggers development at a world position. Its radius, and whether it does anything while `developmentActive` is false, are unknown (**LIVE**).
+- `api.cmd.makeTownUpdateSizeCmd(townEntity, sizeFactors, updateAllBuildings)` sets `TOWN.sizeFactors`. The target capacity is `initialLandUseCapacities * sizeFactors`. Whether the command also runs the town developer (and so can add streets) is unknown (**LIVE**). The base script's own comment says it calls the town developer even when the sizes are unchanged.
+- What the base growth script (`town_growth.script.tl`) does for a town whose `developmentActive` is false: `addExperience` returns at once, so no XP accumulates; the town is left out of the periodic list, so `makeTownUpdateSizeCmd` is never sent and the target capacity stays where it was. With development on, each town is processed about every 120 updates: sizes rise when `floor(initial total * XP factor)` exceeds the current total (split over R, C and I by usage), and otherwise the same sizes are sent again.
+- The script API has no component that maps a town to its street segments: there is no `PARCEL` component type (a parcel's `streetSegment` field is not reachable), and `BaseEdge` carries no town. A town's streets can be approximated by edges near the town centre. The centre comes from `entity_util.getPosition(town)` (the town's `BOUNDING_VOLUME`), as `town_util.getTownsToPositions` does.
+- `api.engine.system.townBuildingSystem.getTown2BuildingMap()[town]` lists a town's building entities.
