@@ -21,7 +21,7 @@ unlink mod="town-rci":
     @scripts/staging.sh unlink {{quote(mod)}}
 
 # Type check and tests (never starts the game); `just check lua5.4` to use another Lua
-check lua="lua5.2":
+check lua="":
     @tools/check.sh {{quote(lua)}}
 
 # Our mods' errors and warnings, with stack traces, from the game's latest log (crash_dump/stdout.txt)

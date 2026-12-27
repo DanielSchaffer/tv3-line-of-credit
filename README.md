@@ -71,7 +71,7 @@ tools/test.sh lua5.2       # generates Lua from the .tl files, then runs both mo
 tools/typecheck.sh         # type-checks against the installed game (set TF3_DIR if it is not in a default Steam folder)
 ```
 
-`just check` runs the type check and the tests together (`just check lua5.4` names another interpreter) and never starts the game. It stops with a message if `tl` (`tools/setup-tl.sh`) or Lua 5.2 is missing.
+`just check` runs the type check and the tests together and never starts the game. It prefers Lua 5.2 (the game's and CI's version), falls back to 5.4 or 5.3 and says which ran (`just check <lua>` names one), and stops with a message if `tl` (`tools/setup-tl.sh`) or every Lua is missing.
 
 The specs run on Lua 5.2, the version the game embeds. Each prints one line per spec and exits non-zero if any spec fails. `TL_STUBS=1 tools/typecheck.sh` runs without the game against `ci/stubs`; it does not check engine calls.
 
