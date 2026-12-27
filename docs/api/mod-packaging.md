@@ -1,24 +1,47 @@
 # mod.json, params, and content layout
 
+Evidence: the wiki pages [Mod Definition](https://wiki.transportfever3.com/doku.php?id=modding:general:moddefinition), [Mod Parameters & Scripts](https://wiki.transportfever3.com/doku.php?id=modding:general:modscripts), [Resource Types & Structure](https://wiki.transportfever3.com/doku.php?id=modding:general:resourcetypes) and [Publish a mod](https://wiki.transportfever3.com/doku.php?id=modding:general:publishing), checked against the bundled mods in the game's `mods/release/` folder. Nothing here was tested by uploading a mod.
+
 ## `mod.json`
 
 Example: `mods/release/urbangames_no_costs/mod.json`
 
 | Field | Purpose |
 |-------|---------|
-| `modId` | Unique id (bundled mods often use `_1` suffix) |
-| `revision` | Bump on Mod Hub upload |
-| `preRunScript` / `postRunScript` / `runScript` | `{ "fileName": "<modId>::/mod.script@fn" }` or empty |
-| `params` | Player-configurable parameters |
-| `dependencies`, `incompatibilities`, `options`, `severityAdd` / `severityRemove` | Hub metadata |
+| `modId` | Unique id: only `a-z`, `0-9`, `_`. The wiki recommends `<author>_<modname>` and says there is no `_1`-style major-version suffix; the bundled mods show both forms (`urbangames_no_costs_1`, `urbangames_tycoon_1`, but `urbangames_campaign_mission_01`) |
+| `revision` | Integer; raise it for each published update |
+| `preRunScript` / `postRunScript` / `runScript` | `{ "fileName": "<modId>::/mod.script@fn" }` or `""` |
+| `params` | Player-configurable parameters (below) |
+| `severityAdd` / `severityRemove` | `None`, `Warning` or `Critical`: how risky adding or removing the mod is for a savegame. When unset: add `None`, remove `Warning` (wiki) |
+| `visible` | `false` hides the mod from the mod list (the campaign mission mods do this). Default `true` |
+| `cosmetic` | `true` keeps achievements available. Anything that changes the simulation is not cosmetic |
+| `dependencies`, `incompatibilities` | Lists of `{ mod = { modId, revisionMin?, revisionMax? }, modInfo = { displayName, url? }, loadBefore?, optional? }`; the wiki documents the dependency form, and bundled mods set both to `null` |
+| `options` | Present as `null` in every bundled `mod.json`; the wiki does not document it |
+
+The folder name has no functional meaning; keep it equal to `modId`. If several installed mods share an id, the game prefers the staging area, then the manual installation directory, then subscribed mods (wiki).
 
 ### Run hooks
 
-**`preRunFn`** — before load; `(captureParams, configDict, allModParams, baseConfig)`. Example: `baseConfig.noCosts = true` (`urbangames_no_costs/content/mod.script.tl`).
+A hook is referenced as `<modId>::/<file>@<functionKey>`, where `functionKey` is a key of the module the file returns. Base-game hooks run first, then mods in activation order.
 
-**`postRunFn`** — after resources (e.g. Tycoon `enforcedLevel`).
+**`preRunFn`** — before game and mod resources load; `(captureParams, configDict, allModParams, baseConfig)`. Example: `baseConfig.noCosts = true` (`urbangames_no_costs/content/mod.script.tl`). The wiki lists three parameters (`configDict`, `allModParams`, `baseConfig`) because it omits `captureParams`, the argument that the engine passes first to every referenced script function (wiki Resource Types page; the bundled `preRunFn` signature). Read from files, not tested in game.
 
-**`runFn`** — session hooks such as `addModifier("loadModel", …)` (`urbangames_vehicles_no_end_year`).
+**`runFn`** — called when the mod loads; the wiki gives `(configDict, allModParams)` after `captureParams`, and bundled mods declare fewer (`urbangames_vehicles_no_end_year`: `(captureParams, settings)`). It can register file filters and resource modifiers such as `addModifier("loadModel", …)` (`urbangames_vehicles_no_end_year`). The wiki recommends filtering and altering resources in `postRunFn` when possible.
+
+**`postRunFn`** — once after all resources are loaded; `(captureParams, configDict, allModParams, startGameVersion)`. The wiki lists the first three; the fourth, an integer, is in the `urbangames_tycoon` signature and its meaning is not documented. It can use `api.res.*` (e.g. Tycoon `enforcedLevel`).
+
+`configDict` holds the selected climate, economy and name list. `allModParams[getCurrentModId()]` holds this mod's parameters.
+
+### `params`
+
+Each entry has `key`, `name`, optional `tooltip`, `uiType` (`Button`, `Slider`, `ComboBox`, `IconButton` or `CheckBox`), `values` (strings, or file paths for `IconButton`), optional `numbers` (the values scripts receive; default 1, 2, 3, …) and optional `defaultIndex` (**0-based** in `mod.json`; script indices are 1-based).
+
+## Metadata and file rules
+
+- `_metadata/modinfo.json`: `name` (at most 32 characters), `summary` (at most 100), `description`, optional `localization`, `authors`, `tags`, `dependencies` (mod.io ids) and `url`. An optional `_metadata/description.html` replaces `description`; `0.png` is the grid image and further `N.png` files the gallery (1920×1080). An optional `strings.json` holds translations keyed by language.
+- File and folder names: lower-case `a-z`, `0-9`, `_` and `-` only, short, with path, name and extension under 100 characters; text files UTF-8 without BOM. `../` is not allowed in references (wiki).
+- References: `/path` is absolute in the current mod, `::/path` in the base game, `<modId>::/path` in another mod, and a bare `path` is relative to the current file.
+- Resources are identified by file ending, not folder: `.script.lua` / `.script.tl` (script resources), `.gs.lua` (game scripts), `.res.lua` (generic resources), `.css.lua`, `.con.lua` and so on. A `.lua` resource is a data file whose `data()` returns a table, and `functionKey` names a key of that table. A `.tl` script returns its module table directly.
 
 ## `_content.json`
 
@@ -26,7 +49,11 @@ Example: `mods/release/urbangames_no_costs/mod.json`
 { "archives": null, "files": ["mod.script.tl"] }
 ```
 
-Lists packaged files. Confirm whether Mod Hub regenerates it on upload.
+Every bundled mod ships one that lists its content files. The wiki's Mod Definition layout does not mention it. Whether the Mod Hub needs it or regenerates it on upload is **LIVE**.
+
+## Publishing
+
+Per the wiki: the official mod browser is hosted by mod.io, and mods must be free and non-commercial. Copy the mod folder into the staging area (`local/staging_area` in the Steam userdata folder for the game), open the Mod Hub from the main menu, check the name, tags, images, visibility and changelog under My Mods, then Upload. The game validates the mod first. The upload writes `_metadata/mod.io_fileid.txt`, which links later updates to the same mod.io entry. Raise `revision` and write a changelog for each update. Text edited on mod.io is overwritten from `modinfo.json` on the next update.
 
 ## Runtime params
 
@@ -37,7 +64,7 @@ api.engine.config.getModParams()[""]   -- e.g. isMapEditor
 
 Capture **`modId` via `getCurrentModId()`** in the entry script.
 
-Players set mod params when creating or loading a save (wiki).
+Players set mod params when creating a new game or loading a savegame (wiki). Values come from `numbers`.
 
 ## Example bundled script mods
 

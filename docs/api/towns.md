@@ -20,7 +20,7 @@ Evidence tags: **files** = read from shipped sources and stubs, not yet run; **g
 ## Town label (`TownHudIcon`)
 
 - `TownHudIcon` is a recipe taking `(params : HudIconParam, showGrowth, showCargo)` (`gui/main/town_hud_react_util.tl`). It returns a `BoxLayout` holding one `HudIconChildConfig`. Name, population and growth bar share one box; cargo icons sit on the name's row. **files**
-- Callers: `HudIconMasterBase` (`gui/main/hud_icon_toolbox.tl`) and the station/terminal icon, both as `town_hud_react_util.TownHudIcon(param, true, true)`. They place it, together with other hud children, inside a `BoxLayout`, so a nested `HudIconChildConfig` is an existing pattern. **files**
+- Callers: `HudIconMasterBase` (`gui/main/hud_icon_toolbox.tl:41`) and the station/terminal icon (`:350`), the entity-window HUDs (`gui/entity_window/entity_window_hud.tl`) and the construction HUD icon master (`gui/construction/constructionHudIconMaster.tl:188`), all as `town_hud_react_util.TownHudIcon(param, true, true)`. The cargo-flow layer calls it as `(param, true, false)`, without the cargo icons (`gui/layers/layer_cargo_flow.tl:137`). The first two place it, together with other hud children, inside a `BoxLayout`, so a nested `HudIconChildConfig` is an existing pattern. **files**
 - Wrapping it in a vertical `BoxLayout` with a second `HudIconChildConfig` row below renders: name, population and cargo icons stay as before and the row appears under them. **game**
 - It refreshes its own state every 0.5 s via `engine_react_util.useStepStateTimer`. **files**
 
@@ -53,3 +53,12 @@ Evidence tags: **files** = read from shipped sources and stubs, not yet run; **g
 - A 9-slice surface (`default_surface.tga`) rounds all four corners; there is no bottom-only variant among the base images found. **files**
 - A negative `innerSpacing` on a wrapper to overlap two children is **LIVE**.
 - `HudIconManager::Button!hud-lod-far` marks the zoomed-out level, where base rules hide the town population. **files**
+
+## Town scripts and metadata (read only)
+
+All **files** (the `town.gs` script `towns.script.tl`, `town_growth_metadata.tl`, and the tf3-docs reference for `towns.d.tl`); not tested in game.
+
+- The town script state is `TownsState { townStates, townEntity2index, version }`. Each `TownState` has `authorityScore` (0 to 1, the lowest of six ratings), `deliveryRating` (a `RatingLevel`), `constructionBoni`, `eventFactors` (reputation penalties per reason) and `cachedRatings`.
+- `RatingLevel` has six steps in 1/6 intervals: `VeryPoor`, `Poor`, `Mediocre`, `Good`, `VeryGood`, `Excellent`. The in-game growth names are Stagnant to Growing Lightning Fast.
+- A construction can give its closest town a bonus through `metadata.town_growth = { xpIncrease, trafficRatingIncrease, reputationRecoveryBoost }`. The town script sums them over the constructions that carry the metadata and refreshes the sums every 20 updates (`towns.script.tl`, `UpdateIntervalCheckConstructionBoni`).
+- The base `TownUtil.getTownCapacityUsages` wraps the `getTownCapacityUsage` call (table above) per land use as `residential`, `commercial`, `industrial`.

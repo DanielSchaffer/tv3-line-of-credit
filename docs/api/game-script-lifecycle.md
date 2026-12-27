@@ -2,6 +2,12 @@
 
 Types: `scripts/gamescript.d.tl`. Mods ship a **game script** resource (`*.gs.lua` / `.gs` + `.script`).
 
+## Resource file
+
+A `*.gs.lua` file is a data file. `data()` returns `{ updateScript = { fileName = "<name>.script@update" }, handleEventScript = { fileName = "<name>.script@handleEvent" }, … }`, and may also set `postUpdateScript`, `guiUpdateScript` and `guiHandleEventScript`. The base `loan.gs.lua` sets the first two. Evidence: read from files (`loan.gs.lua`, `gamescript.d.tl`), not tested in game.
+
+TF3 game scripts keep their state through `GameScriptState` (`state:get()` / `state:set()`). The `save` / `load` callbacks and `game.interface.sendScriptEvent` that the wiki's Game Scripts page describes are not in the TF3 definitions.
+
 ## Interfaces
 
 ### `GameScript<StateT>`

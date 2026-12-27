@@ -6,6 +6,7 @@ Engine and GUI APIs traced from shipped base sources and `api/tealdef` stubs. No
 
 | Doc | Contents |
 |-----|----------|
+| [modding-best-practices.md](modding-best-practices.md) | Official, community, and Lua performance guidance (not mod-specific) |
 | [finance-journal-loans.md](finance-journal-loans.md) | Journal categories, booking commands, player `Account`, base loan script |
 | [company-rank.md](company-rank.md) | Company progression state, ranks, XP, bundled Tycoon interaction |
 | [game-script-lifecycle.md](game-script-lifecycle.md) | `GameScript` / `GameScriptWithGui`, state, subscriptions, lifecycle events |
