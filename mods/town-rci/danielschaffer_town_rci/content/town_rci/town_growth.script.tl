@@ -173,6 +173,7 @@ local record LaterTrace
   dueMs : number
 end
 local laterTraces : {LaterTrace} = {}
+local firstRestoreSeen : {Engine.Entity : boolean} = {}
 local firstDevelopAtSeen : {Engine.Entity : boolean} = {}
 
 local function traceLater(label : string, e : Engine.Entity, dueMs : number)
@@ -391,6 +392,12 @@ local function visit(s : TownControlState, ctx : StepContext, e : Engine.Entity,
     entry.noRoad = entry.noRoad + 1
     entry.streak = entry.streak + 1
     return
+  end
+  -- TGMEAS: the live initial a moment after the last queued restore, once per town and session (compare with
+  -- "after-first-developat", which reads it at the next visit): shows whether the restore ran after the calls.
+  if not firstRestoreSeen[e] then
+    firstRestoreSeen[e] = true
+    traceLater("restore-after", e, ctx.now + 0.02 * dayMs())
   end
   entry.calls = entry.calls + made
   entry.pendingCalls = made
