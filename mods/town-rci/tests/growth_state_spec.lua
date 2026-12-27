@@ -85,10 +85,13 @@ test("controlled town: initial = mod target over size factors, so the game's own
   eq(gs.initialFor({ 10, 10, 10 }, { 0, -1, 2 })[3], 5)
 end)
 
-test("state: a malformed town entry is dropped, the other towns are kept", function()
-  local new = gs.migrate({ version = 1, towns = { [3] = "junk", [4] = 7, [5] = entry() } }, 2)
-  eq(new.towns[3], nil); eq(new.towns[4], nil)
-  ok(new.towns[5], "the good entry is kept")
+test("state: a malformed town entry is kept as a minimal one, so the town is still given back", function()
+  local new = gs.migrate({ version = 1, towns = { [3] = "junk", [4] = { initial = "x", xpPending = "y" }, [5] = entry() } }, 2)
+  for _, e in ipairs({ 3, 4 }) do
+    ok(new.towns[e], "kept")
+    eq(new.towns[e].confirmedOff, true); eq(new.towns[e].xpPending, 0); eq(new.towns[e].initial, nil)
+  end
+  eq(new.towns[5].xpPending, 4, "the good entry is unchanged")
 end)
 
 test("state: give-back falls back to the saved initial for a zero or missing size factor", function()

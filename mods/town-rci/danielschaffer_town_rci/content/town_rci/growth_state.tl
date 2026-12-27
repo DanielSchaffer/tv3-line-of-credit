@@ -21,17 +21,19 @@ function M.migrate(s : TownControlState, current : integer) : TownControlState
   local out = M.fresh(current)
   out.topUpBroken = s.topUpBroken == true
   for e, entry in pairs(s.towns) do
+    -- Whatever is saved for a town, it stays in the list: a town in it is switched off, and must be given back. A
+    -- malformed entry becomes a minimal one (defaults, no saved initial), and give-back falls back to an estimate.
+    local copy : {string : any} = {}
     if type(entry) == "table" then
-      local copy : {string : any} = {}
       for k, v in pairs(entry as {string : any}) do copy[k] = v end
-      for k, v in pairs(ENTRY_DEFAULTS) do
-        if copy[k] == nil then copy[k] = v end
-      end
-      if copy.confirmedOff == nil then copy.confirmedOff = true end   -- only a town the mod switched off is ever in the list
-      out.towns[e] = copy as TownControlEntry
     end
-    -- A non-table entry has nothing to give back (no saved initial, no experience); it is dropped rather than throwing,
-    -- which would block the give-back of every other town.
+    for k, v in pairs(ENTRY_DEFAULTS) do
+      if type(copy[k]) ~= "number" then copy[k] = v end
+    end
+    if type(copy.initial) ~= "table" then copy.initial = nil end
+    if type(copy.landUse) ~= "table" then copy.landUse = nil end
+    copy.confirmedOff = copy.confirmedOff ~= false   -- only a town the mod switched off is ever in the list
+    out.towns[e] = copy as TownControlEntry
   end
   return out
 end
@@ -71,10 +73,11 @@ end
 -- into; it gets the saved original (`saved`, from the take-over) instead of 0, so that entry is not lost.
 function M.giveBackInitial(built : {number}, sizeFactors : {number}, saved : {number} | nil) : {integer}
   local out = M.initialFor(built, sizeFactors)
+  local savedList : {number} = saved or {}
   for i = 1, 3 do
     local f = sizeFactors[i]
     if not (f ~= nil and f > 0) then
-      local original = saved and saved[i]
+      local original = savedList[i]
       out[i] = (original ~= nil and original > 0) and math.floor(original + 0.5) or 0
     end
   end
@@ -87,7 +90,7 @@ function M.giveEachBack(list : {Engine.Entity}, giveOne : function(Engine.Entity
   local done : {Engine.Entity} = {}
   local failed : {{Engine.Entity, string}} = {}
   for _, e in ipairs(list) do
-    local ok, err = pcall(giveOne, e)
+    local ok, err = pcall(function() : string giveOne(e); return "" end)
     if ok then done[#done + 1] = e else failed[#failed + 1] = { e, tostring(err) } end
   end
   return done, failed
@@ -96,9 +99,9 @@ end
 -- Runs `fn`; if it throws, saves `s` first (so what `fn` already sent on, such as experience, is not sent again by a
 -- later give-back from the saved state) and then rethrows. Experience is therefore counted at most once.
 function M.saveOnError(s : TownControlState, save : function(TownControlState), fn : function())
-  local ok, err = pcall(fn)
+  local ok, err = pcall(function() : string fn(); return "" end)
   if ok then return end
-  pcall(save, s)
+  pcall(function() : string save(s); return "" end)
   error(err, 0)
 end
 

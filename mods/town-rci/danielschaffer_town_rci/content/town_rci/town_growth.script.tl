@@ -131,18 +131,23 @@ local function currentLandUse(town : Engine.Component.Town) : {number}
   return out
 end
 
--- Gives one town its own development back. Passes on experience still held first, so none is lost.
+-- Gives one town its own development back. The town stays in the list until development is on again, so a failure
+-- before that leaves it recorded and the next give-back tries again. Experience still held is passed on first and
+-- zeroed before it is sent (the caller saves the state), so it is sent at most once.
 local function giveBack(s : TownControlState, e : Engine.Entity)
   local entry = s.towns[e]
-  s.towns[e] = nil
-  if entry == nil or not api.engine.entityExists(e) then return end
-  local amount = gstate.giveBackExperience(entry.xpPending, s.topUpBroken, vanillaTownData(e) ~= nil)
+  if entry == nil then return end
+  if not api.engine.entityExists(e) then s.towns[e] = nil; return end
+  local pending = entry.xpPending
+  local amount = gstate.giveBackExperience(pending, s.topUpBroken, vanillaTownData(e) ~= nil)
+  entry.xpPending = 0
   if amount > 0 then sendExperience(e, amount) end
   -- Always sent: a switch-off queued earlier in the same step may not have applied yet, and "on" is harmless for a town that is on.
   sendDevelopment(e, true)
+  s.towns[e] = nil
   -- The game reset the initial capacities to what is built while the town was ours; vanilla would aim at that x the
   -- level factor. Set them back so that initial x sizeFactors is what stands. Sent after "on" so that, if switching
-  -- development on resets them again, ours wins (order untested in game, see docs/town-rci/README.md).
+  -- development on resets them again, ours wins. Development is already back on, so a failure here only costs this.
   local town = townOf(e)
   local built = demand.totals(api.engine.util.town.computeActualTownBuildingCapacityPerType(e))
   api.cmd.sendCommand(api.cmd.makeTownSetInitialLandUseCapacitiesCmd(e, gstate.giveBackInitial(built as {number}, town.sizeFactors as {number}, entry.initial)))
@@ -271,6 +276,7 @@ local function visit(s : TownControlState, ctx : StepContext, e : Engine.Entity,
   local vanilla = vanillaTownData(e)
   if vanilla == nil then return end   -- the base script has not seen this town yet; try again next step
   entry.lastMs = ctx.now
+  if entry.landUse == nil then entry.landUse = currentLandUse(town) end   -- an entry rebuilt by migrate
 
   local buildingList = ctx.buildings[e] or {}
   local buildingsNow = #buildingList
@@ -422,9 +428,11 @@ local function runStep(state : GameScriptState<TownControlState>, now : number)
 
   -- Experience from per-tick growth (the base value is 0, so normally nothing).
   if town_cargo_util.growthPerTick > 0 and ticks > 0 then
-    for e, entry in pairs(s.towns) do
-      if entry.confirmedOff then addExperience(entry, e, town_cargo_util.growthPerTick * ticks, 0) end
-    end
+    gstate.saveOnError(s, function(saved : TownControlState) state:set(saved) end, function()
+      for e, entry in pairs(s.towns) do
+        if entry.confirmedOff then addExperience(entry, e, town_cargo_util.growthPerTick * ticks, 0) end
+      end
+    end)
   end
   ticks = 0
 
@@ -453,6 +461,9 @@ local function runStep(state : GameScriptState<TownControlState>, now : number)
       end
     end)
   end
+
+  -- Saved before anything else can fail: experience the visits sent must not be sent again by a later give-back.
+  state:set(s)
 
   -- A short summary per town now and then.
   for e, entry in pairs(s.towns) do
