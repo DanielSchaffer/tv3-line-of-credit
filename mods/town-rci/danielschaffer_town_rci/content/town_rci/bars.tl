@@ -10,8 +10,10 @@ local M : TownRciBars = {
   STEPS = 8,
   -- Pixels per step.
   STEP_PX = 3,
-  -- Width of every bar column, in pixels (fill, gap and middle line).
+  -- Width of a bar cell, in pixels.
   BAR_WIDTH = 20,
+  -- Width of the middle line, in pixels: wider than the bar, sticking out equally on both sides. The column is this wide.
+  LINE_WIDTH = 24,
   -- Thickness of the middle line, in pixels.
   AXIS_PX = 2,
 }
