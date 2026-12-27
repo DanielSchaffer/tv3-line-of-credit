@@ -2,7 +2,8 @@
 # Manage Transport Fever 3 staging-area symlinks that point at mod folders in
 # this repo's checkouts. See README ("Switching the staging link between branches").
 #
-# Usage: staging.sh link <mod> <branch> | status | branches | unlink <mod> | log [file]
+# Usage: staging.sh link <mod> <branch> | status | branches | unlink <mod> | log [file] | resolve <mod> | staging-area
+# (resolve prints "<package> <modId>"; staging-area prints the folder; both are used by validate.sh)
 # <mod> is a package under mods/ (e.g. town-rci) or a modId.
 # Env: TF3_STAGING_AREA overrides the staging-area folder; TF3_LOG overrides the log file `log` reads.
 set -euo pipefail
@@ -194,10 +195,12 @@ cmd_log() {
 }
 
 case "${1:-}" in
+    resolve)      shift; resolve_mod "${1:-town-rci}" ;;
+    staging-area) staging_area ;;
     log)      shift; cmd_log "$@" ;;
     link)     shift; cmd_link "$@" ;;
     status)   cmd_status ;;
     branches) cmd_branches ;;
     unlink)   shift; cmd_unlink "$@" ;;
-    *) die "usage: staging.sh link <mod> <branch> | status | branches | unlink <mod> | log [file]" ;;
+    *) die "usage: staging.sh link <mod> <branch> | status | branches | unlink <mod> | log [file] | resolve <mod> | staging-area" ;;
 esac

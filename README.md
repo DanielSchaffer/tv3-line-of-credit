@@ -79,6 +79,12 @@ The specs run on Lua 5.2, the version the game embeds. Each prints one line per 
 
 `just log [file]` prints our mods' (`danielschaffer_*`, `town_rci`, `line_of_credit`) problems, with stack traces, from the latest game log (`crash_dump/stdout.txt`, next to `staging_area`) or from the file you give, such as an older `crash_dump/<id>_0.txt`. It shows WARNING, ERROR and CRITICAL entries, Lua exceptions that blame our mod, and "Most likely caused by this mod" lines, and exits non-zero if it prints any. The game overwrites `stdout.txt` on every start; `TF3_LOG` also names a file. `tools/test_log.sh` checks the filter against a made-up sample.
 
+## Validating a mod with the game's validator
+
+`just validate [mod]` (default `town-rci`) runs the game's own `--validate` on the mod's staging link and prints the report. It starts the game program for about 15 s: the game window and a "User Profile Creation Failed" dialog appear and need no click, and the script stops its own process afterwards (SIGTERM, then SIGKILL after `TF3_VALIDATE_GRACE` seconds). It refuses to run while the game is running and never stops a process it did not start. Before starting it copies `crash_dump/stdout.txt`, which every game start overwrites, to `.validate-logs/stdout-<time>.txt` (git-ignored; the newest 5 are kept) and prints the path. It never passes `--and-cook`.
+
+Exit codes: 0 passed (also with warnings), 1 failed, 2 not started, 3 timeout or no result. The game folder is found from the staging area or Steam's usual folders; `TF3_DIR` overrides it. Other variables are listed at the top of `scripts/validate.sh`. `tools/test_validate.sh` (part of `tools/test.sh`) tests the script with a fake game program and never starts the game.
+
 ## Testing Line of Credit in game
 
 1. Enable **Settings › Advanced › Debug Mode**, load a game, and press the key below Esc to open the console.

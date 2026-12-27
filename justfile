@@ -27,3 +27,7 @@ check lua="":
 # Our mods' errors and warnings, with stack traces, from the game's latest log (crash_dump/stdout.txt), or the given file
 log file="":
     @scripts/staging.sh log {{quote(file)}}
+
+# Run the game's own mod validator on a staged mod (starts the game program briefly; refuses if the game is running)
+validate mod="town-rci":
+    @scripts/validate.sh {{quote(mod)}}
