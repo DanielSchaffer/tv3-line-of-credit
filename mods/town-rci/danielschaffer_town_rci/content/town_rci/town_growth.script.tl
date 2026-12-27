@@ -122,6 +122,12 @@ local function sendExperience(e : Engine.Entity, amount : integer)
   api.cmd.sendCommand(api.cmd.makeScriptingSendEventCmd("", "Towns", "_debugAddExperience", { entity = e, amount = amount } as table))
 end
 
+local function copyNumbers(values : {number}) : {number}
+  local out : {number} = {}
+  for i = 1, 3 do out[i] = values[i] end
+  return out
+end
+
 local function currentLandUse(town : Engine.Component.Town) : {number}
   local out : {number} = {}
   for i = 1, 3 do out[i] = town.initialLandUseCapacities[i] * town.sizeFactors[i] end
@@ -137,6 +143,12 @@ local function giveBack(s : TownControlState, e : Engine.Entity)
   if amount > 0 then sendExperience(e, amount) end
   -- Always sent: a switch-off queued earlier in the same step may not have applied yet, and "on" is harmless for a town that is on.
   sendDevelopment(e, true)
+  -- The game reset the initial capacities to what is built while the town was ours; vanilla would aim at that x the
+  -- level factor. Set them back so that initial x sizeFactors is what stands. Sent after "on" so that, if switching
+  -- development on resets them again, ours wins (order untested in game, see docs/town-rci/README.md).
+  local town = townOf(e)
+  local built = demand.totals(api.engine.util.town.computeActualTownBuildingCapacityPerType(e))
+  api.cmd.sendCommand(api.cmd.makeTownSetInitialLandUseCapacitiesCmd(e, gstate.giveBackInitial(built as {number}, town.sizeFactors as {number})))
 end
 
 local function giveAllBack(s : TownControlState, why : string)
@@ -270,7 +282,12 @@ local function visit(s : TownControlState, ctx : StepContext, e : Engine.Entity,
   -- Where the base script would aim now.
   local fake : TownsGrowthState = { townState = { [e] = vanilla } }
   local factor = town_cargo_util.getGrowthFactor(e, fake)
-  local due, newSum = target.growthDue(town.initialLandUseCapacities as {number}, entry.landUse, factor)
+  if entry.initial == nil then
+    -- Saved before the initial capacities were kept: the live ones were reset to what is built, so divide out the size factors.
+    entry.initial = gstate.estimateInitial(town.initialLandUseCapacities as {number}, town.sizeFactors as {number})
+    entry.initialEstimated = true
+  end
+  local due, newSum = target.growthDue(entry.initial, entry.landUse, factor)
   if due then
     local minWeight = api.res.getBaseConfig().economy.townDevelopment.townGrowthMinDistrictFraction
     local grown = target.step(entry.landUse, townUsage(e), ctx.world, minWeight, newSum)
@@ -383,7 +400,7 @@ local function runStep(state : GameScriptState<TownControlState>, now : number)
   for e, town in pairs(towns) do
     if s.towns[e] == nil and town.developmentActive then
       s.towns[e] = {
-        landUse = currentLandUse(town), takenAtMs = now, confirmedOff = false,
+        initial = copyNumbers(town.initialLandUseCapacities as {number}), landUse = currentLandUse(town), takenAtMs = now, confirmedOff = false,
         xpPending = 0, xpCarry = 0, xpMisses = 0, seedCursor = 0, pickCursor = 0, pendingCalls = 0, buildingsAtCall = 0,
         calls = 0, added = 0, empty = 0, streak = 0, noRoad = 0, lastLogMs = now,
       }

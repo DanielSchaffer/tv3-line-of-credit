@@ -127,6 +127,8 @@ end
 
 -- One town the mod controls (saved in the growth script state, keyed by the town entity).
 global record TownControlEntry
+	initial : {number}          -- initialLandUseCapacities when the mod took the town over (the base of the target); nil in old saves
+	initialEstimated : boolean  -- initial was estimated from the live values, not captured
 	landUse : {number}          -- the mod's target per land use (R, C, I), in capacity units
 	takenAtMs : number
 	confirmedOff : boolean      -- development was seen switched off
@@ -158,6 +160,8 @@ global record TownControlStateLogic
 	migrate : function(s : TownControlState, current : integer) : TownControlState
 	startSession : function(s : TownControlState)
 	giveBackExperience : function(pending : integer, passOnBroken : boolean, baseRecordExists : boolean) : integer
+	giveBackInitial : function(built : {number}, sizeFactors : {number}) : {integer}
+	estimateInitial : function(live : {number}, sizeFactors : {number}) : {number}
 end
 
 -- Growth measurement (TGMEAS log lines): what was read from one building, and the pure logic over it.
