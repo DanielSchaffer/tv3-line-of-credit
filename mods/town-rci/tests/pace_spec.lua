@@ -8,9 +8,39 @@ test("pace: callsNeeded is 0 at or above the target", function()
   eq(pace.callsNeeded({ 120, 60, 60 }, { 100, 50, 50 }, 20, 12, 1, 4), 0)
 end)
 
-test("pace: callsNeeded counts the gap in average buildings and ignores types above target", function()
-  -- built 200 over 20 buildings = 10 each; gap 30 + 0 + 0 (commercial is above its target) = 3 buildings
-  eq(pace.callsNeeded({ 100, 80, 20 }, { 130, 50, 20 }, 20, 12, 1, 10), 3)
+test("pace: callsNeeded counts the total gap in average buildings", function()
+  -- built 200 over 20 buildings = 10 each; target 200 + 30 = 230 in total: 3 buildings
+  eq(pace.callsNeeded({ 100, 80, 20 }, { 130, 80, 20 }, 20, 12, 1, 10), 3)
+  -- a type above its target does not hide a gap elsewhere: 30 short in R, 20 over in C, so 10 short in total
+  eq(pace.callsNeeded({ 100, 80, 20 }, { 130, 60, 20 }, 20, 12, 1, 10), 1)
+end)
+
+test("pace: callsNeeded asks for nothing once total built reaches total target, whatever one type lacks", function()
+  eq(pace.callsNeeded({ 100, 80, 20 }, { 70, 100, 20 }, 20, 12, 1, 10), 0, "commercial 20 short, but 10 over in total")
+  eq(pace.callsNeeded({ 100, 80, 20 }, { 80, 100, 20 }, 20, 12, 1, 10), 0, "exactly at the total")
+end)
+
+test("pace: Golden Glades replay stops at the total target instead of running on until commercial catches up", function()
+  -- seen in game (tgmeas-fixed-on-off.log): built 422/171/261 in 166 buildings, mod target 426/176/268; only
+  -- commercial was short, and the game went on to 453/179/279 in 181 buildings before it stopped.
+  local built, target, buildings = { 422, 171, 261 }, { 426, 176, 268 }, 166
+  local calls = 0
+  -- the game chose homes and industry for most buildings (seen: R +31, C +8, I +18 over 15 buildings)
+  local pattern = { { 3, 0, 0 }, { 0, 2, 0 }, { 0, 0, 2 } }
+  for visit = 1, 20 do
+    local n = pace.callsNeeded(built, target, buildings, 12, 1, 4)
+    if n == 0 then break end
+    for k = 1, n do
+      local add = pattern[(calls % 3) + 1]
+      for i = 1, 3 do built[i] = built[i] + add[i] end
+      buildings = buildings + 1
+      calls = calls + 1
+    end
+  end
+  local total = built[1] + built[2] + built[3]
+  ok(total >= 870 - 10 and total <= 870 + 10, "ends within about 1 % of the total target 870, not at 911 (got " .. total .. ")")
+  ok(calls <= 8, "a handful of calls, not 15 (got " .. calls .. ")")
+  eq(pace.callsNeeded(built, target, buildings, 12, 1, 4), 0)
 end)
 
 test("pace: callsNeeded asks for nothing when the gap is under half a building", function()

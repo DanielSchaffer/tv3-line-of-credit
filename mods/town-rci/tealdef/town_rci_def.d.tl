@@ -160,6 +160,7 @@ global record TownControlStateLogic
 	migrate : function(s : TownControlState, current : integer) : TownControlState
 	startSession : function(s : TownControlState)
 	giveBackExperience : function(pending : integer, passOnBroken : boolean, baseRecordExists : boolean) : integer
+	initialFor : function(wanted : {number}, sizeFactors : {number}) : {integer}
 	giveBackInitial : function(built : {number}, sizeFactors : {number}) : {integer}
 	estimateInitial : function(live : {number}, sizeFactors : {number}) : {number}
 end

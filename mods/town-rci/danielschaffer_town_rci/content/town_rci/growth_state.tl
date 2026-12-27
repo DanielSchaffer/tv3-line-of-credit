@@ -49,17 +49,23 @@ function M.giveBackExperience(pending : integer, passOnBroken : boolean, baseRec
   return pending
 end
 
--- initialLandUseCapacities for a town that is given back: each land use's built capacity over its size factor, rounded
--- (what the base town editor does for a new size, gui.zip town editor `makeCmdSize`). Then initial x sizeFactors is
--- what stands, and vanilla's sum(initial) x factor lands near it, as in a vanilla town (Plainfield: 214 x 5.28 = 1130
--- against 1132 built). A size factor of 0 or less gives 0 for that land use.
-function M.giveBackInitial(built : {number}, sizeFactors : {number}) : {integer}
+-- initialLandUseCapacities that make the engine's own target (initial x sizeFactors) equal `wanted`: each land use's
+-- wanted capacity over its size factor, rounded (what the base town editor does for a new size, gui.zip town editor
+-- `makeCmdSize`). Used for a town that is given back (wanted = built: Plainfield 214 x 5.28 = 1130 against 1132 built)
+-- and, for a controlled town, with the mod's target after every command that resets the initial. A size factor of 0
+-- or less gives 0 for that land use.
+function M.initialFor(wanted : {number}, sizeFactors : {number}) : {integer}
   local out : {integer} = {}
   for i = 1, 3 do
     local f = sizeFactors[i]
-    out[i] = (f ~= nil and f > 0) and math.max(0, math.floor(built[i] / f + 0.5)) or 0
+    out[i] = (f ~= nil and f > 0) and math.max(0, math.floor(wanted[i] / f + 0.5)) or 0
   end
   return out
+end
+
+-- initialFor for the built capacity, on give-back.
+function M.giveBackInitial(built : {number}, sizeFactors : {number}) : {integer}
+  return M.initialFor(built, sizeFactors)
 end
 
 -- The best guess at the initial capacities from before the take-over, for an entry saved without them: the live
