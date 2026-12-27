@@ -27,7 +27,7 @@ function T.ok(v, msg)
   return v
 end
 
-local specs = { "demand_spec", "purity_spec" }
+local specs = { "demand_spec", "purity_spec", "packaging_spec" }
 for _, s in ipairs(specs) do require(s) end
 
 local failed = 0
