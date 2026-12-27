@@ -20,6 +20,7 @@ Mod scripts and pure modules are typed Teal (`.tl`); the game loads them directl
 - **Module shape:** a `.tl` file returns its module table and defines no `data()`. Load modules with `ug_require "<path>.tl" as Type` (real extension, a relative or `<modId>::/` path); never a dotted `require`.
 - **Types:** our declarations are `global record` types in `mods/*/tealdef/*.d.tl` (not shipped), loaded through `tealdef/all_def.tl`. The game's declarations are never copied into the repo.
 - **Check before committing:** `tools/typecheck.sh` (needs the game installed; `TF3_DIR` if it is not in a default Steam folder) and `tools/test.sh lua5.2`. First run `tools/setup-tl.sh` to install the pinned tl 0.24.1 into `./.luarocks`.
+- `just check` runs both of those (tools/check.sh) and explains what is missing; `just log` shows our mods' errors and warnings, with stack traces, from the game's latest log. The game's `--validate` is not a recipe: it shows a blocking dialog ([`docs/api/mod-validator.md`](docs/api/mod-validator.md)); do not start the game program yourself.
 - When you add or rename a `.tl` file in `town-rci`, list it in `_content.json` (`packaging_spec.lua` checks this).
 - Do not edit `mods/town-rci/danielschaffer_town_rci/` casually: it is the folder tested in game.
 

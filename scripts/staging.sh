@@ -2,9 +2,9 @@
 # Manage Transport Fever 3 staging-area symlinks that point at mod folders in
 # this repo's checkouts. See README ("Switching the staging link between branches").
 #
-# Usage: staging.sh link <mod> <branch> | status | branches | unlink <mod>
+# Usage: staging.sh link <mod> <branch> | status | branches | unlink <mod> | log
 # <mod> is a package under mods/ (e.g. town-rci) or a modId.
-# Env: TF3_STAGING_AREA overrides the staging-area folder.
+# Env: TF3_STAGING_AREA overrides the staging-area folder; TF3_LOG overrides the log file `log` reads.
 set -euo pipefail
 
 die() { echo "error: $*" >&2; exit 1; }
@@ -159,7 +159,29 @@ cmd_unlink() {
     fi
 }
 
+# Prints our mods' errors and warnings, with their stack traces, from the game's latest log
+# (crash_dump/stdout.txt, next to staging_area). The game overwrites it on every start.
+# An entry starts with "[date - LEVEL - thread - source]"; indented and "stack traceback:" lines belong to the entry before.
+cmd_log() {
+    local log=${TF3_LOG:-}
+    if [ -z "$log" ]; then log="$(dirname "$(staging_area)")/crash_dump/stdout.txt"; fi
+    [ -f "$log" ] || die "no game log at $log (has the game been started?)"
+    echo "log: $log ($(date -r "$(stat -f %m "$log" 2>/dev/null || stat -c %Y "$log")" '+%Y-%m-%d %H:%M:%S'))"
+    local out
+    out=$(awk '
+        function flush() { if (keep && entry ~ /danielschaffer_|town_rci|line_of_credit|LineOfCredit/) { print entry; n++ } }
+        /^\[[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9:]+Z - / {
+            flush(); entry = $0
+            keep = ($0 ~ / - (ERROR|WARNING|CRITICAL|FATAL) +- /)
+            next
+        }
+        { entry = entry "\n" $0 }
+        END { flush(); if (!n) exit 3 }' "$log") && { printf '%s\n' "$out"; return 1; }
+    echo "no errors or warnings for danielschaffer_*, town_rci or line_of_credit"
+}
+
 case "${1:-}" in
+    log)      cmd_log ;;
     link)     shift; cmd_link "$@" ;;
     status)   cmd_status ;;
     branches) cmd_branches ;;

@@ -5,6 +5,7 @@ Monorepo for Transport Fever 3 script mods. Each package under `mods/<mod-id>/` 
 Shared documentation:
 
 - [`docs/api/`](docs/api/README.md) — generic TF3 scripting and modding API reference
+- [`docs/api/mod-validator.md`](docs/api/mod-validator.md) — the game's `--validate` command: what it did when run on this Mac
 - [`docs/api/modding-best-practices.md`](docs/api/modding-best-practices.md) — official, community, and Lua performance guidance
 - Per-mod docs under `docs/<mod-id>/` when that mod needs integration notes beyond the package itself
 
@@ -70,7 +71,13 @@ tools/test.sh lua5.2       # generates Lua from the .tl files, then runs both mo
 tools/typecheck.sh         # type-checks against the installed game (set TF3_DIR if it is not in a default Steam folder)
 ```
 
+`just check` runs the type check and the tests together (`just check lua5.4` names another interpreter) and never starts the game. It stops with a message if `tl` (`tools/setup-tl.sh`) or Lua 5.2 is missing.
+
 The specs run on Lua 5.2, the version the game embeds. Each prints one line per spec and exits non-zero if any spec fails. `TL_STUBS=1 tools/typecheck.sh` runs without the game against `ci/stubs`; it does not check engine calls.
+
+## Checking the game's log
+
+`just log` prints the errors and warnings of our mods (`danielschaffer_*`, `town_rci`, `line_of_credit`), with stack traces, from the latest game log: `crash_dump/stdout.txt`, next to `staging_area`. It exits non-zero if it prints any. The game overwrites that file on every start, and `TF3_LOG` points the recipe at another file.
 
 ## Testing Line of Credit in game
 
