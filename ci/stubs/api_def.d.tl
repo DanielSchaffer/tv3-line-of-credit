@@ -18,6 +18,18 @@ global record NativeLuaTable
 	asTable : function(NativeLuaTable) : table
 end
 
+global record Edge
+	transportModes : {any : boolean}
+	speedLimit : number
+	curveSpeedLimit : number
+	curSpeed : number
+end
+
+global record EdgeId
+	entity : integer
+	index : integer
+end
+
 global record Engine
 	type Entity = integer
 
@@ -43,10 +55,42 @@ global record Engine
 			position0 : Vec3f
 			position1 : Vec3f
 			roadDevelopmentLocked : boolean
+			roadTemplate : string
+			distance : number
+		end
+
+		record LineVehicleInfo
+			transportModes : {any : boolean}
+		end
+
+		record Line
+			stops : {any}
+			vehicleInfo : LineVehicleInfo
+		end
+
+		record TransportVehicle
+			userStopped : boolean
+		end
+
+		record Name
+			name : string
+		end
+
+		record TransportNetwork
+			nodes : {any}
+			edges : {Edge}
 		end
 
 		record TownBuilding
 			town : Engine.Entity
+			personCapacity : Engine.Entity
+			parcels : {Engine.Entity}
+			level : integer
+		end
+
+		record PersonCapacity
+			type : integer
+			capacity : integer
 		end
 
 		record SimCargo
@@ -69,8 +113,14 @@ global record ApiTypeComponentType
 	BASE_EDGE : integer
 	BASE_EDGE_STREET : integer
 	TOWN_BUILDING : integer
+	PERSON_CAPACITY : integer
 	SIM_CARGO : integer
 	SIM_PERSON : integer
+	NAME : integer
+	TRANSPORT_NETWORK : integer
+	STATION : integer
+	LINE : integer
+	TRANSPORT_VEHICLE : integer
 end
 
 global record ApiTypeMoveMode
@@ -82,6 +132,8 @@ global record ApiTypeDateFormat
 end
 
 global record ApiTypeEnum
+	TransportMode : table
+	LineProblem : table
 	MoveMode : ApiTypeMoveMode
 	DateFormat : ApiTypeDateFormat
 end
@@ -97,6 +149,7 @@ global record ApiType
 end
 
 global record ApiTownUtil
+	isLineStoppingInTown : function(Engine.Entity, Engine.Entity) : boolean
 	computeActualTownBuildingCapacityPerType : function(Engine.Entity) : {{integer}}
 	computeWeightedTargetTownBuildingCapacityPerType : function(Engine.Entity) : {{integer}}
 	computeUnweightedTargetTownBuildingCapacityPerType : function(Engine.Entity) : {{integer}}
@@ -108,8 +161,50 @@ global record ApiOctree
 	findEntitiesInCircle : function(Vec2f, number, integer) : {Engine.Entity}
 end
 
+global record ApiUtilVehicle
+	getVehicles : function() : {Engine.Entity}
+	getVehicleCapacities : function(Engine.Entity) : {integer}
+	getPosition : function(Engine.Entity) : Vec3f
+end
+
+global record ApiUtilStationUsage
+	totalUsed : integer
+	overflow : integer
+	poolCapacity : integer
+	terminalCapacity : integer
+end
+
+global record ApiUtilStation
+	calculateStationUsage : function(Engine.Entity) : ApiUtilStationUsage
+	isStationOfType : function(Engine.Entity, boolean) : boolean
+end
+
+global record ApiUtilLineUsage
+	used : number
+	capacity : number
+end
+
+global record ApiUtilLine
+	getLineCapacityUsages : function(Engine.Entity, boolean) : {integer : ApiUtilLineUsage}
+	getMaxFrequency : function(Engine.Entity) : number
+	getLineTransportModesUnion : function(Engine.Entity) : {any : boolean}
+	getLineProblems : function() : {{any}}
+end
+
+global record ApiUtilCargoData
+	countTotal : integer
+end
+
+global record ApiUtilCargo
+	getCargoQualityDataAtStation : function(Engine.Entity, integer) : ApiUtilCargoData
+end
+
 global record ApiEngineUtil
+	vehicle : ApiUtilVehicle
+	station : ApiUtilStation
+	line : ApiUtilLine
 	town : ApiTownUtil
+	cargo : ApiUtilCargo
 	octree : ApiOctree
 	getWorld : function() : Engine.Entity
 	getEntityName : function(Engine.Entity) : string
@@ -128,7 +223,24 @@ global record ApiGameScriptSystem
 	getEntityForGameScript : function(string) : Engine.Entity
 end
 
+global record ApiCatchmentAreaSystem
+	getStation2edgesMap : function() : {Engine.Entity : {{any}}}
+end
+
+global record ApiLineSystem
+	getLineStopsForStation : function(Engine.Entity) : {{Engine.Entity}}
+	getStationGroup2LineStopsMap : function() : {Engine.Entity : {{Engine.Entity}}}
+end
+
+global record ApiTransportVehicleSystem
+	getLineVehicles : function(Engine.Entity) : {Engine.Entity}
+	getNoPathVehicles : function() : {Engine.Entity}
+end
+
 global record ApiEngineSystem
+	lineSystem : ApiLineSystem
+	transportVehicleSystem : ApiTransportVehicleSystem
+	catchmentAreaSystem : ApiCatchmentAreaSystem
 	townBuildingSystem : ApiTownBuildingSystem
 	streetSystem : ApiStreetSystem
 	gameScriptSystem : ApiGameScriptSystem
@@ -145,6 +257,7 @@ global record ApiEngine
 	getComponent : function(Engine.Entity, integer) : any
 	entityExists : function(Engine.Entity) : boolean
 	forEachEntityWithComponent : function(function(Engine.Entity), integer)
+	getEntitiesWithComponent : function(integer) : {Engine.Entity}
 end
 
 global record ApiCmd
@@ -183,6 +296,7 @@ end
 
 global record ApiResCargoTypeRep
 	get : function(integer) : ApiResCargoType
+	getPassengerCargoTypeId : function() : integer
 end
 
 global record ApiResEconomyRep
@@ -203,7 +317,12 @@ global record ApiResBaseConfig
 	economy : ApiResBaseEconomy
 end
 
+global record ApiResModelRep
+	get : function(integer) : table
+end
+
 global record ApiRes
+	modelRep : ApiResModelRep
 	genericRep : ApiResGenericRep
 	cargoTypeRep : ApiResCargoTypeRep
 	economyRep : ApiResEconomyRep

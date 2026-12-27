@@ -20,3 +20,18 @@ Extends [`transport-signals.md`](transport-signals.md), which also has the stop 
 | Stop passenger or cargo | `api.engine.util.station.isStationOfType(station, cargo : boolean)` (U:572) | **game**: works (stops read as passenger, cargo, or both) |
 | Terminal and pool usage | `api.engine.util.station.calculateStationTerminalUsage(station, terminal)` → `{used, capacity}` (terminal -1 is the pool) (U:552); `calculateStationGroupCargo(group, terminal)` (U:566) | **files**, not run |
 | Game day length | `api.util.getDefaultDayDuration()` (util.d.tl:115), already used by the growth script | **game**: 4000 ms |
+
+## Used by the town growth control's site scoring
+
+How [`../town-rci/README.md`](../town-rci/README.md) ("Where it builds") uses the calls above, and what is proven. Tags as at the top.
+
+| Use | Call | Evidence |
+| --- | --- | --- |
+| Stops near a town centre | `findEntitiesInCircle(centre, 600, ComponentType.STATION)`, one town per sample | **game**: works for `STATION` (cost not timed) |
+| Position of a stop | `entity_util.getPosition(station)` (`base/tealdef/scripts/entity_util.d.tl`, the call the mod already uses for towns and buildings) | **files**; not tried on a station |
+| Lines of a stop | `lineSystem.getLineStopsForStation(station)` | **game** |
+| Does a line run | `LINE.stops` (two or more), `getLineVehicles(line)` with a vehicle whose `TRANSPORT_VEHICLE.userStopped` is false, and no `NO_PATH`, `ZERO_OR_ONE_STATION` or `INCOMPATIBLE_STATIONS` in `getLineProblems()` | stops, vehicles, `userStopped` read: **game**; `getLineProblems` works but returned no problem for any line, so no problem value was seen |
+| Local line | `LINE.vehicleInfo.transportModes` has `BUS`, `TRAM` or `ELECTRIC_TRAM` (always local); `TRAIN` or `ELECTRIC_TRAIN` only when `isLineStoppingInTown` is true for exactly one town | modes: **game** (bus, tram and train lines); `isLineStoppingInTown`: **game**; a line with some stops outside every town reads as one town: not tried |
+| Room on a line | `getLineCapacityUsages(line, false)[passengerCargoId]` as 1 - used / capacity | **game** |
+| Stop full | `calculateStationUsage(station).overflow > 0`, read only when `terminalCapacity > 0` | **game** |
+| Stop removed | `api.engine.entityExists(station)` false | **files**; the game's `calculateStationUsage` raised an error for a removed stop (**game**), `entityExists` was not tried on one |
