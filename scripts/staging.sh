@@ -2,7 +2,7 @@
 # Manage Transport Fever 3 staging-area symlinks that point at mod folders in
 # this repo's checkouts. See README ("Switching the staging link between branches").
 #
-# Usage: staging.sh link <mod> <branch> | status | branches | unlink <mod> | log
+# Usage: staging.sh link <mod> <branch> | status | branches | unlink <mod> | log [file]
 # <mod> is a package under mods/ (e.g. town-rci) or a modId.
 # Env: TF3_STAGING_AREA overrides the staging-area folder; TF3_LOG overrides the log file `log` reads.
 set -euo pipefail
@@ -159,11 +159,13 @@ cmd_unlink() {
     fi
 }
 
-# Prints our mods' errors and warnings, with their stack traces, from the game's latest log
-# (crash_dump/stdout.txt, next to staging_area). The game overwrites it on every start.
-# An entry starts with "[date - LEVEL - thread - source]"; indented and "stack traceback:" lines belong to the entry before.
+# Prints our mods' problems, with their stack traces, from a game log: the latest (crash_dump/stdout.txt, next to
+# staging_area; the game overwrites it on every start), or the file given as the argument or in TF3_LOG.
+# An entry starts with "[date - LEVEL - thread - source]" and includes the lines after it that don't. It is shown
+# when it names one of our mods and is a WARNING/ERROR/CRITICAL/FATAL, reports an "Exception type" that blames or has a stack frame in our mod (not just the loaded-mods list), or says
+# "Most likely caused by this mod". (Lua errors are logged as VERBOSE entries with an "Exception type" line.)
 cmd_log() {
-    local log=${TF3_LOG:-}
+    local log=${1:-${TF3_LOG:-}}
     if [ -z "$log" ]; then
         local area
         area=$(staging_area) || exit 1
@@ -174,10 +176,14 @@ cmd_log() {
     [ -s "$log" ] || { echo "the log is empty"; return 0; }
     local out rc=0
     out=$(awk '
-        function flush() { if (keep && entry ~ /danielschaffer_|town_rci|line_of_credit|LineOfCredit/) { print entry; n++ } }
+        function flush() {
+            if (entry ~ /danielschaffer_|town_rci|line_of_credit|LineOfCredit/ &&
+                (bad || entry ~ /Most likely caused by this mod/ ||
+                 (entry ~ /Exception type/ && entry ~ /danielschaffer_[a-z_]+::|triggered by mod: danielschaffer_|town_rci[.]|line_of_credit[.]|LineOfCredit/))) { print entry; n++ }
+        }
         /^\[[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9:]+Z - / {
             flush(); entry = $0
-            keep = ($0 ~ / - (ERROR|WARNING|CRITICAL|FATAL) +- /)
+            bad = ($0 ~ / - (ERROR|WARNING|CRITICAL|FATAL) +- /)
             next
         }
         { entry = entry "\n" $0 }
@@ -188,10 +194,10 @@ cmd_log() {
 }
 
 case "${1:-}" in
-    log)      cmd_log ;;
+    log)      shift; cmd_log "$@" ;;
     link)     shift; cmd_link "$@" ;;
     status)   cmd_status ;;
     branches) cmd_branches ;;
     unlink)   shift; cmd_unlink "$@" ;;
-    *) die "usage: staging.sh link <mod> <branch> | status | branches | unlink <mod>" ;;
+    *) die "usage: staging.sh link <mod> <branch> | status | branches | unlink <mod> | log [file]" ;;
 esac

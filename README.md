@@ -77,7 +77,7 @@ The specs run on Lua 5.2, the version the game embeds. Each prints one line per 
 
 ## Checking the game's log
 
-`just log` prints the errors and warnings of our mods (`danielschaffer_*`, `town_rci`, `line_of_credit`), with stack traces, from the latest game log: `crash_dump/stdout.txt`, next to `staging_area`. It exits non-zero if it prints any. The game overwrites that file on every start, and `TF3_LOG` points the recipe at another file.
+`just log [file]` prints our mods' (`danielschaffer_*`, `town_rci`, `line_of_credit`) problems, with stack traces, from the latest game log (`crash_dump/stdout.txt`, next to `staging_area`) or from the file you give, such as an older `crash_dump/<id>_0.txt`. It shows WARNING, ERROR and CRITICAL entries, Lua exceptions that blame our mod, and "Most likely caused by this mod" lines, and exits non-zero if it prints any. The game overwrites `stdout.txt` on every start; `TF3_LOG` also names a file. `tools/test_log.sh` checks the filter against a made-up sample.
 
 ## Testing Line of Credit in game
 

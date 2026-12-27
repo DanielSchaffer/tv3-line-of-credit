@@ -24,6 +24,6 @@ unlink mod="town-rci":
 check lua="":
     @tools/check.sh {{quote(lua)}}
 
-# Our mods' errors and warnings, with stack traces, from the game's latest log (crash_dump/stdout.txt)
-log:
-    @scripts/staging.sh log
+# Our mods' errors and warnings, with stack traces, from the game's latest log (crash_dump/stdout.txt), or the given file
+log file="":
+    @scripts/staging.sh log {{quote(file)}}
