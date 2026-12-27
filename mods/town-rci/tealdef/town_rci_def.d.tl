@@ -264,19 +264,3 @@ global record TownMeasureLogic
 	traceLine : function(t : TownTraceSample) : string
 	problem : function(text : string) : string
 end
-
-global record TownRciBars
-	FULL_AT_FRACTION : number
-	MET_BELOW_CAPACITY : integer
-	STEPS : integer
-	STEP_PX : integer
-	BAR_WIDTH : integer
-	AXIS_PX : integer
-	fraction : function(target : integer, built : integer) : number
-	steps : function(target : integer, built : integer) : integer
-	allSteps : function(targets : {integer}, built : {integer}) : {integer}
-	split : function(steps : integer) : {integer}
-	cells : function(steps : integer) : {string}
-	sameView : function(a : TownRciDemand.Result, b : TownRciDemand.Result) : boolean
-	tooltip : function(targets : {integer}, built : {integer}, names : {string}, other : {integer}) : string
-end
