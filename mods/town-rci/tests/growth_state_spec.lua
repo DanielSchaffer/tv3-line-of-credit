@@ -84,3 +84,44 @@ test("controlled town: initial = mod target over size factors, so the game's own
   ok(back[1] * sf[1] < reset[1] and back[1] * sf[1] > 400)
   eq(gs.initialFor({ 10, 10, 10 }, { 0, -1, 2 })[3], 5)
 end)
+
+test("state: a malformed town entry is kept as a minimal one, so the town is still given back", function()
+  local new = gs.migrate({ version = 1, towns = { [3] = "junk", [4] = { initial = "x", xpPending = "y" }, [5] = entry() } }, 2)
+  for _, e in ipairs({ 3, 4 }) do
+    ok(new.towns[e], "kept")
+    eq(new.towns[e].confirmedOff, true); eq(new.towns[e].xpPending, 0); eq(new.towns[e].initial, nil)
+  end
+  eq(new.towns[5].xpPending, 4, "the good entry is unchanged")
+end)
+
+test("state: give-back falls back to the saved initial for a zero or missing size factor", function()
+  local out = gs.giveBackInitial({ 302, 461, 369 }, { 5.218, 0, nil }, { 50.4, 70.6, 86 })
+  eq(out[1], 58); eq(out[2], 71); eq(out[3], 86)
+  eq(gs.giveBackInitial({ 10, 10, 10 }, { 0, 0, 0 }, nil)[1], 0, "no saved value: 0")
+end)
+
+test("state: one town failing to be given back does not stop the others", function()
+  local seen = {}
+  local done, failed = gs.giveEachBack({ 1, 2, 3 }, function(e)
+    if e == 2 then error("boom") end
+    seen[#seen + 1] = e
+  end)
+  eq(#done, 2); eq(seen[2], 3)
+  eq(#failed, 1); eq(failed[1][1], 2)
+  ok(failed[1][2]:find("boom", 1, true))
+end)
+
+test("state: an error after experience was sent saves the state, so give-back cannot send it again", function()
+  local s = { version = 1, towns = { [3] = entry({ xpPending = 4 }) } }
+  local saved
+  local ok2, err = pcall(gs.saveOnError, s, function(x) saved = x end, function()
+    s.towns[3].xpPending = 0   -- sent on, then something else throws
+    error("later failure", 0)
+  end)
+  eq(ok2, false); eq(err, "later failure")
+  eq(saved.towns[3].xpPending, 0)
+  eq(gs.giveBackExperience(saved.towns[3].xpPending, false, true), 0)
+  local called = false
+  gs.saveOnError(s, function() called = true end, function() end)
+  eq(called, false, "no save when nothing failed")
+end)
