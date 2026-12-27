@@ -1,5 +1,7 @@
 # Finance: journal, account, and base loans
 
+Evidence: read from the installed game's files (`loan.script.tl`, `loan_util.tl`, `api/tealdef/api/cmd.d.tl`) and the tf3-docs reference. Not tested in game unless marked.
+
 ## Journal entries
 
 **Types** (`base/tealdef/scripts/journal.d.tl`):
@@ -25,7 +27,7 @@ api.cmd.sendCommand(cmd [, callback])
 
 ### Base loan journal convention
 
-Base loan script sets `time = -1` on all loan/interest bookings (`game_mechanics/finance/loan.script.tl`, lines 94–98, 134, 174).
+Base loan script sets `time = -1` on all loan/interest bookings (`game_mechanics/finance/loan.script.tl`, lines 94–98, 135, 174).
 
 Helper pattern (`game_mechanics/finance/loan_util.tl`):
 
@@ -73,8 +75,19 @@ loanTable = gs.state
 
 ### Offers
 
-- Four `availableLoans` slots (Small / Medium / Large / ExtraLarge labels per slot); random class per slot (`loan_util.createAvailableLoans`, `loan_util.tl:60–74`).
-- Slot refreshes after half a game year (`birthDay + getDefaultYearDuration()/2`) or when `cooldownUntil < gameTime` (4–8 months after taking that slot's type).
+- Four `availableLoans` slots labelled Small / Medium / Large / ExtraLarge. A new game fills each slot with a **random** size class under that label (`loan_util.createAvailableLoans`, `loan_util.tl:60–74`).
+- A slot is re-created after half a game year (`birthDay + getDefaultYearDuration()/2`) or when `cooldownUntil < gameTime`. The new offer takes the class named by the slot's **label**, so after its first renewal a "Small" slot is a real small loan (`loan.script.tl:59–78`).
+- Taking a loan replaces that slot with `{ type, cooldownUntil }` only (no `amount`) until `cooldownUntil`, which is 4–8 game months later (`loan.script.tl:148–151`).
+- Size classes (`loan_util.tl:12–58`; amounts in millions, × the year multiplier below):
+
+  | Class | Amount | Term | Total interest |
+  |-------|--------|------|----------------|
+  | Small | 5–10 | 1–5 years | 3–5 % |
+  | Medium | 15–25 | 3–8 years | 5–8 % |
+  | Large | 30–50 | 5–12 years | 8–10 % |
+  | ExtraLarge | 40–60 | 10–24 years | 10–12 % |
+
+  The `Custom` type exists in `LoanType` and is not offered.
 - Max **4** simultaneous `obtainedLoans` (`loan_util.maximalObtainableLoans = 4`).
 - Amount scales by year via `adjustMultiplier` (`loan_util.tl`: ×0.4 at 1900 → ×2.4 at 2020). Difficulty does not affect amounts.
 
@@ -99,7 +112,7 @@ Uses simulation `gameTime`, not wall clock.
 
 ### Early repayment
 
-`Repay` books `LOAN −remainingPrincipal` with `time = -1`; remaining interest booking is commented out (`loan.script.tl:177–185`). GUI enables repay when `remainingPrincipal <= balance`.
+`Repay` books `LOAN −remainingPrincipal` with `time = -1`; remaining interest booking is commented out (`loan.script.tl:178–185`). `loan_util.getFullLoanAndInterestPayBack(loan)` returns the remaining principal and the remaining interest; only the principal is booked. GUI enables repay when `remainingPrincipal <= balance`.
 
 ### Loan GUI events
 

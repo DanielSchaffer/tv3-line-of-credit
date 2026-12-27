@@ -16,6 +16,8 @@ api.cmd.sendCommand(cmd [, callback])
 | `name` | Event name (**subscription key**) |
 | `param` | Payload |
 
+`makeScriptingSendEventCmd` broadcasts the event to all scripts. `sendCommand` takes an optional callback `function(data, success, resultEntities)` that runs after the command executes.
+
 ### Delivery timing
 
 - **Engine context** (`handleEvent`): journal and state commands from `sendCommand` run **immediately**.

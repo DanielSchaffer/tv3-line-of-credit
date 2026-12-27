@@ -43,4 +43,4 @@ Per-loan `timeStep = duration / numberOfMonths`; payment when `lastPayDay + time
 
 ## Notifications
 
-Auto-dismiss compares `gameTime` to `timestamp + autoDismissDuration` (`notifications.script.tl:89–91`). `autoDismissDuration` uses game-time ms (`notification_util.defaultAutoDismissDurationMs`).
+Auto-dismiss compares `gameTime` to `timestamp + autoDismissDuration` (`notifications.script.tl:90–92`). `autoDismissDuration` uses game-time ms (`notification_util.defaultAutoDismissDurationMs`).

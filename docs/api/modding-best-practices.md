@@ -14,6 +14,10 @@ Labels used below:
 
 ## Official — Urban Games / TF3 wiki
 
+The [Modding Manual](https://wiki.transportfever3.com/doku.php?id=modding:start) is part of the Transport Fever 3 Wiki at wiki.transportfever3.com. Its Start page describes the wiki as "a collaborative work of the Transport Fever 3 development team at Urban Games and the Transport Fever community". The site is on the game's own domain, lists Urban Games in its footer, and links the Urban Games contact page, so it is the game's official wiki, with community contributions. It is the **starting point for mod structure, `mod.json`, mod parameters and run scripts, resource types and publishing**; see [mod-packaging.md](mod-packaging.md) for how our docs line up with those pages.
+
+Wiki coverage of scripting is partial. In the manual's Scripting section, "Game Scripts" and "User Interface" are marked "Coming Soon", and there is no GUI/React page. The API Reference page links the wiki's own generated scripting reference ([stable](https://wiki.transportfever3.com/script-doc/), [preview](https://wiki.transportfever3.com/preview-script-doc/)) and says the reference is not yet complete.
+
 ### Assets and content (**Official**)
 
 [Common Pitfalls and Best Practices](https://wiki.transportfever3.com/doku.php?id=modding:general:bestpractice) and [Guidelines & Requirements](https://wiki.transportfever3.com/doku.php?id=modding:general:guidelines) are the primary official checklists. They are **asset-heavy**: draw calls, LODs (about a quarter of the triangles per lower LOD), light count and range, glass sorting, and Model Editor stats. Script mods without meshes still inherit the Mod Hub / tech rules from Guidelines.
@@ -31,7 +35,7 @@ There is **no** dedicated official guide for game-script hot paths (per-`update`
 
 ### Game Scripts wiki page (**Official**, TF2-shaped)
 
-[Game Scripts](https://wiki.transportfever3.com/doku.php?id=modding:scripting:gamescripts) covers engine vs GUI threads, no direct shared variables across those threads, and the usual callbacks (`update`, `postUpdate`, `handleEvent`, `guiUpdate`, `guiHandleEvent`) plus save/load. The page carries a banner that it is **not yet adapted for Transport Fever 3**, so treat structure as TF2-shaped and verify against TF3 Teal stubs and shipped base scripts. It is thin on performance.
+[Game Scripts](https://wiki.transportfever3.com/doku.php?id=modding:scripting:gamescripts) covers engine vs GUI threads, no direct shared variables across those threads, and the usual callbacks (`update`, `postUpdate`, `handleEvent`, `guiUpdate`, `guiHandleEvent`) plus save/load. The page carries a banner that it is **not yet adapted for Transport Fever 3**, so treat structure as TF2-shaped and verify against TF3 Teal stubs and shipped base scripts. Its `save` / `load` callbacks and `game.interface.sendScriptEvent` are TF2; the TF3 definitions (`base/tealdef/scripts/gamescript.d.tl`) have `GameScriptState` with `get` / `set` and no `save` / `load` (read from files, not tested in game). It is thin on performance.
 
 For TF3 lifecycle and state as observed from base sources in this repo, see [game-script-lifecycle.md](game-script-lifecycle.md).
 
@@ -44,6 +48,10 @@ For TF3 lifecycle and state as observed from base sources in this repo, see [gam
 ## Community — TF2 / TF3 practice and gotchas
 
 These are **not** Urban Games–authored. They are widely cited for script mods and remain useful until TF3 has richer official scripting performance docs.
+
+### Lua API reference (**Community**)
+
+[TF3 Lua API reference](https://tf3-docs.transportfever.net/en/reference/index.html) on tf3-docs.transportfever.net. The site is an unofficial fan site, not affiliated with Urban Games. It generates pages from the game's Teal definitions (`base/tealdef`, `api/tealdef`) and adds notes and usage counts from the base game. Use it for **lookups** (record fields, function signatures, which base scripts call what). The installed game's files and in-game tests win when they disagree with it, and so do the wiki pages above.
 
 ### Community scripting overview (**Community**)
 
@@ -91,6 +99,9 @@ Mods here target **Lua 5.2** and must also run under 5.1 and LuaJIT in tests. Av
 | Official API only, edge cases, console perf | [Guidelines](https://wiki.transportfever3.com/doku.php?id=modding:general:guidelines) | Official |
 | Game-script callbacks / threads (wiki still TF2-shaped) | [Game Scripts](https://wiki.transportfever3.com/doku.php?id=modding:scripting:gamescripts) | Official |
 | Transformator `api` restriction | [Vehicle advanced topics](https://wiki.transportfever3.com/doku.php?id=modding:vehicles:advancedtopics) | Official |
+| Modding manual start (structure, `mod.json`, params, resources, publishing) | [Modding Manual](https://wiki.transportfever3.com/doku.php?id=modding:start) | Official |
+| Wiki-generated scripting reference | [stable](https://wiki.transportfever3.com/script-doc/), [preview](https://wiki.transportfever3.com/preview-script-doc/) | Official |
+| Lua API lookups (fields, signatures) | [tf3-docs reference](https://tf3-docs.transportfever.net/en/reference/index.html); installed files win on conflict | Community |
 | TF3 scripting from Teal | [tf3-docs scripting](https://tf3-docs.transportfever.net/en/guides/scripting.html) | Community |
 | Save size, `getEntities`, hot-path cost | Steam / transportfever.net threads linked above | Community |
 | Locals, tables, GC | Ierusalimschy PDF, lua-users tips | Language |

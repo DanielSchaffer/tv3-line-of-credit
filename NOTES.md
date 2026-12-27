@@ -3,7 +3,7 @@
 Sources:
 - **The base Teal sources**, which ship with the game in `base/content/*.zip` (`game_mechanics`, `gui`, `scripts`, `mission`, `base`, `economy`, …), plus the definitions in `base/tealdef/**` and `api/tealdef/api/*.d.tl`. The file and line references below are into those sources.
 - The bundled mods in `mods/release/`.
-- The community docs (https://tf3-docs.transportfever.net/en/, v2026.10.23.2) and the official wiki.
+- The unofficial community docs (https://tf3-docs.transportfever.net/en/, v2026.10.23.2; Lua API reference: https://tf3-docs.transportfever.net/en/reference/index.html), which are for lookups: the installed game's files and in-game tests win when they disagree. And the official wiki ([modding manual](https://wiki.transportfever3.com/doku.php?id=modding:start)).
 - Example mods: `Staery/tf3-planner`, `AlasdairH/tf3-warehouse-to-buildings`, `sweetgiorni/tf3-lua-bridge`.
 
 Confidence: **High** = read in the base sources or definitions. **Medium** = strong inference. **Low** = guess. Items that still need a running game are in the [LIVE checklist](#live-checklist) at the end.
@@ -15,7 +15,7 @@ Confidence: **High** = read in the base sources or definitions. **Medium** = str
 ## 1. Journal booking
 
 - Categories (`base/tealdef/scripts/journal.d.tl`): `LOAN` ("Loan taken or repaid") and `INTEREST`. The full set is LOAN, INTEREST, CONSTRUCTION, ACQUISITION, MAINTENANCE, INCOME, OTHER, SUBSIDY. **High.**
-- Base loans build their entries with `loan_util.makeLoan(amount, time)` (`LOAN`) and `loan_util.makeInterest(amount, time)` (`INTEREST`), and book them with `api.cmd.makeJournalBookAssetCmd(player, entry, Vec3f(0,0,0))`. **Every base loan booking uses `time = -1`** (`loan.script.tl:94-98,134,174`). **High.**
+- Base loans build their entries with `loan_util.makeLoan(amount, time)` (`LOAN`) and `loan_util.makeInterest(amount, time)` (`INTEREST`), and book them with `api.cmd.makeJournalBookAssetCmd(player, entry, Vec3f(0,0,0))`. **Every base loan booking uses `time = -1`** (`loan.script.tl:94-98,135,174`). **High.**
 - LoC mapping, following the base signs:
   - Draw: `LOAN +amount`.
   - Principal repayment (scheduled or manual): `LOAN −principal`.
@@ -127,11 +127,11 @@ Confidence: **High** = read in the base sources or definitions. **Medium** = str
 
 ## 8. Notifications
 
-- A notification type is two files with the **same base name** in the mod's `content/`; `notification_util` maps `.script` to `.res`:
+- A notification type is two files with the **same base name** in the mod's `content/`; `notification_util` maps `.script` to `.res`. An optional `simUpdateScript` in the `.res.lua` computes `simParams`, the second argument of `useDataState` (see [notifications.md](docs/api/notifications.md)):
   - `loc_auto_draw_notification.res.lua`: `function data() return { type = "notification", data = { guiType = "Info", label = _("Line of Credit"), initiallyIgnoredType = false } } end`
-  - `loc_auto_draw_notification.script.lua` (every base type script is `.tl`): returns `{ useDataState = function(params) return { title = …, description = …, icon = "::/game_mechanics/finance/icons/symbol_hand_dollar.tga", onClick = … } end }`
+  - `loc_auto_draw_notification.script.lua` (every base type script is `.tl`): returns `{ useDataState = function(params, simParams) return { title = …, description = …, icon = "::/game_mechanics/finance/icons/symbol_hand_dollar.tga", onClick = … } end }`
 - Send it from the engine: `api.cmd.sendCommand(api.cmd.makeScriptingSendEventCmd("", "Notifications", "add", { type = "<modId>::/…/loc_auto_draw_notification.script", params = {…plain data…}, autoDismissDuration = 60000 }))`. The base default is `notification_util.defaultAutoDismissDurationMs`.
-  - `add` events are dropped while notifications are paused (at mission start) and for ignored types.
+  - `add` events are dropped while notifications are paused (at mission start), and for ignored types only when the player's filter is set to ignore them fully. Otherwise an ignored type is stored as dismissed, so it appears in the log and not as a pop-up (`notification_util.tl:137-145`).
   - `useDataState` runs in the GUI.
 - `NotificationGuiData` = `title`, `description`, `icon`, plus optional `onClick(stack, dryRun)`, `wouldClick`, `soundOnMount`, `progress`, `status` and others. The rank-up notification's `onClick` opens the Company window; a LoC notification can open the LoC window the same way.
 - Icon paths are written without `@2x` (file `x@2x.tga`, path `x.tga`). Finance icons:

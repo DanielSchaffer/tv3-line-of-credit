@@ -15,7 +15,7 @@ React recipes: `ug_require "/gui/main/react.lua"`. Extension points use resource
 | `GameBarInfoDisplayExtension` | `gui/game_bar/game_bar_widgets.tl:70` — template: `game_bar_display_earnings_plugin/` |
 | `MainModButtonAreaExtension` | `gui/main/main_mod_button_area.tl` — adds radial "Mods" entry when any plugin exists |
 | `RadialMenuExtension` | `gui/main/radial_menu_extension.tl` — wrapper for `builtin.RadialMenuChild` |
-| `ModEntryPointExtension` | `gui/main/mod_entry_point.tl`, used in `game.tl:84` — root mount for mod UI |
+| `ModEntryPointExtension` | `gui/main/mod_entry_point.tl`, used in `game.tl:84` — root mount for mod UI. Each plugin recipe is added to the game UI root as a `FloatingLayoutChild` with `h = 0, v = 0` |
 
 Mods call `react.RegisterExtensionPoint0(getOwningModId(), "Name")` in their GUI scripts. Plugin `filePath` uses **`getCurrentModId()`** at load; `getOwningModId` may be unavailable in arbitrary helper files.
 
