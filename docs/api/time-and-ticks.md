@@ -33,6 +33,7 @@ dayIndex   = floor(gameTime / getDefaultDayDuration())
 ## `update(dt)`
 
 - `dt == 0` → paused; base loan script returns early (`loan.script.tl:43–45`).
+- **game** (2026-12-27): `update` is still called while the game is paused, with `dt == 0`, several times per 20 s; a script that reads game values then reads frozen ones (see [transport-signals.md](transport-signals.md)).
 - **LIVE:** exact `dt` units per step; prefer `gameTime` for scheduling, not accumulating `dt`.
 
 Calendar speed (`makeGameSetCalendarSpeedCmd`) can differ from simulation speed; base loan billing keys off `gameTime`.
