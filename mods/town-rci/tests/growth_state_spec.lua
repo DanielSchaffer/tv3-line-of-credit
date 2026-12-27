@@ -55,3 +55,19 @@ test("give back: experience is sent only with a base record and a working pass-o
   eq(gs.giveBackExperience(0, false, true), 0)
   eq(gs.giveBackExperience(nil, false, true), 0)
 end)
+
+test("give back: initial = built over size factors, so initial x sizeFactors fits what is built (Plainfield)", function()
+  local sf = { 5.218, 6.594, 4.269 }
+  local out = gs.giveBackInitial({ 302, 461, 369 }, sf)
+  eq(out[1], 58); eq(out[2], 70); eq(out[3], 86)
+  for i = 1, 3 do ok(math.abs(out[i] * sf[i] - ({ 302, 461, 369 })[i]) < sf[i], "within one unit of built") end
+  local sum = out[1] + out[2] + out[3]
+  ok(math.abs(sum * 5.28 - 1132) < 15, "vanilla's sum(initial) x factor lands near built")
+  eq(gs.giveBackInitial({ 10, 10, 10 }, { 0, -1, 2 })[1], 0)
+end)
+
+test("state: an estimated initial divides the reset live values by the size factors", function()
+  local est = gs.estimateInitial({ 329, 515, 468 }, { 5.218, 6.594, 4.269 })
+  ok(math.abs(est[1] - 63.05) < 0.01)
+  ok(math.abs(est[2] - 78.1) < 0.1 and math.abs(est[3] - 109.6) < 0.1)
+end)

@@ -49,4 +49,28 @@ function M.giveBackExperience(pending : integer, passOnBroken : boolean, baseRec
   return pending
 end
 
+-- initialLandUseCapacities for a town that is given back: each land use's built capacity over its size factor, rounded
+-- (what the base town editor does for a new size, gui.zip town editor `makeCmdSize`). Then initial x sizeFactors is
+-- what stands, and vanilla's sum(initial) x factor lands near it, as in a vanilla town (Plainfield: 214 x 5.28 = 1130
+-- against 1132 built). A size factor of 0 or less gives 0 for that land use.
+function M.giveBackInitial(built : {number}, sizeFactors : {number}) : {integer}
+  local out : {integer} = {}
+  for i = 1, 3 do
+    local f = sizeFactors[i]
+    out[i] = (f ~= nil and f > 0) and math.max(0, math.floor(built[i] / f + 0.5)) or 0
+  end
+  return out
+end
+
+-- The best guess at the initial capacities from before the take-over, for an entry saved without them: the live
+-- values (reset by the engine to what is built) over the size factors. Files-only estimate, see the docs.
+function M.estimateInitial(live : {number}, sizeFactors : {number}) : {number}
+  local out : {number} = {}
+  for i = 1, 3 do
+    local f = sizeFactors[i]
+    out[i] = (f ~= nil and f > 0) and live[i] / f or live[i]
+  end
+  return out
+end
+
 return M

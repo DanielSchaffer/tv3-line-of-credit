@@ -150,6 +150,7 @@ end
 global record ApiCmd
 	sendCommand : function(any)
 	makeTownSetDevelopmentActiveCmd : function(Engine.Entity, boolean) : any
+	makeTownSetInitialLandUseCapacitiesCmd : function(Engine.Entity, {integer}) : any
 	makeTownDevelopAtCmd : function(Vec2f, boolean, boolean) : any
 	makeScriptingSendEventCmd : function(string, string, string, any) : any
 end

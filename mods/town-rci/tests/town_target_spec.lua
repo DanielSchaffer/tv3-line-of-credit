@@ -58,3 +58,25 @@ test("target: constants are the base script's", function()
   eq(target.MAX_TOWN_FRACTION, 0.5); eq(target.MAX_TOWN_FRACTION_FROM, 0.4)
   eq(target.MAX_MAP_FRACTION, 0.4); eq(target.MAX_MAP_FRACTION_FROM, 0.32)
 end)
+
+-- Replay of the Plainfield numbers (3/2/05 log): vanilla initial 58/69/87, sizeFactors 5.218/6.594/4.269, factor 5.28.
+test("target: Plainfield stays near 1130 at factor 5.28 and rises only with the factor", function()
+  local initial = { 58, 69, 87 }
+  local sizeFactors = { 5.218, 6.594, 4.269 }
+  local built = { 302, 461, 369 }
+  local current = {}
+  for i = 1, 3 do current[i] = initial[i] * sizeFactors[i] end
+  local due, newSum = target.growthDue(initial, current, 5.28)
+  near(newSum, 1129.92)
+  ok(newSum > 1100 and newSum < 1160, "near 1130")
+  ok(not due, "nothing to grow: the town already stands at its target")
+  -- Building more (what the mod does with DevelopAt) must not move the target: the captured initial is fixed.
+  local _, again = target.growthDue(initial, { 329, 515, 468 }, 5.28)
+  near(again, newSum)
+  -- Only the factor moves it.
+  local _, higher = target.growthDue(initial, built, 5.5)
+  near(higher, 214 * 5.5)
+  -- The runaway: applying the factor to the reset initial (= built) gives about 7000.
+  local _, runaway = target.growthDue({ 329, 515, 468 }, built, 5.28)
+  ok(runaway > 6000, "this is the bug the captured initial avoids")
+end)
