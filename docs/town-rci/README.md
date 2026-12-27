@@ -38,7 +38,7 @@ Towns keep growing as in the normal game but never add or change roads: the play
 Mod option "Control town growth", key `town_growth_control` (`mod.json` `params`, `ComboBox` Off/On, default Off), chosen when starting or loading a save and stored with it. It applies to all towns. Turn it off, and load and save once, before removing the mod: towns the mod controls have their own development switched off, and removing the mod while it is on leaves them frozen. The mod description says so. Whether the options screen shows the option and the script reads 0 or 1 is **LIVE** (see [`../api/mod-packaging.md`](../api/mod-packaging.md)); the script logs `TGROW option town_growth_control = <value>` once and treats a missing value as off.
 
 - On: each town whose development is on gets it switched off by `makeTownSetDevelopmentActiveCmd`, and the mod builds for it. Towns whose development was already off and that are not in the mod's list are never touched. If someone else turns a controlled town's development back on, the mod switches it off again at its next step (the option controls all towns).
-- Off, or any engine error (logged once as `TGROW PROBLEM ...`): every town the mod changed gets development back and the script stops until the save is reloaded. Towns added later are taken over at the next step; removed towns are forgotten.
+- Off, or any engine error (logged once as `TGROW PROBLEM ...`): every town the mod changed gets development back and the script stops, in every copy of it (see below), until the option is switched off: the stop is saved in the script state as `stopped`. Towns added later are taken over at the next step; removed towns are forgotten.
 - The list of towns the mod switched off lives only in the script state (`growth_state.tl`). A newer or older state version is migrated with the list kept, never reset. If the state is lost altogether (the save loaded without the mod's script state, or the mod removed while on and added again later), those towns cannot be told apart from towns someone else switched off: the mod leaves them off, with the option on or off, and they need `makeTownSetDevelopmentActiveCmd(town, true)` by hand or another mod. Turn the option off and load and save once before removing the mod.
 
 ## How it works
@@ -73,3 +73,19 @@ A town is visited at most every `VISIT_DAYS` (a step every `STEP_DAYS` visits at
 - The copied constants and lines are checked against the installed base files by `tests/vanilla_match_spec.lua` (skipped in CI and without the game).
 - When the player turns the option off, towns resume vanilla growth from their stored size: the first base step catches up all the growth the mod's target had made, and sends size updates (which add streets). The mod never writes the size itself.
 - Building type, zoning and the pills are untouched; a controlled town's pills compare built capacity with the engine's own target, which follows what is built.
+
+## Copies of the script module
+
+The game runs several copies of the script's module-level variables in one loaded game, each calling `update` itself (**game**, 2026-12-27: 21 copies in a save with one script entity and 21 towns, new ones appearing during play). What the growth control keeps per copy, and what that means:
+
+| Module-level variable | Per copy means | Verdict |
+|---|---|---|
+| `nextStepMs` | each copy steps on its own schedule; `listTowns` and the checks run once per copy | harmless: visits are paced by `entry.lastMs` in the saved state, so a town is built along once per visit interval, not once per copy |
+| `sessionStarted` | a copy that starts late resets `topUpBroken`, `xpMisses` and `xpExpected` in the shared state | minor: only delays noticing that passing experience on does not work |
+| `subscribed` | each copy calls `subscribeToEvent` again | harmless (reasoned) |
+| `reported`, `tierByCargo` | log lines once per copy; caches rebuilt per copy | harmless |
+| `ticks` | counts this copy's updates; used only when `growthPerTick > 0` (base value 0) | would count experience once per copy if the base value were above 0 (reasoned; dormant) |
+| `stopped` | only the copy that failed stopped | **fixed**: the stop is saved as `stopped` in the state, and every copy checks it |
+
+- **game**: the saved state is shared between copies: one `TGROW` summary line per town per interval although 21 copies each ran a step (the summary is gated by `entry.lastLogMs` in the state), and town experience stayed within 0.1 % of an unmodified run (Plainfield 36028 against 36008 at the same date), so experience events are not counted once per copy.
+- **Only read from the files / reasoned**: that two copies never run `update` at the same moment (the state is read, changed and set without a lock); that `handleEvent` reaches one copy per event.
