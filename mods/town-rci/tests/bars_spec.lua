@@ -77,6 +77,32 @@ test("bars: split gives the steps above and below the line", function()
   eq(B.split(0)[1], 0); eq(B.split(0)[2], 0)
 end)
 
+test("bars: every column has the same cells, the line at the same index, whatever the value", function()
+  local axis
+  for steps = -B.STEPS, B.STEPS do
+    local c = B.cells(steps)
+    eq(#c, 2 * B.STEPS + 1)
+    local at, on = nil, 0
+    for i, kind in ipairs(c) do
+      if kind == "axis" then at = i elseif kind == "on" then on = on + 1 end
+    end
+    eq(at, B.STEPS + 1)
+    eq(on, math.abs(steps))
+    axis = axis or at
+    eq(at, axis)
+  end
+end)
+
+test("bars: up cells are filled next to the line and grow up, down cells grow down", function()
+  local c = B.cells(2)
+  eq(c[B.STEPS], "on"); eq(c[B.STEPS - 1], "on"); eq(c[B.STEPS - 2], "off")
+  eq(c[B.STEPS + 2], "off")
+  local d = B.cells(-1)
+  eq(d[B.STEPS + 2], "on"); eq(d[B.STEPS + 3], "off"); eq(d[B.STEPS], "off")
+  eq(B.cells(B.STEPS)[1], "on")
+  eq(B.cells(-B.STEPS)[2 * B.STEPS + 1], "on")
+end)
+
 test("bars: tooltip lists target, built and signed gap per land use", function()
   local t = B.tooltip({ 120, 50 }, { 100, 60 }, { "R", "C" })
   eq(t, "R: target 120, built 100, gap +20\nC: target 50, built 60, gap -10")

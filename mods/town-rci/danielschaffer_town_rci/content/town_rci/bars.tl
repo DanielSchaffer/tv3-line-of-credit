@@ -47,6 +47,19 @@ function M.split(steps : integer) : {integer}
   return { 0, -steps }
 end
 
+-- The cells of one column, top to bottom: STEPS cells above the line, the line, STEPS cells below it (2 * STEPS + 1
+-- entries). "on" = filled, "off" = empty (same size, transparent), "axis" = the middle line. Every column has the same
+-- cells at the same sizes, whatever the value, so the line is at the same height in all of them; only colours change.
+function M.cells(steps : integer) : {string}
+  local parts = M.split(steps)
+  local up, down = parts[1], parts[2]
+  local out : {string} = {}
+  for i = 1, M.STEPS do out[#out + 1] = (M.STEPS - i + 1) <= up and "on" or "off" end
+  out[#out + 1] = "axis"
+  for i = 1, M.STEPS do out[#out + 1] = i <= down and "on" or "off" end
+  return out
+end
+
 -- True when two demand results draw the same: the same bar steps and the same tooltip numbers. Lets the label keep the
 -- previous result (and so skip a re-render) when only unseen digits changed. `other` counts, because the tooltip shows it.
 function M.sameView(a : TownRciDemand.Result, b : TownRciDemand.Result) : boolean
