@@ -41,6 +41,9 @@ In `guiHandleEvent`, engine `state` is **read-only**; `guiState` is writable (de
 
 Module-level globals can exist in multiple Lua VM copies; durable data belongs in `state:get()` / `set()`.
 
+- **game** (2026-12-27, a 13,700-resident save with 48 lines): one game script loaded once (a single "Creating entity for newly added GameScript" line for `town_growth.gs`), yet module-level variables of a script module existed in 10 to 14 copies after one load, and the number grew during play. Each copy ran its own first-`update` code (a `started` flag set per copy, so "started" was logged 21 times), kept its own counters and timers, and ran its own `update` calls; they logged from the same `update` hook, with interleaved lines, so a log line cannot be tied to one copy. Whether `state:get()` is shared between the copies was not tested here. So a module-level flag, timer or counter does not mean once per game: it means once per copy.
+- **game**: the log shows `Resetting Lua StateProvider` shortly after the load finished. The copies look like extra Lua states the engine creates, not reloads of the script's saved state (inferred): copies had different counters at the same moment, and none was reset when another appeared.
+
 ## Lifecycle events (`id == ""`)
 
 | `name` | Typical base behavior |
