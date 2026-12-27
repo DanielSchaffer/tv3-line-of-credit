@@ -16,6 +16,7 @@ Engine and GUI APIs traced from shipped base sources and `api/tealdef` stubs. No
 | [builder-proposals.md](builder-proposals.md) | `builder.proposal*` events, costs, return values |
 | [notifications.md](notifications.md) | Notification types, `Notifications` events |
 | [towns.md](towns.md) | Town capacity targets, the town label recipe, recipe replacement |
-| [transport-signals.md](transport-signals.md) | Stops, lines, road speeds and vehicles a game script can read; the traffic flow overlay (tested in game, except lines and the overlay thresholds) |
+| [transport-signals.md](transport-signals.md) | Stop room readings, line room and bus/train modes, road speeds and vehicles a game script can read; the traffic flow overlay (tested in game, except the overlay thresholds) |
+| [transport-stops-lines.md](transport-stops-lines.md) | Lines of a stop, line health, vehicle capacities and passenger counts at stops (tested in game unless marked files) |
 | [teal.md](teal.md) | Writing mod scripts in Teal: what the game loads, requires, type checking |
 | [mod-packaging.md](mod-packaging.md) | `mod.json`, run hooks, params, `_content.json` |
