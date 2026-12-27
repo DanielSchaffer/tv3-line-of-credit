@@ -145,14 +145,17 @@ local function giveBack(s : TownControlState, e : Engine.Entity)
   -- development on resets them again, ours wins (order untested in game, see docs/town-rci/README.md).
   local town = townOf(e)
   local built = demand.totals(api.engine.util.town.computeActualTownBuildingCapacityPerType(e))
-  api.cmd.sendCommand(api.cmd.makeTownSetInitialLandUseCapacitiesCmd(e, gstate.giveBackInitial(built as {number}, town.sizeFactors as {number})))
+  api.cmd.sendCommand(api.cmd.makeTownSetInitialLandUseCapacitiesCmd(e, gstate.giveBackInitial(built as {number}, town.sizeFactors as {number}, entry.initial)))
 end
 
 local function giveAllBack(s : TownControlState, why : string)
   local list : {Engine.Entity} = {}
   for e, _ in pairs(s.towns) do list[#list + 1] = e end
-  for _, e in ipairs(list) do giveBack(s, e) end
-  if #list > 0 then say(string.format("%s RESTORED %d towns (%s)", glog.PREFIX, #list, why)) end
+  local done, failed = gstate.giveEachBack(list, function(e : Engine.Entity) giveBack(s, e) end)
+  for _, f in ipairs(failed) do
+    say(glog.problem(string.format("giving town %s its development back failed (%s): %s", tostring(f[1]), why, f[2])))
+  end
+  if #done > 0 then say(string.format("%s RESTORED %d towns (%s)", glog.PREFIX, #done, why)) end
 end
 
 -- Sets the town's initial capacities so that the game's own target (initial x sizeFactors) is the mod's. The first
@@ -443,10 +446,12 @@ local function runStep(state : GameScriptState<TownControlState>, now : number)
       local lu = s.towns[e] and s.towns[e].landUse or currentLandUse(town)
       for i = 1, 3 do ctx.world[i] = ctx.world[i] + lu[i] end
     end
-    for _, id in ipairs(due) do
-      local e = id as Engine.Entity
-      visit(s, ctx, e, s.towns[e])
-    end
+    gstate.saveOnError(s, function(saved : TownControlState) state:set(saved) end, function()
+      for _, id in ipairs(due) do
+        local e = id as Engine.Entity
+        visit(s, ctx, e, s.towns[e])
+      end
+    end)
   end
 
   -- A short summary per town now and then.

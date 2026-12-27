@@ -155,6 +155,8 @@ global record TownControlStateLogic
 	startSession : function(s : TownControlState)
 	giveBackExperience : function(pending : integer, passOnBroken : boolean, baseRecordExists : boolean) : integer
 	initialFor : function(wanted : {number}, sizeFactors : {number}) : {integer}
-	giveBackInitial : function(built : {number}, sizeFactors : {number}) : {integer}
+	giveBackInitial : function(built : {number}, sizeFactors : {number}, saved : {number} | nil) : {integer}
+	giveEachBack : function(list : {Engine.Entity}, giveOne : function(Engine.Entity)) : {Engine.Entity}, {{Engine.Entity, string}}
+	saveOnError : function(s : TownControlState, save : function(TownControlState), fn : function())
 	estimateInitial : function(live : {number}, sizeFactors : {number}) : {number}
 end
