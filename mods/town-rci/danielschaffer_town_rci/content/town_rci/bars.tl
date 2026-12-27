@@ -12,8 +12,11 @@ local M : TownRciBars = {
   STEP_PX = 3,
   -- Width of a bar cell, in pixels.
   BAR_WIDTH = 20,
-  -- Width of the middle line, in pixels: wider than the bar, sticking out equally on both sides. The column is this wide.
-  LINE_WIDTH = 24,
+  -- How far the middle line sticks out past the bar on each side, in pixels. Built as two stub pieces of exactly this
+  -- size beside the bar-wide middle piece, so both sides are the same number whatever the UI scale (no centring).
+  LINE_OVERHANG = 3,
+  -- Width of the whole middle line, in pixels: BAR_WIDTH + 2 * LINE_OVERHANG.
+  LINE_WIDTH = 26,
   -- Thickness of the middle line, in pixels.
   AXIS_PX = 2,
 }

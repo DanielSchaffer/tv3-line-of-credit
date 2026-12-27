@@ -55,19 +55,32 @@ local TownRciHudIcon = react.RegisterRecipe("TownRciHudIcon", function(params : 
   if current == nil then return original end
 
   react.setMouseTransparent(true)
-  -- One column per land use, made of 2 * STEPS + 1 fixed-size cells (bars.cells): STEPS above the line, the line, STEPS
-  -- below. Every column has the same cells at the same sizes whatever the value; a filled cell only gets a colour class
-  -- (town_label.css.lua), so the line is at one height in all columns and nothing is resized.
+  -- One column per land use, made of 2 * STEPS + 1 rows of the same fixed size (bars.cells): STEPS above the line, the
+  -- line, STEPS below. Every column has the same rows at the same sizes whatever the value; a filled cell only gets a
+  -- colour class (town_label.css.lua), so the line is at one height in all columns and nothing is resized. Every row is
+  -- three pieces side by side: a left piece, the bar-wide middle, a right piece of the same size as the left. The line's
+  -- overhang is those two pieces, so it is equal on both sides at any UI scale; no centring is involved.
+  local function piece(class : string) : TreeNodeId
+    return builtin.Component{ meta = { class = class } }
+  end
   local columns : {TreeNodeId} = {}
   local steps = bars.allSteps(current.target, current.built)
   for landUse, n in ipairs(steps) do
     local key = demand.LAND_USES[landUse]:lower()
     local children : {TreeNodeId} = {}
     for _, kind in ipairs(bars.cells(n)) do
-      local class = "rci-cell"
-      if kind == "axis" then class = "rci-axis, rci-axis-" .. key
-      elseif kind == "on" then class = "rci-cell, rci-on-" .. key end
-      children[#children + 1] = builtin.Component{ meta = { class = class } }
+      local left, middle, right = "rci-pad", "rci-cell", "rci-pad"
+      if kind == "axis" then
+        local color = "rci-axis-" .. key
+        left, middle, right = "rci-axis, rci-axis-stub, " .. color, "rci-axis, rci-axis-mid, " .. color, "rci-axis, rci-axis-stub, " .. color
+      elseif kind == "on" then
+        middle = "rci-cell, rci-on-" .. key
+      end
+      children[#children + 1] = builtin.BoxLayout{
+        orientation = builtin.type.Orientation.Horizontal,
+        children = { piece(left), piece(middle), piece(right) },
+        meta = { class = "rci-cell-row" },
+      }
     end
     columns[landUse] = builtin.BoxLayout{
       orientation = builtin.type.Orientation.Vertical,
