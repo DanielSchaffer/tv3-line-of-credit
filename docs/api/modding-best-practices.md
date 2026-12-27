@@ -87,7 +87,7 @@ Default garbage collection is usually fine; tune or stop/restart the collector o
 
 ### Target runtime in this monorepo
 
-Mods here target **Lua 5.2** and must also run under 5.1 and LuaJIT in tests. Avoid `goto`, `//`, bitwise operators, and 5.3+ library functions; use `unpack or table.unpack` where needed. That is a **repo convention**, not an Urban Games rule.
+Mods here target **Lua 5.2**, the version the game embeds (**files**: the `TransportFever3` binary names "Lua 5.2", and `base/init.lua` uses `package.searchers`, which LuaJIT lacks). Avoid `//`, bitwise operators and 5.3+ library functions. That is a **repo convention**, not an Urban Games rule.
 
 ---
 

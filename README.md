@@ -55,7 +55,7 @@ docs/
   api/                                 shared generic TF3 API reference
   town-rci/                            Town RCI Display engine integration
   line-of-credit/                      LoC-specific engine integration and packaging
-.github/workflows/test.yml             CI: tests of both mods on 5.2, 5.1 and LuaJIT; type check against stubs
+.github/workflows/test.yml             CI: type check against stubs, then both mods' specs on Lua 5.2
 AGENTS.md                              guidance for coding agents and contributors
 NOTES.md                               engine findings for the LoC mod
 ```
@@ -70,7 +70,7 @@ tools/test.sh lua5.2       # generates Lua from the .tl files, then runs both mo
 tools/typecheck.sh         # type-checks against the installed game (set TF3_DIR if it is not in a default Steam folder)
 ```
 
-The specs also run on `lua5.1` and `luajit`. Each prints one line per spec and exits non-zero if any spec fails. `TL_STUBS=1 tools/typecheck.sh` runs without the game against `ci/stubs`; it does not check engine calls.
+The specs run on Lua 5.2, the version the game embeds. Each prints one line per spec and exits non-zero if any spec fails. `TL_STUBS=1 tools/typecheck.sh` runs without the game against `ci/stubs`; it does not check engine calls.
 
 ## Testing Line of Credit in game
 

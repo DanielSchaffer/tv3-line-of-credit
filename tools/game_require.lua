@@ -1,5 +1,5 @@
 -- Test stand-in for the game's `ug_require`, following the rules in the game's base/init.lua
--- (inside base/content/base.zip). Lua 5.1 / 5.2 / LuaJIT.
+-- (inside base/content/base.zip). Lua 5.2.
 --
 -- The game's require only resolves paths that end in .lua or .tl:
 --   "<modId>::/dir/file.ext"  absolute in a mod

@@ -45,7 +45,7 @@ end
 return {
   include_dir = include_dir,
   global_env_def = "all_def",
-  -- The generated Lua (tools/build-lua.sh) must run on Lua 5.1, 5.2 and LuaJIT without compat53.
+  -- The generated Lua (tools/build-lua.sh) must run on Lua 5.2, the version the game embeds, without compat53.
   gen_target = "5.1",
   gen_compat = "off",
 }

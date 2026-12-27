@@ -13,7 +13,7 @@ Teal is a typed dialect of Lua. Facts are tagged **game** (tested in a running g
 - Teal's own module lookup is disabled in the game's `tl.lua` (`search_for` and `search_module` log "not implemented"), so a `require "dotted.name"` is never a way to load a module. **files**
 - The game bundles tl `0.24.1+dev` (`base/tl.lua`, `VERSION`). **files**
 - What the game does with a type error in a `.tl` file is **LIVE**: the files do not show it, because the engine compiles `.tl` natively (`resolveutil.loadfile`) and that code is not readable. Do not rely on the game to find type errors: run the type check below before testing in game.
-- Whether the game checks types at all, and which Lua version `tl` generates for, are **LIVE**.
+- The game embeds Lua 5.2. **files** (the `TransportFever3` binary names "Lua 5.2"; `base/init.lua` uses `package.searchers`.) Whether the game checks types at all, and which Lua version its `tl` generates for, are **LIVE**; our `gen_target = "5.1"` output is only used by the specs.
 
 ## Types
 
@@ -37,6 +37,6 @@ tools/typecheck.sh       # type-checks every .tl file against the game's declara
 
 ## Tests
 
-- Specs stay Lua. `tools/test.sh [lua5.2|lua5.1|luajit]` generates Lua from the `.tl` files into `.build/` (`tools/build-lua.sh`, `gen_target = "5.1"`, no compat53) and runs both mods' specs.
+- Specs stay Lua. `tools/test.sh [lua5.2]` generates Lua from the `.tl` files into `.build/` (`tools/build-lua.sh`, `gen_target = "5.1"`, no compat53) and runs both mods' specs.
 - Modules load in the specs through `tools/game_require.lua`, which follows the game's resolution rules (extension required, file must exist in the mod, no dotted names, no base-game paths), so a load the game could not resolve fails in the tests.
 - The specs run the generated Lua, not the code the game compiles. They cannot show how the game's `tl` compiles a file or whether a type error stops it.

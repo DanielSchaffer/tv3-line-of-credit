@@ -179,6 +179,7 @@ test("draw: effect, limit enforced, integer amounts only", function()
   fails("available", L.draw(s2, MAR, 6 * M + 1))
   mustOk(L.draw(s2, MAR, 6 * M))
   fails("whole", L.draw(s, MAR, 1.5))
+  fails("invalid month", L.draw(s, MAR + 0.5, 1)) -- the message from advanceTo reaches the caller
   fails(nil, L.draw(s, MAR, 0))
   fails(nil, L.draw(s, MAR, -5))
   fails("no line", L.draw(L.newState(), MAR, 1))

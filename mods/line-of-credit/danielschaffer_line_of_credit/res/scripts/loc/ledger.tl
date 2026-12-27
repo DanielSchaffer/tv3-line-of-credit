@@ -310,8 +310,8 @@ end
 local function doDraw(state : LocState, now : number, amount : number, opts : LocDrawOpts, auto : boolean) : LocState, {LocEffect} | string
   if not state.line then return nil, "no line of credit open" end
   if not isPositiveInt(amount) then return nil, "amount must be a positive whole number" end
-  local s, effects = prepare(state, now)
-  if not s then return nil, effects end
+  local s, effects, err = prepare(state, now)
+  if not s then return nil, err end
   if amount > M.available(s) then return nil, "amount exceeds available credit" end
   local b = currentBatch(s, auto)
   s.history.locPrincipalDrawn = s.history.locPrincipalDrawn + amount
@@ -339,8 +339,8 @@ end
 -- monthsRemaining and loses interest in proportion to the principal repaid.
 function M.repay(state : LocState, now : number, amount : number, cash : number) : LocState, {LocEffect} | string
   if not isPositiveInt(amount) then return nil, "amount must be a positive whole number" end
-  local s, effects = prepare(state, now)
-  if not s then return nil, effects end
+  local s, effects, err = prepare(state, now)
+  if not s then return nil, err end
   if amount > M.totalOwed(s) then return nil, "amount exceeds total owed" end
   if cash == nil or amount > cash then return nil, "amount exceeds cash" end
   local left = amount
@@ -399,8 +399,8 @@ end
 -- trigger because of those payments, and records the month in the rolling
 -- window read by M.autoDrawWarning.
 function M.autoDraw(state : LocState, now : number, cash : number, opts : LocDrawOpts) : LocState, {LocEffect} | string
-  local s, effects = prepare(state, now)
-  if not s then return nil, effects end
+  local s, effects, err = prepare(state, now)
+  if not s then return nil, err end
   local amt = M.autoDrawAmount(s, cash)
   local turn = s.lastTurn
   local firstCheckAfterTurn = turn.month == s.month and not turn.autoChecked
@@ -455,16 +455,16 @@ end
 function M.openLine(state : LocState, now : number, terms : LocLine) : LocState, {LocEffect} | string
   if state.line then return nil, "a line of credit is already open" end
   if not validTerms(terms) then return nil, "invalid terms" end
-  local s, effects = prepare(state, now)
-  if not s then return nil, effects end
+  local s, effects, err = prepare(state, now)
+  if not s then return nil, err end
   s.line = lineFromTerms(terms)
   return s, effects
 end
 
 function M.closeLine(state : LocState, now : number) : LocState, {LocEffect} | string
   if not state.line then return nil, "no line of credit open" end
-  local s, effects = prepare(state, now)
-  if not s then return nil, effects end
+  local s, effects, err = prepare(state, now)
+  if not s then return nil, err end
   if M.totalOwed(s) > 0 then return nil, "line can only be closed when nothing is owed" end
   s.line = nil
   s.batches = {}
@@ -482,8 +482,8 @@ function M.rollover(state : LocState, now : number, terms : LocLine, mode : stri
   if not validTerms(terms) then return nil, "invalid terms" end
   mode = mode or config.defaults.rolloverMode as string
   if not config.rolloverModes[mode] then return nil, "unknown rollover mode" end
-  local s, effects = prepare(state, now)
-  if not s then return nil, effects end
+  local s, effects, err = prepare(state, now)
+  if not s then return nil, err end
   if terms.limit < M.totalOwed(s) then return nil, "total owed exceeds the new limit" end
   for _, b in ipairs(s.batches) do
     if mode == "respread" then

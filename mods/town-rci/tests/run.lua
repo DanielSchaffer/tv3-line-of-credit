@@ -1,4 +1,4 @@
--- Minimal dependency-free test runner (Lua 5.1 / 5.2 / LuaJIT).
+-- Minimal dependency-free test runner (Lua 5.2).
 -- The modules are Teal: build the Lua first, then run (tools/test.sh does both).
 -- Usage from repository root:
 --   tools/build-lua.sh && lua5.2 mods/town-rci/tests/run.lua
