@@ -12,6 +12,9 @@
 #        TF3_VALIDATE_BACKUP_DIR    where log copies go (default: .validate-logs/ in the main checkout, git-ignored)
 #        TF3_BIN_NAME               the game program's file name (default TransportFever3; tests use a fake name)
 #        TF3_VALIDATE_POLL          seconds between checks (default 0.5)
+#        TF3_VALIDATE_EXIT_WAIT     seconds to keep waiting after the process we started has exited (default 15): the real game may
+#                                   hand over to another process (Steam) that logs the result later; also waits while a game program runs
+# With no result, the report and the temporary folder are kept, and why each source was rejected is printed.
 # Never passes --and-cook. Never stops a process it did not start.
 set -uo pipefail
 
@@ -24,6 +27,7 @@ GRACE=${TF3_VALIDATE_GRACE:-10}
 KEEP=${TF3_VALIDATE_KEEP:-5}
 POLL=${TF3_VALIDATE_POLL:-0.5}
 BIN_NAME=${TF3_BIN_NAME:-TransportFever3}
+EXIT_WAIT=${TF3_VALIDATE_EXIT_WAIT:-15}
 
 read -r PKG MODID < <("$HERE/staging.sh" resolve "$MOD") || exit 2
 AREA=$("$HERE/staging.sh" staging-area) || exit 2
@@ -121,7 +125,8 @@ stop_game() {
     wait "$PID" 2>/dev/null
     PID=""
 }
-cleanup() { stop_game; rm -rf "$WORK"; }
+KEEP_WORK=0
+cleanup() { stop_game; [ "$KEEP_WORK" = 1 ] || rm -rf "$WORK"; }
 trap cleanup EXIT
 trap 'echo; echo "interrupted"; exit 130' INT TERM HUP
 
@@ -173,12 +178,32 @@ decide() {
     fi
 }
 
+# Says why each source gave no result.
+explain() {
+    echo "why there is no result:"
+    if [ ! -e "$JSON" ]; then echo "  report: $JSON does not exist"
+    elif [ ! -s "$JSON" ]; then echo "  report: $JSON is empty"
+    else
+        echo "  report: $JSON, $(wc -c < "$JSON" | tr -d ' ') bytes; last character '$(tr -d ' \t\r\n' < "$JSON" | tail -c 1)'; criticalPc: $(grep -c '"criticalPc"' "$JSON"), criticalConsole: $(grep -c '"criticalConsole"' "$JSON") occurrences"
+        head -c 600 "$JSON" | sed 's/^/    | /'; echo
+    fi
+    if [ ! -e "$LOG" ]; then echo "  log: $LOG does not exist"
+    else
+        echo "  log: $LOG, $(wc -c < "$LOG" | tr -d ' ') bytes, $( [ "$LOG" -nt "$MARK" ] && echo "newer" || echo "NOT newer" ) than the start marker; names our report file: $(grep -cF -- "$JSON" "$LOG" 2>/dev/null)"
+        echo "  log lines with 'Validation': $(grep -ci 'Validation' "$LOG" 2>/dev/null) (Failed: $(grep -ci 'Validation Failed' "$LOG" 2>/dev/null), Passed: $(grep -ci 'Validation Passed' "$LOG" 2>/dev/null))"
+        grep -i 'Validat\|Normal shutdown' "$LOG" 2>/dev/null | tail -5 | sed 's/^/    | /'
+    fi
+    echo "  process we started (pid ${PID:-none}) running: $(alive && echo yes || echo no); game programs now: $(running_games | wc -l | tr -d ' ')"
+}
+
 RESULT=""; LAST_SIZE=-1; LOG_SEEN=0; SOURCE=""; EXITED=0
 waited=0; max=$(awk -v t="$TIMEOUT" -v p="$POLL" 'BEGIN { printf "%d", t / p }')
-exit_wait=$(awk -v p="$POLL" 'BEGIN { printf "%d", 3 / p }')   # the game may write its last lines as it exits
+exit_wait=$(awk -v p="$POLL" -v w="$EXIT_WAIT" 'BEGIN { printf "%d", w / p }')   # the process we started may be a launcher; the game may log later
 while [ "$waited" -lt "$max" ]; do
     if alive; then decide; else EXITED=$((EXITED + 1)); decide final; fi
     [ -z "$RESULT" ] || break
+    # a game program that is still running (the one we started, or one it handed over to) gets the whole timeout
+    if ! alive && [ -n "$(running_games)" ]; then EXITED=0; fi
     if [ "$EXITED" -gt "$exit_wait" ]; then echo "the game program exited and left no result in the report or the log" >&2; break; fi
     sleep "$POLL"; waited=$((waited + 1))
 done
@@ -189,6 +214,9 @@ echo
 if [ -z "$RESULT" ]; then
     if [ "$waited" -ge "$max" ]; then echo "TIMEOUT: no validation result within ${TIMEOUT}s" >&2; else echo "NO RESULT" >&2; fi
     echo "log: $LOG" >&2
+    explain >&2
+    KEEP_WORK=1
+    echo "kept for inspection: $WORK (report.json, if the game wrote one)" >&2
     exit 3
 fi
 if [ "$SOURCE" = "report" ]; then

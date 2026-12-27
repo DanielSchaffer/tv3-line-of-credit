@@ -56,9 +56,22 @@ FAKE_MODE=quick run
 expect_rc 0 quick; expect_out "VALIDATION PASSED"; expect_out "report:"
 FAKE_MODE=quick-log-only run
 expect_rc 0 quick-log-only; expect_out "VALIDATION PASSED"; expect_out "result read from the log"
-FAKE_MODE=quick-nothing run
-expect_rc 3 quick-nothing; expect_out "exited and left no result"
+FAKE_MODE=quick-nothing TF3_VALIDATE_EXIT_WAIT=1 run
+expect_rc 3 quick-nothing; expect_out "exited and left no result"; expect_out "why there is no result"; expect_out "kept for inspection"
+rm -rf "${TMPDIR:-/tmp}"/tf3-validate.*
 echo "ok   validate: a program that writes its result and exits at once passes; one that exits with nothing fails"
+
+FAKE_MODE=real FAKE_REPORT=full run
+expect_rc 0 real; expect_out "VALIDATION PASSED"; expect_out "report:"
+FAKE_MODE=real FAKE_REPORT=none run
+expect_rc 0 real-log; expect_out "result read from the log"
+FAKE_MODE=real FAKE_REPORT=nocrit run
+expect_rc 0 real-nocrit; expect_out "result read from the log"
+FAKE_MODE=handover FAKE_REPORT=full TF3_VALIDATE_EXIT_WAIT=1 run
+expect_rc 0 handover; expect_out "VALIDATION PASSED"
+# the handed-over process ends by itself; the script must not stop it
+for _ in $(seq 60); do ps -axo args= | grep -F "$GAME/FakeTransportFever3" | grep -vq grep || break; sleep 0.2; done
+echo "ok   validate: the real log format and timing (result at 2 s, exit at 6 s), reports with or without the flags, and a launcher that hands over"
 
 FAKE_MODE=hang TF3_VALIDATE_TIMEOUT=2 run
 expect_rc 3 hang; expect_out "TIMEOUT"; gone hang
