@@ -77,6 +77,9 @@ cmd_link() {
         die "$link exists and is not a symlink; move it away yourself, nothing was changed"
     fi
 
+    [ "$(git check-ref-format --branch "$branch" 2>/dev/null)" = "$branch" ] \
+        || die "'$branch' is not a valid branch name"
+
     wt=$(worktree_for_branch "$branch")
     if [ -z "$wt" ]; then
         local slug=${branch//\//-}
@@ -93,7 +96,9 @@ cmd_link() {
 
     local target="$wt/mods/$pkg/$id"
     [ -d "$target" ] || die "branch '$branch' has no $target (mod not on that branch)"
-    ln -sfn "$target" "$link"
+    # Remove the old symlink first so ln can never create the new one inside the old target.
+    if [ -L "$link" ]; then rm "$link"; fi
+    ln -s "$target" "$link"
     echo "$id -> $target ($branch)"
 }
 

@@ -6,7 +6,7 @@ default:
 
 # Point a mod's staging link at a branch (creates a worktree in .worktrees/ if needed)
 link branch mod="town-rci":
-    @scripts/staging.sh link "{{mod}}" "{{branch}}"
+    @scripts/staging.sh link {{quote(mod)}} {{quote(branch)}}
 
 # Show each staging link: branch, commit, dirty or missing
 status:
@@ -18,4 +18,4 @@ branches:
 
 # Remove a mod's staging link
 unlink mod="town-rci":
-    @scripts/staging.sh unlink "{{mod}}"
+    @scripts/staging.sh unlink {{quote(mod)}}
