@@ -1,0 +1,61 @@
+-- Packaging checks: files the engine loads must be listed in _content.json and exist, and paths the
+-- scripts load by "<modId>::/..." must resolve to files in the mod.
+local test, ok, eq = T.test, T.ok, T.eq
+
+local here = (arg and arg[0] and arg[0]:match("^(.*[/\\])")) or "./"
+local modDir = here .. "../danielschaffer_town_rci/"
+local contentDir = modDir .. "content/"
+
+local function read(path)
+  local f = assert(io.open(path, "r"), "cannot open " .. path)
+  local src = f:read("*a"); f:close()
+  return src
+end
+
+local function exists(path)
+  local f = io.open(path, "r")
+  if f then f:close() end
+  return f ~= nil
+end
+
+local function listed()
+  local out = {}
+  for name in read(modDir .. "_content.json"):gmatch('"([^"]+%.[%a]+)"') do out[#out + 1] = name end
+  return out
+end
+
+test("packaging: every file in _content.json exists under content/", function()
+  local files = listed()
+  ok(#files > 0, "_content.json lists no files")
+  for _, name in ipairs(files) do ok(exists(contentDir .. name), "listed but missing: " .. name) end
+end)
+
+test("packaging: every .lua file under content/town_rci is listed in _content.json", function()
+  local inList = {}
+  for _, name in ipairs(listed()) do inList[name] = true end
+  local p = assert(io.popen('ls "' .. contentDir .. 'town_rci"'))
+  for name in p:lines() do
+    if name:match("%.lua$") then ok(inList["town_rci/" .. name], "not listed in _content.json: " .. name) end
+  end
+  p:close()
+end)
+
+test("packaging: mod.json modId matches the folder name", function()
+  eq(read(modDir .. "mod.json"):match('"modId"%s*:%s*"([^"]+)"'), "danielschaffer_town_rci")
+end)
+
+test("packaging: every <modId>::/ path in the scripts resolves to a mod file", function()
+  local p = assert(io.popen('ls "' .. contentDir .. 'town_rci"'))
+  local count = 0
+  for name in p:lines() do
+    if name:match("%.lua$") then
+      for path in read(contentDir .. "town_rci/" .. name):gmatch("danielschaffer_town_rci::/([%w_/%.]+)") do
+        count = count + 1
+        local target = path:match("%.lua$") and path or (path .. ".lua") -- res filePath omits the .lua
+        ok(exists(contentDir .. target), name .. " refers to missing " .. path)
+      end
+    end
+  end
+  p:close()
+  ok(count > 0, "found no mod paths to check")
+end)
