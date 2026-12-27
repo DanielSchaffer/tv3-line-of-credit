@@ -3,7 +3,7 @@
 -- shorter by GROWTH_BAR_SPACE when the town's development is off (TownHudIcon omits the growth bar then), so the
 -- overlap shrinks by the same amount and never reaches the text. Facts: the towns reference in docs ("Label height varies").
 local M : TownRciLabelLayout = {
-  -- Overlap that looks right on a label with the growth bar (tested in game, 2026-12-27).
+  -- Overlap that looks right on a label with the growth bar (seen on screen, 2026-12-27).
   OVERLAP_WITH_GROWTH_BAR = 6,
   -- Height of the growth bar (2 px) plus the 1 px innerSpacing before it, from base/gui hud_icon_master.css.lua.
   GROWTH_BAR_SPACE = 3,
