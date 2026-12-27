@@ -3,9 +3,18 @@
     "files": [
         "town_rci/config.tl",
         "town_rci/demand.tl",
+        "town_rci/growth_config.tl",
+        "town_rci/growth_log.tl",
+        "town_rci/growth_option.tl",
         "town_rci/label_layout.tl",
+        "town_rci/pace.tl",
+        "town_rci/roads.tl",
+        "town_rci/town_growth.gs.lua",
+        "town_rci/town_growth.script.tl",
         "town_rci/town_label.css.lua",
         "town_rci/town_label.res.lua",
-        "town_rci/town_label.script.tl"
+        "town_rci/town_label.script.tl",
+        "town_rci/town_target.tl",
+        "town_rci/xp.tl"
     ]
 }

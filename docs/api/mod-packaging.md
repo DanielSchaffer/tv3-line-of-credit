@@ -36,6 +36,8 @@ A hook is referenced as `<modId>::/<file>@<functionKey>`, where `functionKey` is
 
 Each entry has `key`, `name`, optional `tooltip`, `uiType` (`Button`, `Slider`, `ComboBox`, `IconButton` or `CheckBox`), `values` (strings, or file paths for `IconButton`), optional `numbers` (the values scripts receive; default 1, 2, 3, …) and optional `defaultIndex` (**0-based** in `mod.json`; script indices are 1-based).
 
+Our use: `mods/town-rci/danielschaffer_town_rci/mod.json` has one `ComboBox` entry, key `town_growth_control`, values Off/On, `numbers` `[0, 1]`, `defaultIndex` 0 (Off). No bundled mod ships `params`, so the format is from the wiki only; that the options screen shows it, that the value is saved with the save and what a script reads (`api.engine.config.getModParams()[modId][key]` is expected to be the entry of `numbers`, so 0 or 1) are **LIVE**. `growth_option.tl` treats anything but 1 or `true` as off, and the growth script logs once if the option cannot be read.
+
 ## Metadata and file rules
 
 - `_metadata/modinfo.json`: `name` (at most 32 characters), `summary` (at most 100), `description`, optional `localization`, `authors`, `tags`, `dependencies` (mod.io ids) and `url`. An optional `_metadata/description.html` replaces `description`; `0.png` is the grid image and further `N.png` files the gallery (1920×1080). An optional `strings.json` holds translations keyed by language.

@@ -63,3 +63,29 @@ All **files** (the `town.gs` script `towns.script.tl`, `town_growth_metadata.tl`
 - `RatingLevel` has six steps in 1/6 intervals: `VeryPoor`, `Poor`, `Mediocre`, `Good`, `VeryGood`, `Excellent`. The in-game growth names are Stagnant to Growing Lightning Fast.
 - A construction can give its closest town a bonus through `metadata.town_growth = { xpIncrease, trafficRatingIncrease, reputationRecoveryBoost }`. The town script sums them over the constructions that carry the metadata and refreshes the sums every 20 updates (`towns.script.tl`, `UpdateIntervalCheckConstructionBoni`).
 - The base `TownUtil.getTownCapacityUsages` wraps the `getTownCapacityUsage` call (table above) per land use as `residential`, `commercial`, `industrial`.
+
+## Town growth, experience and development commands
+
+Evidence tags as above. The base script is `game_mechanics/towns/town_growth.script.tl` (game script `town_cargo.gs`), read from the installed `game_mechanics.zip`.
+
+**Base growth (files)**
+- Target: each growth step takes `initialSum x growthFactor(level)` as the town's new total, where `growthFactor` is a cubic in the level worked out from the town's experience (`town_cargo_util.getGrowthFactor`, `scripts/util/town_growth_function.tl`). If its whole part is above the current total (`initialLandUseCapacities[i] x sizeFactors[i]`, summed), the extra is split over R/C/I by usage (line usage and cargo supply over demand, `town_growth.script.tl:377-413`), kept between `townGrowthMinDistrictFraction` and the per-town (0.4 to 0.5) and per-map (0.32 to 0.4) caps, and written back with `makeTownUpdateSizeCmd`. If nothing grows it still sends `makeTownUpdateSizeCmd(town, town.sizeFactors)` (`:557`), "in case initialLandUseCapacities changed".
+- Towns with `developmentActive == false` are skipped by that step (`:345`), and `addExperience` returns at once for them (`:28`), so their experience stops. Level-ups and new cargo needs still run, on the frozen experience.
+- Experience comes from passenger arrivals (`OnToArriveAtDestination`, tier 0 same town, 1 neighbour, 2 other), delivered cargo (`OnCalcTicketPrice`, tier from the cargo category), the Towns event `addExperiencePercentage`, and `growthPerTick` (0). Each is `amount x round(2^tier) x xpFactor`, where `town_util.getXpFactor` is the authority rating factor times the construction bonus.
+- The Towns event `_debugAddExperience {entity, amount}` adds to a town's experience without the development check (`handleEvent`). Not tested in game.
+- `town_cargo_util.getTownCargoState(town)` reads a town's experience record from the `town_cargo.gs` script state through `gameScriptSystem.getEntityForGameScript("::/game_mechanics/towns/town_cargo.gs")` and `state_native:findPath`. A game script can use it; whether another script's state is readable from a mod's script is **LIVE**.
+
+**Commands**
+- `makeTownSetDevelopmentActiveCmd(town, false)` turns a town's own growth off. **game** (growth experiment, 2026-12-27)
+- With development off, `makeTownDevelopAtCmd(position, false, true)` adds one building per call along existing streets and adds no streets, including along roads the player built afterwards. Buildings filled a road built about 5 weeks earlier. **game** (Fordbridge, 55 calls: 83 to 134 buildings, same street count)
+- With development off, calls still add buildings while free plots remain; the rate fell to 3 or 4 buildings per 5 calls as plots ran out. **game**
+- `makeTownUpdateSizeCmd` is the likely cause of new streets: they appeared only in cycles with size updates. **game** (observed, cause not isolated)
+- `computeWeightedTargetTownBuildingCapacityPerType` is not a usable goal: with `sizeFactors` fixed at 1.104 and development off, it rose with the built capacity (target stayed about 1.104 x built: 230 to 305 while built went 208 to 277). What it is based on is unknown. **game**
+- Whether `computeActualTownBuildingCapacityPerType` and `initialLandUseCapacities x sizeFactors` are in the same units is **LIVE** (at the start of the experiment, size 1.0, built 284/268/253 and the engine target 286/272/256 agreed).
+- `makeTownDevelopAtCmd` returns nothing to the script: whether a call added a building is known only from the town's building count later. Whether a building appears within one game day is **LIVE**.
+
+**Finding a town's streets (files unless noted)**
+- Buildings: `api.engine.system.townBuildingSystem.getTown2BuildingMap()[town]`. **game** (growth experiment)
+- Street segments near a point: `api.engine.util.octree.findEntitiesInCircle(Vec2f, radius, BASE_EDGE)`, filtered to those with a `BASE_EDGE_STREET` component. **game**
+- Connected segments: `api.engine.system.streetSystem.getNode2StreetEdgeMap()` maps a node to its street segments; a segment's nodes are `BASE_EDGE.node0` and `node1`. The map covers the whole world and is rebuilt on each call. Not tested in game.
+- Locked: `BASE_EDGE.roadDevelopmentLocked`. Whether the lock set with the Locking Tool is readable this way is **LIVE**.

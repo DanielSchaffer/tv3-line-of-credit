@@ -29,3 +29,114 @@ global record TownRciLabelLayout
 	tabOverlap : function(developmentActive : boolean) : integer
 	suffix : function(developmentActive : boolean) : string
 end
+
+-- Town growth control: settings, pure logic and saved state.
+global record TownControlConfig
+	SPEED_MULTIPLIER : number
+	STEP_DAYS : number
+	VISIT_DAYS : number
+	MAX_TOWNS_PER_STEP : integer
+	MAX_CALLS_PER_VISIT : integer
+	FALLBACK_BUILDING_CAPACITY : number
+	SEED_BUILDINGS : integer
+	NEAR_BUILDING_RADIUS : number
+	CENTRE_RADIUS : number
+	MAX_HOPS : integer
+	MAX_CANDIDATES : integer
+	DEVELOP_STREETS : boolean
+	UPGRADE_BUILDINGS : boolean
+	LOG_DAYS : number
+	TOP_UP_MISS_LIMIT : integer
+end
+
+global record TownControlOption
+	KEY : string
+	isOn : function(raw : any) : boolean
+end
+
+global record TownTarget
+	MAX_TOWN_FRACTION : number
+	MAX_TOWN_FRACTION_FROM : number
+	MAX_MAP_FRACTION : number
+	MAX_MAP_FRACTION_FROM : number
+	mapClamp : function(x : number, a : number, b : number, c : number, d : number) : number
+	rebalance : function(weights : {number}, minW : {number}, maxW : {number}) : {number}
+	growthDue : function(initial : {number}, current : {number}, factor : number) : boolean, number
+	step : function(current : {number}, usage : {number}, world : {number}, minWeight : number, newSum : number) : {number}
+end
+
+global record TownXp
+	rawXp : function(amount : number, tier : integer) : integer
+	accrue : function(carry : number, raw : number, factor : number) : integer, number
+	passengerTier : function(fromKnown : boolean, fromIsTown : boolean, sameTown : boolean, neighbour : boolean) : integer
+	percentageXp : function(currentLevelExp : number, nextLevelExp : number, amount : number) : integer
+	checkTopUp : function(expected : number, actual : number, misses : integer, limit : integer) : integer, boolean
+end
+
+global record TownPace
+	record Visit
+		id : integer
+		lastMs : number
+	end
+
+	callsNeeded : function(built : {number}, target : {number}, buildings : integer, fallbackCapacity : number, speed : number, maxCalls : integer) : integer
+	settle : function(calls : integer, buildingsBefore : integer, buildingsNow : integer) : integer, integer
+	nextStreak : function(streak : integer, calls : integer, added : integer) : integer
+	pickDue : function(towns : {Visit}, nowMs : number, intervalMs : number, maxCount : integer) : {integer}
+	pickBatch : function(count : integer, cursor : integer, batch : integer) : {integer}, integer
+end
+
+global record TownRoads
+	collect : function(seeds : {integer}, neighbours : function(integer) : {integer}, usable : function(integer) : boolean, maxHops : integer, maxCount : integer) : {integer}
+end
+
+global record TownControlLog
+	record Summary
+		date : string
+		name : string
+		xp : integer
+		level : integer
+		factor : number
+		target : {number}
+		built : {number}
+		engineTarget : {number}
+		buildings : integer
+		calls : integer
+		added : integer
+		empty : integer
+		streak : integer
+		speed : number
+	end
+
+	PREFIX : string
+	summaryLine : function(s : Summary) : string
+	problem : function(text : string) : string
+end
+
+-- One town the mod controls (saved in the growth script state, keyed by the town entity).
+global record TownControlEntry
+	landUse : {number}          -- the mod's target per land use (R, C, I), in capacity units
+	takenAtMs : number
+	confirmedOff : boolean      -- development was seen switched off
+	lastMs : number             -- game time of the last visit
+	xpPending : integer         -- experience worked out but not yet passed on
+	xpCarry : number
+	xpExpected : number         -- the base experience value we expect after our last pass-on
+	xpMisses : integer
+	seedCursor : integer
+	pickCursor : integer
+	pendingCalls : integer      -- calls made at the last visit, not yet settled
+	buildingsAtCall : integer
+	calls : integer             -- all calls made
+	added : integer             -- buildings those calls added
+	empty : integer             -- calls that added no building
+	streak : integer            -- visits in a row with calls (or no road) that added nothing; for a "needs more road" alert
+	noRoad : integer            -- visits that wanted a building and found no road
+	lastLogMs : number
+end
+
+global record TownControlState
+	version : integer
+	towns : {Engine.Entity : TownControlEntry}
+	topUpBroken : boolean
+end

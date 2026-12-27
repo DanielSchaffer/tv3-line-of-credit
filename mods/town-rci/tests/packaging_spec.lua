@@ -60,3 +60,16 @@ test("packaging: every <modId>::/ path in the scripts resolves to a mod file", f
   p:close()
   ok(count > 0, "found no mod paths to check")
 end)
+
+test("packaging: the mod option in mod.json is the one growth_option.tl reads", function()
+  local option = ug_require "/town_rci/growth_option.tl"
+  local modJson = read(modDir .. "mod.json")
+  ok(modJson:find('"key"%s*:%s*"' .. option.KEY .. '"'), "mod.json has no param " .. option.KEY)
+  ok(modJson:find('"numbers"%s*:%s*%[%s*0%s*,%s*1%s*%]'), "param numbers are not [0, 1]")
+  ok(modJson:find('"defaultIndex"%s*:%s*0'), "param is not off by default")
+end)
+
+test("packaging: the description tells players to turn the option off before removing the mod", function()
+  local description = read(modDir .. "_metadata/modinfo.json")
+  ok(description:find("BEFORE removing", 1, true), "modinfo description lacks the removal warning")
+end)

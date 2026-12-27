@@ -71,3 +71,7 @@ Game script resource names derive from file paths. Renaming after release breaks
 api.engine.system.gameScriptSystem.getEntityForGameScript(resName) → Entity
 api.engine.getComponent(entity, api.type.ComponentType.GAME_SCRIPT)
 ```
+
+## Mod game scripts that handle events
+
+`town_growth.gs.lua` (town-rci) sets `updateScript` and `handleEventScript` like the base `town_cargo.gs.lua`, and calls `state:subscribeToEvent(name)` for `OnCalcTicketPrice`, `OnToArriveAtDestination` and `addExperiencePercentage` from `update`. That a mod's game script resource in `content/` is found and updated every step: **game** (the growth experiment's `growth_test.gs.lua` logged each cycle). That its `handleEvent` receives those events by name, and whether subscribing from `update` is enough, is **LIVE**; the summary line's `xp=` shows it, because experience only rises when events arrive.
