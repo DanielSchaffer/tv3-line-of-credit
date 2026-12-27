@@ -91,7 +91,7 @@ Evidence tags as above. The base script is `game_mechanics/towns/town_growth.scr
 - `TOWN_BUILDING` component: `level` (1-4), `parcels` (the plot), `depth`, `town`, `timeBuilt`, `personCapacity` (an entity), `blockedDevelopment`. **files-only** (`api/tealdef/api/engine.d.tl:1308`)
 - `PERSON_CAPACITY` component on that entity: `type` (1 = residential, 2 = commercial, 3 = industrial) and `capacity` (tenants or workers). **files-only** (`engine.d.tl:829`)
 - Whether a replaced (upgraded) building gets a new id and keeps its parcels is **LIVE**; the measuring build matches a removed and an added id by shared parcel, then by distance, and logs how many of each.
-- Reading those components for about 500 buildings per town costs little in one step is a guess; the build reads at most 250 new buildings per step. **LIVE**
+- Cost of reading these components for about 500 buildings per town is unknown; the build reads at most 250 not-yet-seen buildings per step. **LIVE**
 
 **Finding a town's streets (files unless noted)**
 - Buildings: `api.engine.system.townBuildingSystem.getTown2BuildingMap()[town]`. **game** (growth experiment)
