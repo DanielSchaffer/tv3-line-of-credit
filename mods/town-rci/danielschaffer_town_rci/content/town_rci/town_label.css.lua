@@ -1,6 +1,7 @@
 local ssu = require "::/gui/main/stylesheetutil.lua"
 local color_util = require "::/gui/main/color_util.tl"
 local layout = require "danielschaffer_town_rci::/town_rci/label_layout.tl"
+local bars = require "danielschaffer_town_rci::/town_rci/bars.tl"
 
 function data()
   local result = {}
@@ -10,12 +11,11 @@ function data()
   local colorDefault = api.gui.genericRep.get(api.gui.genericRep.find("::/gui/main/default_colors.gres")).data
   local transparency = api.gui.genericRep.get(api.gui.genericRep.find("::/gui/main/transparency.gres")).data
 
-  local white = { 1, 1, 1, 1 }
-  -- Dark pill backgrounds (white text stays readable): residential green, commercial blue, industrial amber.
+  -- Bar colours, bright, because they sit directly on the dark label: residential green, commercial blue, industrial orange.
   local colors = {
-    r = { 0.13, 0.45, 0.20, 1 },
-    c = { 0.12, 0.35, 0.68, 1 },
-    i = { 0.65, 0.38, 0.06, 1 },
+    r = { 0.20, 0.70, 0.30, 1 },
+    c = { 0.25, 0.55, 0.95, 1 },
+    i = { 0.95, 0.55, 0.10, 1 },
   }
 
   -- The base rules for the label's contents are keyed on "R::TownHudIcon". The original recipe now runs
@@ -76,30 +76,43 @@ function data()
   })
 
   a("R::TownRciHudIcon BoxLayout!rci-row", {
-    innerSpacing = { 3, 0 },
+    innerSpacing = { 4, 0 },
   })
 
-  a("R::TownRciHudIcon TextView!rci-pill", {
-    color = white,
-    fontWeight = "Bold",
-    size = { layout.PILL_HEIGHT, layout.PILL_HEIGHT },
-    textAlignment = { 0.5, 0.5 },
-    backgroundImage1 = {
-      fileName = "::/gui/builtin/button/default_surface.tga",
-      horizontal = { 0, 9, 21, 30 },
-      vertical = { 0, 9, 21, 30 },
-    },
+  -- Bars: every column is 2 * bars.STEPS + 1 rows of the same size (script: bars.cells), so the geometry is the same
+  -- for every value; a cell only changes colour. Each row is three flat pieces side by side (plain backgroundColor, no
+  -- image: the base game draws its 1 px separators the same way, content_card.css.lua, and a 9-slice image has rounded
+  -- edges and a minimum size of its own): a pad or stub of LINE_OVERHANG, the BAR_WIDTH middle, and another pad or stub.
+  -- In the line's row the stubs are coloured, so the line sticks out the same on both sides without any centring,
+  -- which rounds unevenly at fractional UI scales.
+  local barWidth = bars.BAR_WIDTH
+  local overhang = bars.LINE_OVERHANG
+  a("R::TownRciHudIcon BoxLayout!rci-bar", {
+    innerSpacing = { 0, 0 },
+    padding = { 0, 0, 0, 0 },
   })
-
-  -- One width per text length (label_layout.pillWidth), so three digits or a minus sign are not clipped.
-  for chars = 1, layout.PILL_MAX_CHARS do
-    a("R::TownRciHudIcon TextView!rci-pill!rci-pill-w" .. chars, {
-      size = { layout.pillWidth(string.rep("0", chars)), layout.PILL_HEIGHT },
-    })
-  end
-
+  a("R::TownRciHudIcon BoxLayout!rci-cell-row", {
+    innerSpacing = { 0, 0 },
+    padding = { 0, 0, 0, 0 },
+  })
+  a("R::TownRciHudIcon R::Component!rci-pad", {
+    size = { overhang, bars.STEP_PX },
+    backgroundColor = colorDefault.Invisible,
+  })
+  a("R::TownRciHudIcon R::Component!rci-cell", {
+    size = { barWidth, bars.STEP_PX },
+    backgroundColor = colorDefault.Invisible,
+  })
+  -- Middle line: in the land-use colour, so R, C and I can be told apart where a bar is empty.
+  a("R::TownRciHudIcon R::Component!rci-axis!rci-axis-stub", {
+    size = { overhang, bars.AXIS_PX },
+  })
+  a("R::TownRciHudIcon R::Component!rci-axis!rci-axis-mid", {
+    size = { barWidth, bars.AXIS_PX },
+  })
   for key, color in pairs(colors) do
-    a("R::TownRciHudIcon TextView!rci-pill-" .. key, { backgroundColor1 = color })
+    a("R::TownRciHudIcon R::Component!rci-cell!rci-on-" .. key, { backgroundColor = color })
+    a("R::TownRciHudIcon R::Component!rci-axis!rci-axis-" .. key, { backgroundColor = color })
   end
 
   -- Hidden at the same zoom level as the town population.

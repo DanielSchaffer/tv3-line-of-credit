@@ -34,23 +34,14 @@ end
 -- Demand against the target chosen by `mode` ("weighted" or "unweighted"); with `compare`, also against the other one.
 -- getWeighted / getUnweighted return the per-type target tables and are called only when needed,
 -- so the second engine call happens only when `compare` is true.
--- Returns {main = {r, c, i}, other = {r, c, i} or nil}.
+-- Returns {target, built (totals behind the chosen target), other = {r, c, i} gap against the other target, or nil}.
 function M.select(mode : string, compare : boolean, builtPerType : {{integer}}, getWeighted : function() : {{integer}}, getUnweighted : function() : {{integer}}) : TownRciDemand.Result
   local mainGet, otherGet = getWeighted, getUnweighted
   if mode == "unweighted" then mainGet, otherGet = getUnweighted, getWeighted end
-  local out : TownRciDemand.Result = { main = M.demand(mainGet(), builtPerType) }
+  local target = M.totals(mainGet())
+  local built = M.totals(builtPerType)
+  local out : TownRciDemand.Result = { target = target, built = built }
   if compare then out.other = M.demand(otherGet(), builtPerType) end
-  return out
-end
-
--- {"120", "45", "-3"}: one text per land use, in R, C, I order.
--- With `other` (demand against the other target) each text is "<demand>/<other>".
-function M.texts(demand : {integer}, other : {integer}) : {string}
-  local out = {}
-  for landUse = 1, #M.LAND_USES do
-    out[landUse] = tostring(demand[landUse])
-    if other then out[landUse] = out[landUse] .. "/" .. tostring(other[landUse]) end
-  end
   return out
 end
 
