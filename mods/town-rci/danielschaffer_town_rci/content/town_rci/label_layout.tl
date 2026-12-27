@@ -1,7 +1,7 @@
 -- PURE: how far the RCI tab reaches up under the town label. No engine globals.
 -- The tab's rounded top corners must be hidden inside the label, so it overlaps the label's bottom edge. The label is
 -- shorter by GROWTH_BAR_SPACE when the town's development is off (TownHudIcon omits the growth bar then), so the
--- overlap shrinks by the same amount and never reaches the text. Facts: docs/api/towns.md ("Label height varies").
+-- overlap shrinks by the same amount and never reaches the text. Facts: the towns reference in docs ("Label height varies").
 local M : TownRciLabelLayout = {
   -- Overlap that looks right on a label with the growth bar (tested in game, 2026-12-27).
   OVERLAP_WITH_GROWTH_BAR = 6,
