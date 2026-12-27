@@ -10,7 +10,7 @@ local demand = ug_require "danielschaffer_town_rci::/town_rci/demand.tl" as Town
 local bars = ug_require "danielschaffer_town_rci::/town_rci/bars.tl" as TownRciBars
 local label_layout = ug_require "danielschaffer_town_rci::/town_rci/label_layout.tl" as TownRciLabelLayout
 
-local function readDemand(entity : Engine.Entity) : TownRciDemand.Result
+local function readDemandUncached(entity : Engine.Entity) : TownRciDemand.Result
   local ok, result = pcall(function() : TownRciDemand.Result
     local util = api.engine.util.town
     local built = util.computeActualTownBuildingCapacityPerType(entity)
@@ -20,6 +20,18 @@ local function readDemand(entity : Engine.Entity) : TownRciDemand.Result
   end)
   if ok then return result as TownRciDemand.Result end
   return nil
+end
+
+-- The last result per town. Only a cache: a fresh table every read would re-render the label every refresh, so the
+-- previous table is kept while bars.sameView says nothing visible changed.
+local lastResult : {Engine.Entity : TownRciDemand.Result} = {}
+
+local function readDemand(entity : Engine.Entity) : TownRciDemand.Result
+  local fresh = readDemandUncached(entity)
+  local previous = lastResult[entity]
+  if previous ~= nil and bars.sameView(previous, fresh) then return previous end
+  lastResult[entity] = fresh
+  return fresh
 end
 
 -- The label only has its growth bar (and so its full height) while the town's development is on.

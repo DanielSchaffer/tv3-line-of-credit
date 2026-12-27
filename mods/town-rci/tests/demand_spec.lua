@@ -30,7 +30,7 @@ end)
 test("demand: select also returns the target and built totals behind main", function()
   local r = D.select("weighted", false, perType({ 4, 1 }, { 2 }, {}),
     function() return perType({ 10 }, { 5 }, { 1 }) end, function() return perType({ 0 }, { 0 }, { 0 }) end)
-  eq(r.target[1], 10); eq(r.built[1], 5); eq(r.main[1], 5); eq(r.main[2], 3); eq(r.main[3], 1)
+  eq(r.target[1], 10); eq(r.built[1], 5); eq(r.target[2], 5); eq(r.built[2], 2); eq(r.target[3], 1); eq(r.built[3], 0); eq(r.main, nil)
 end)
 
 local function selectCalls(mode, compare)
@@ -44,16 +44,16 @@ end
 
 test("select: without compare only the chosen target is fetched", function()
   local r, c = selectCalls("weighted", false)
-  eq(c.w, 1); eq(c.u, 0); eq(r.main[1], 4); eq(r.other, nil)
+  eq(c.w, 1); eq(c.u, 0); eq(r.target[1], 5); eq(r.other, nil)
   r, c = selectCalls("unweighted", false)
-  eq(c.w, 0); eq(c.u, 1); eq(r.main[1], 8); eq(r.other, nil)
+  eq(c.w, 0); eq(c.u, 1); eq(r.target[1], 9); eq(r.other, nil)
 end)
 
-test("select: with compare both targets are fetched, main follows the mode", function()
+test("select: with compare both targets are fetched, the chosen target follows the mode", function()
   local r, c = selectCalls("weighted", true)
-  eq(c.w, 1); eq(c.u, 1); eq(r.main[1], 4); eq(r.other[1], 8)
+  eq(c.w, 1); eq(c.u, 1); eq(r.target[1], 5); eq(r.other[1], 8)
   r = selectCalls("unweighted", true)
-  eq(r.main[1], 8); eq(r.other[1], 4)
+  eq(r.target[1], 9); eq(r.other[1], 4)
 end)
 
 test("config: debug compare is off by default", function() eq(C.DEBUG_COMPARE, false) end)

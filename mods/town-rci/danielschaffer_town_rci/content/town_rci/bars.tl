@@ -21,11 +21,12 @@ function M.fraction(target : integer, built : integer) : number
   return sign * math.min(math.abs(gap) / built / M.FULL_AT_FRACTION, 1)
 end
 
--- Signed whole steps in [-STEPS, STEPS]. A gap that is not "met" always shows at least one step.
+-- Signed whole steps in [-STEPS, STEPS], rounded to the nearest step: a gap under half a step (1.25 % of built) shows as
+-- met. A gap under MET_BELOW_CAPACITY is met regardless (see fraction).
 function M.steps(target : integer, built : integer) : integer
   local f = M.fraction(target, built)
-  if f == 0 then return 0 end
-  local n = math.max(1, math.floor(math.abs(f) * M.STEPS + 0.5))
+  local n = math.floor(math.abs(f) * M.STEPS + 0.5)
+  if n == 0 then return 0 end
   return f > 0 and n or -n
 end
 
@@ -40,6 +41,20 @@ end
 function M.split(steps : integer) : {integer}
   if steps > 0 then return { steps, 0 } end
   return { 0, -steps }
+end
+
+-- True when two demand results draw the same: the same bar steps and the same tooltip numbers. Lets the label keep the
+-- previous result (and so skip a re-render) when only unseen digits changed. `other` counts, because the tooltip shows it.
+function M.sameView(a : TownRciDemand.Result, b : TownRciDemand.Result) : boolean
+  if a == nil or b == nil then return a == b end
+  local n = #a.target
+  if #b.target ~= n then return false end
+  for i = 1, n do
+    if a.target[i] ~= b.target[i] or (a.built[i] or 0) ~= (b.built[i] or 0) then return false end
+    if (a.other ~= nil) ~= (b.other ~= nil) then return false end
+    if a.other and a.other[i] ~= b.other[i] then return false end
+  end
+  return true
 end
 
 -- Tooltip text, one line per land use: "R: target 120, built 100, gap +20". With `other` (the gap against the other

@@ -9,7 +9,6 @@ end
 
 global record TownRciDemand
 	record Result
-		main : {integer}
 		other : {integer}
 		target : {integer}
 		built : {integer}
@@ -40,5 +39,6 @@ global record TownRciBars
 	steps : function(target : integer, built : integer) : integer
 	allSteps : function(targets : {integer}, built : {integer}) : {integer}
 	split : function(steps : integer) : {integer}
+	sameView : function(a : TownRciDemand.Result, b : TownRciDemand.Result) : boolean
 	tooltip : function(targets : {integer}, built : {integer}, names : {string}, other : {integer}) : string
 end
