@@ -206,24 +206,28 @@ test("wiring: a log line that throws during give-back does not skip the save", f
 end)
 
 test("wiring: after an error in one copy, another copy of the module does not take the towns again", function()
-  local w = setup({ optionOn = true, towns = { [1] = true }, saved = nil })
-  w.step()
-  eq(w.towns[1].developmentActive, false, "taken")
-  w.throwOn = function(kind, e, active) return kind == "init" end   -- makes the step fail
-  w.towns[1].developmentActive = false
-  w.step()
-  local s = w.state()
-  eq(s.stopped, true, "the stop is saved")
-  eq(w.towns[1].developmentActive, true, "given back")
-  w.throwOn = function() return false end
-  -- A second copy: same saved state, module-level variables fresh.
-  local w2 = setup({ optionOn = true, towns = { [1] = true }, saved = s })
-  w2.step(); w2.step()
-  eq(w2.towns[1].developmentActive, true, "still ours to leave alone")
-  eq(w2.count("dev", 1, false), 0, "no second take-over")
-  -- Switching the option off clears the stop.
-  local w3 = setup({ optionOn = false, towns = { [1] = true }, saved = w2.state() })
-  w3.step()
-  eq(w3.state().stopped, false)
-  w.restore(); w2.restore(); w3.restore()
+  local worlds = {}
+  local function make(o) local w = setup(o); worlds[#worlds + 1] = w; return w end
+  local done, err = pcall(function()
+    local w = make({ optionOn = true, towns = { [1] = true }, saved = nil })
+    w.step()
+    eq(w.towns[1].developmentActive, false, "taken")
+    w.throwOn = function(kind) return kind == "init" end   -- makes the next step fail
+    w.step()
+    local s = w.state()
+    eq(s.stopped, true, "the stop is saved")
+    eq(w.towns[1].developmentActive, true, "given back")
+    w.throwOn = function() return false end
+    -- A second copy: same saved state, module-level variables fresh.
+    local w2 = make({ optionOn = true, towns = { [1] = true }, saved = s })
+    w2.step(); w2.step()
+    eq(w2.towns[1].developmentActive, true, "left alone")
+    eq(w2.count("dev", 1, false), 0, "no second take-over")
+    -- Switching the option off clears the stop.
+    local w3 = make({ optionOn = false, towns = { [1] = true }, saved = w2.state() })
+    w3.step()
+    eq(w3.state().stopped, false)
+  end)
+  for i = #worlds, 1, -1 do worlds[i].restore() end   -- each setup saved the previous override as "real"
+  if not done then error(err, 0) end
 end)
