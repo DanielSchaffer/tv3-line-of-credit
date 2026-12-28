@@ -22,7 +22,31 @@ Not found: any growth penalty that acts directly on a building because its own d
 
 - A town's needs are `TOWN.cargoNeeds`: three lists (homes, shops, industry), each of `{cargoTypeId, factor}`. A script can read them and set them with `api.cmd.makeTownUpdateCargoNeedsCmd(town, {{ids}, {ids}, {ids}}, updateTownBuildings)` (`api/tealdef/api/cmd.d.tl`).
 - The base script (`game_mechanics/towns/town_growth.script.tl`) adds a need as the town levels up. A candidate must have a non-empty `category` on its `.cargo.lua` that is a key of the economy's `cargoCategories`; that entry gives `tier`, `landUses` and `townConsumptionFactor` (`economy/placementparamsutil.lua`, `getCargoCategories`). Cargo without a known category is never picked, and `fish` is skipped while no fishing grounds exist.
-- Industry-district (land use 3) categories: bricks, cement, fuel, planks (tier 0); furniture, machines, tools (tier 1); vehicles (tier 2). Shop-district: fish, meat, vegetables (tier 0); beverages, books, clothes, tinned_food (tier 1). Coal, clay, crude_oil, dyes, chemicals and the like have no `landUses`, so towns never ask for them. Each climate's `.eco.lua` removes some categories (for example `temperate` drops cement, books, paper, rubber, tires). The first lists arrive at town level 0 (tier up to 1), more at levels 5, 7, 9 and 11 (`getDefaultTownLevels2CargoInfos`).
+- The categories in `getCargoCategories` (`economy/placementparamsutil.lua`) are listed below. Tier, land use and consumption factor are as in the file; the highest tier is 2 and only `vehicles` has it (**files**). Each climate's `.eco.lua` starts from this list and removes some entries. `.eco.lua` lines for `paper`, `rubber`, `tires` and `wool` change nothing, because those are not in the list.
+- Needs arrive at town level 0 (tiers 0 to 1), then more at levels 5, 7, 9 and 11 (`getDefaultTownLevels2CargoInfos`). Shop needs come at 0, 5 and 9 and industry needs at 0, 7 and 11. The tier range of the level 9 and level 11 entries is 0 to 2, the others 0 to 1.
+- The tier is only used by the economy and the town scripts (XP per delivered item, the tier range of a need). The cargo's own `.cargo.lua` has no tier (only `category`), and no UI text or script in the base game's GUI uses a tier (**files**; searched `gui.zip`, `strings` and the cargo files).
+
+| Category | Tier | Land use | Consumption factor | Dropped in |
+|---|---|---|---|---|
+| fish | 0 | shops | 1 | dry |
+| meat | 0 | shops | 1 | – |
+| vegetables | 0 | shops | 1 | subarctic |
+| beverages | 1 | shops | 0.5 | tropic |
+| books | 1 | shops | 0.5 | temperate, dry, tropic |
+| clothes | 1 | shops | 0.5 | – |
+| tinned_food | 1 | shops | 0.5 | – |
+| bricks | 0 | industry | 1 | subarctic, tropic |
+| cement | 0 | industry | 1 | temperate, dry, tropic |
+| fuel | 0 | industry | 1 | – |
+| planks | 0 | industry | 1 | – |
+| furniture | 1 | industry | 0.5 | – |
+| machines | 1 | industry | 0.5 | – |
+| tools | 1 | industry | 0.5 | – |
+| vehicles | 2 | industry | 0.25 | – |
+| chemicals | 1 | none | 0.5 | – |
+| clay, coal, crude_oil, dyes | none | none | none | clay: subarctic, tropic |
+
+Chemicals has a tier and a factor but no `landUses`, so towns never ask for it. The last row has no tier, so a delivery of those cargo to a town building earns no town XP (the XP handler needs a category with a tier); chemicals would earn tier 1 XP.
 - A building's stocks follow the needs. `townbuildingutil.lua` builds one `INPUT_STOCK` plus one consuming rule per entry of `params.cargoTypes`, so a shop only has a stock for a cargo that is in its town's needs for that land use (**files**). That a cargo outside the needs is refused at a shop's station is **inferred**.
 - Everything delivered counts through the needs: supply and demand come from `getCargoSupplyAndLimit` per cargo, and the land-use delivery rating is the sum of supply over the sum of demand across all of that land use's cargo types (`town_util.getRatingDeliveriesCargoLandUse`). Adding a need for a cargo that is never delivered lowers that ratio (**files**).
 - XP per delivered item needs the cargo's category: the `OnCalcTicketPrice` handler in `town_growth.script.tl` adds `expPerCargoItemToTown` at the category's `tier` only when `getCategory` finds one. A delivery to a town building also sets the town's `cargoDelivered` flag, which gates new needs. A cargo without a category earns no XP (**files**).
