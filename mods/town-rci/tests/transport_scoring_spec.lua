@@ -201,7 +201,7 @@ local function fake(world)
       Vec2f = { new = function(x, y) return { x = x, y = y } end },
       enum = { TransportMode = MODE, LineProblem = PROBLEM },
     },
-    res = { cargoTypeRep = { getPassengerCargoTypeId = function() return 1 end } },
+    res = { cargoTypeRep = { getPassengerCargoTypeId = function() return 0 end } },  -- ids are 0-based; the usage table below is keyed from 1
     engine = {
       entityExists = function(id) return world.stops[id] ~= nil or world.lines[id] ~= nil end,
       getComponent = function(e, kind)
