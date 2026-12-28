@@ -1,6 +1,6 @@
 # Cargo types, vehicles, warehouses, industries and stocks
 
-What the shipped files show about adding cargo and about stock-based constructions. Nothing here was run in game. Tags: **files** (read from `base/content/*.zip`, `api/tealdef/`) or **inferred**. Town-side behaviour is in [../game-mechanics/cargo.md](../game-mechanics/cargo.md).
+What the shipped files and test runs show about adding cargo and about stock-based constructions. Tags: **game** (tested in game), **files** (read from `base/content/*.zip`, `api/tealdef/`) or **inferred**. Town-side behaviour is in [../game-mechanics/cargo.md](../game-mechanics/cargo.md).
 
 ## Cargo types
 
@@ -30,8 +30,28 @@ What the shipped files show about adding cargo and about stock-based constructio
 ## Town building stocks
 
 - Town buildings are `TOWN_BUILDING` entities with `stockList`, `level`, `construction`, `personCapacity` (type 0/1/2 = homes/shops/industry). Their `INPUT_STOCK` and consuming rule per cargo come from the town's needs ([cargo.md](../game-mechanics/cargo.md)). **files**
-- A town building's `stockList` can be missing or invalid, and the building entity itself has no `STOCK_LIST` component. `api.engine.util.stock.getCargoDeliveredPerYear(entity)` on such an entity throws `std::exception` (assertion `GetComponentDataIndex`, component type index 10 missing; **game**: a level-2 shop of Bedale, entity 80750, after a fallback from `stockList` to the building id). Check `getComponent(stockList, STOCK_LIST) ~= nil` first; the stock calls are not safe on any entity. In the 2026-12-28 run, 21 of 1359 shops in the ten towns with stations had no readable stock list.
-- `getCargoDeliveredPerYear(stockList)` returned 0 for every shop in every reading (78,027 shop readings, 104 weekly readings over two years, 739 to 753 shops inside station catchments), in six towns whose `getCargoSupplyAndLimit` supply for their first shop cargo was above 0 the whole time (**game**). It did not register any delivery in that run, so it does not tell reached from unreached shops. Whether it needs another argument or counts something else is **unclear**. A shop's current stock level is not readable (`StockList` has no levels; **files**).
+- `TOWN_BUILDING.stockList` is the town building entity itself, and it is the `stockListEntity` of `OnCalcTicketPrice` (that entity carries `TOWN_BUILDING`). `construction` is a separate entity. **game**: for all 26 shops of Bedale logged in full, `stockList` equalled the building id; another mod in the same run saw a different `construction` id for every one of its 110 deliveries to town buildings.
+- Some town buildings have no stock list: `stockList` is `-1` and the building has no `STOCK_LIST`. The stock calls throw `std::exception` on such an entity (assertion `GetComponentDataIndex`, component type index 10 missing; **game**: a level-2 shop of Bedale, entity 80750), so check `getComponent(e, STOCK_LIST) ~= nil` first. **game**: 21 of 1359 shops in ten towns, 3 of 222 in Bedale.
+
+### Per-shop delivery readings (game: one town, 16 weekly readings)
+
+What a script can read for one shop, read on the building entity in Bedale over 16 readings 7 game days apart: 222 shops, 79 inside the cargo catchment of a station, one shop cargo delivered (vegetables, one line). Figures are for the last reading unless a range is given.
+
+| Reading | Shops non-zero, inside / outside catchment | What it shows |
+|---|---|---|
+| `STOCK_LIST.stockDatas[i].consumeFrequency`, summed over the input stocks | 50 to 51 of 79 / 0 of 140 | The shop's consumption rate in items per year: summed over the town's shops it equals the town's supply from `getCargoSupplyAndLimit` in every reading, and `getCargoConsumedPerYear` gives about the same figure. It stayed on for 15 weeks at shops that got no delivery in that time and did not jump when one arrived, so it shows that a shop is being supplied, not when its last item came. No shop went from non-zero to 0 during the run, so how long it lasts after deliveries stop is **not measured**. The shop window's "Consumption Rating" is this figure over the rules' maximum (`gui/entity_window/town_building/town_building.tl`, **files**). |
+| `api.engine.util.stock.getCargoConsumedPerYear(e, cargo)`, summed over input cargo | 50 to 51 of 79 / 0 of 140 | Items consumed per year; the same shops as `consumeFrequency`, the town sum within a few items of it (132 to 147). |
+| `STOCK_LIST.ruleDatas[i].applyHistory`, entries summed | 50 to 51 of 79 / 0 of 140 | The same shops; the count follows `consumeFrequency` (for example 8 entries at 7.2 a year, 2 at 1.2). |
+| `OnCalcTicketPrice`, items counted per `stockListEntity` by a mod game script | 35 of 79 / 0 of 143 (37 items in 15 weeks) | Every item delivered to that building, as it happens. A mod script that subscribes from `update` receives it, and each item once: Bedale's items rose by 16 between two readings, as did the town's `getTownDeliveriesStats` total. Deliveries come in bursts (three in 15 weeks here), and a shop that consumes a few items a year may get none for months, so a count over a short window misses supplied shops. Needs the script's own saved count. |
+| `api.engine.system.simEntityAtStockSystem.getStockCount(e, stockId)`, `stockId` 0-based, summed | 32 to 37 of 79 / 0 of 140 | Items in the stock now. Summed over the shops it equals the town's `getTownStockCargo` stock for that cargo in every reading. Many supplied shops stand at 0 between deliveries. |
+| `getCargoDeliveredPerYear(e)`, `getCargoTypeDeliveredPerYear(e, cargo)` | 0 / 0 | Always 0 for shops, here and in an earlier two-year run of six towns (78,027 shop readings). The base game uses the first only to tell whether an industry is connected (`industry_util.isIndustryConnected`, **files**). |
+| `api.engine.util.cargo.getCargoQualityDataForStock(e, stockId).countTotal` | 0 / 0 | Always 0 for shops. |
+| `STOCK_LIST.thrownAwayCargo` | – | Not readable on a shop. |
+
+The 3 shops without a stock list are counted in the event row only, hence 143 outside.
+
+Town-wide: `api.engine.util.town.getTownDeliveriesStats(town, intervalMs, perLine, perCargoType)` gives `{late, total}` deliveries per line and per cargo type, keyed `-1` for "all" (the delivery-time rating reads `[-1][-1]` over half a year, **files**); `total` counts delivered items (**game**, above). `getTownStockCargo(town)` gives `{stock, capacity}` per cargo type of every land use; its stock is the sum of the buildings' stock counts (**game**, above). `getCargoSupplyAndLimit` returns a third integer per cargo type besides supply and limit: in Bedale it was 219 for every shop cargo in every reading, the number of its shops that have a stock list (**game**, one town; that it means this in general is **inferred**).
+
 - Finding buildings near a point: `api.engine.util.octree.findEntitiesInCircle(Vec2f, radius, componentType)` ([towns.md](towns.md)).
 
 ## Removing a mod from a save
