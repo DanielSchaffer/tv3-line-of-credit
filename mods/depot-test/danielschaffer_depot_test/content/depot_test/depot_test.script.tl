@@ -1,7 +1,7 @@
 -- ENGINE, throwaway test. Logs what the game does with the depot, the market and the test cargo (every line starts with DEPOTTEST),
 -- and sets each depot's productivity from the planks, bricks, cement and tools delivered to the town industry around it
 -- (the rule and its tuning values are in depot_rule.tl). No UI.
--- Lines: OUTPUT (per depot, every step: window counts, what they should make, productivity set, stock), INPUT (a depot
+-- Lines: OUTPUT (per depot, every LOG_STEPS steps: window counts, what they should make, productivity set, stock), INPUT (a depot
 -- starts or stops getting an input), SITE (markets), TICKET (deliveries), NEEDS, OWNER, REGISTERED, PROBLEM.
 local MOD_ID <const> = "danielschaffer_depot_test"
 local CARGO_NAME <const> = MOD_ID .. "::/depot_test/supply.cargo"
@@ -11,11 +11,13 @@ local RADIUS <const> = 300           -- metres: a depot's catchment, measured be
 local INDUSTRY_TYPE <const> = 2      -- PERSON_CAPACITY.type of a town industry building (0 homes, 1 shops)
 local FREE_TICKET_LINES <const> = 300  -- town-building ticket lines of other cargo before only every 100th is logged (never within RADIUS of a depot)
 local DEPOT_DAYS <const> = 1         -- how often the known depot positions are refreshed, so a new depot counts at once
+local LOG_STEPS <const> = 5          -- the OUTPUT, SITE and NEEDS lines are written every LOG_STEPS steps
 
 -- The state is shared by all copies of the script module (docs/api/game-script-lifecycle.md), so it also says which copy
 -- is due: whoever finds the time reached sets the next time first, and the others skip.
 local record DepotTestState
   nextStepMs : number
+  steps : integer                       -- steps run, for LOG_STEPS
   needs : {string : string}
   lastEvent : string
   ticketLines : integer
@@ -127,8 +129,10 @@ local function shortName(cargo : string) : string
 end
 
 -- Every step, per depot: close the step's counts, log inputs that started or stopped, and set the productivity that
--- makes what the window's deliveries should give. Depots in the state that no longer exist are left there.
-local function stepDepots(s : DepotTestState, cargoId : integer, now : number)
+-- makes what the window's deliveries should give with the depot's own rule (batch size and capacity). Setting it every
+-- step also undoes the base workers script, which resets a productivity above 1 to 1. Depots in the state that no
+-- longer exist are left there.
+local function stepDepots(s : DepotTestState, cargoId : integer, now : number, logIt : boolean)
   api.engine.forEachEntityWithComponent(function(e : Engine.Entity)
     local stockList = api.engine.getComponent(e, api.type.ComponentType.STOCK_LIST) as Engine.Component.StockList
     if not (stockList and kindOf(stockList, cargoId) == "depot") then return end
@@ -140,13 +144,16 @@ local function stepDepots(s : DepotTestState, cargoId : integer, now : number)
       say(string.format("INPUT depot e=%d %s %s", e, c.starts and "starts" or "stops", shortName(c.cargo)))
     end
     local made, groups = rule.output(sum)
-    local value = rule.productivity(sum)
+    local r = stockList.rules[1]
+    local batch, capacity = r.output[cargoId] or 1, r.capacity
+    local value = rule.productivity(sum, batch, capacity)
     local before = stockList.modifiers.productivity
     if math.abs(value - before) > 0.001 then
       local modifiers = api.type.StockList.Modifiers.new()
       modifiers.productivity = value
       api.cmd.sendCommand(api.cmd.makeStockListSetModifiersCmd(e, modifiers))
     end
+    if not logIt then return end
     local counts : {string} = {}
     for _, cargo in ipairs(rule.INPUTS) do counts[#counts + 1] = string.format("%s=%d", shortName(cargo), sum[cargo] or 0) end
     local produced : {string} = {}
@@ -154,9 +161,10 @@ local function stepDepots(s : DepotTestState, cargoId : integer, now : number)
       local last = rd.applyHistory[#rd.applyHistory]
       produced[#produced + 1] = string.format("applies=%d lastInterval=%s", #rd.applyHistory, last and tostring(last.interval) or "-")
     end
-    say(string.format("OUTPUT depot e=%d day=%d last%dd[%s] inputs=%d shouldMake=%.1f/%dd (%.3f/day) productivity %.3f -> %.3f stock=%d producedPerYear=%d %s",
+    say(string.format("OUTPUT depot e=%d day=%d last%dd[%s] inputs=%d shouldMake=%.1f/%dd (%.3f/day) productivity %.3f -> %.3f batch=%d capacity=%d expectedInterval=%.0f stock=%d producedPerYear=%d %s",
       e, math.floor(now / dayMs()), rule.WINDOW_DAYS, table.concat(counts, " "), groups, made, rule.WINDOW_DAYS, made / rule.WINDOW_DAYS,
-      before, value, api.engine.system.simEntityAtStockSystem.getStockCount(e, 0), api.engine.util.stock.getCargoProducedPerYear(e, cargoId),
+      before, value, batch, capacity, rule.waitDays(value, capacity) * dayMs(),
+      api.engine.system.simEntityAtStockSystem.getStockCount(e, 0), api.engine.util.stock.getCargoProducedPerYear(e, cargoId),
       table.concat(produced, ";")))
   end, api.type.ComponentType.INDUSTRY)
 end
@@ -232,7 +240,7 @@ local function runStep(state : GameScriptState<DepotTestState>)
   local s = state:get()
   local now = gameTimeMs()
   if s == nil or s.needs == nil then
-    s = { nextStepMs = 0, needs = {}, lastEvent = "", ticketLines = 0, depotPositions = {}, nextDepotMs = 0, owned = {}, depots = {} }
+    s = { nextStepMs = 0, steps = 0, needs = {}, lastEvent = "", ticketLines = 0, depotPositions = {}, nextDepotMs = 0, owned = {}, depots = {} }
     say("START mod " .. MOD_ID)
   end
   if s.depots == nil then   -- state from the build before the rule: positions in the old shape, no counts
@@ -252,13 +260,17 @@ local function runStep(state : GameScriptState<DepotTestState>)
   end
   if now < s.nextStepMs then return end
   s.nextStepMs = now + rule.STEP_DAYS * dayMs()
+  local logIt = (s.steps or 0) % LOG_STEPS == 0
+  s.steps = (s.steps or 0) + 1
   state:set(s)   -- claim the step before reading anything, so a second copy skips it
   logRegistration()
 
   if cargoId < 0 then say("PROBLEM cargo type not found: " .. CARGO_NAME) return end
-  readNeeds(s)
-  readSites(cargoId, now)
-  stepDepots(s, cargoId, now)
+  if logIt then
+    readNeeds(s)
+    readSites(cargoId, now)
+  end
+  stepDepots(s, cargoId, now, logIt)
   state:set(s)
 end
 

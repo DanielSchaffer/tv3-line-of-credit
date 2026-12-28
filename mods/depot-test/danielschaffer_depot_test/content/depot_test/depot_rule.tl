@@ -10,11 +10,16 @@ local TOOLS <const> = "::/cargos/tools/tools.cargo"
 -- Tuning values, all in one place.
 M.PER_TIER0_ITEM = 0.5        -- DIY supplies made per delivered tier 0 item
 M.TWO_INPUT_BONUS = 0.25      -- extra output when two or more input groups were delivered in the window
-M.STEP_DAYS = 5               -- how often the counts are closed and productivity set
-M.WINDOW_STEPS = 12           -- steps the deliveries are averaged over
+M.STEP_DAYS = 1               -- how often the counts are closed and productivity set
+M.WINDOW_STEPS = 60           -- steps the deliveries are averaged over
 M.WINDOW_DAYS = M.STEP_DAYS * M.WINDOW_STEPS   -- 60 days
--- Seen in game (depot-layout run 1): at productivity 1 the depot's rule made 16 items every 40 days.
-M.BASE_ITEMS_PER_DAY = 16 / 40
+-- The engine waits capacity * DAYS_PER_CAPACITY / productivity days between two batches of a rule, and fixes that wait
+-- when a batch is made, from the productivity at that moment (later changes don't shorten it; at productivity 0 it is
+-- endless). Seen in game (depot-output run): capacity 20 at productivity 1 waited 159200 ms, at 4000 ms a day.
+M.DAYS_PER_CAPACITY = 159200 / 20 / 4000
+-- The longest wait between batches: productivity never goes below what gives it, so a depot reacts to new deliveries
+-- within a step plus this, and an idle depot makes one batch per MAX_WAIT_DAYS.
+M.MAX_WAIT_DAYS = 9
 
 -- Delivered item to tier 0 items: tools (tier 1) make 2.5 times as much.
 M.WEIGHT = { [PLANKS] = 1, [BRICKS] = 1, [CEMENT] = 1, [TOOLS] = 2.5 }
@@ -76,10 +81,17 @@ function M.output(totals : {string : integer}) : number, integer
   return items * M.PER_TIER0_ITEM * bonus, groupCount
 end
 
--- The productivity that makes the depot's rule produce output() per WINDOW_DAYS.
-function M.productivity(totals : {string : integer}) : number
-  local made = M.output(totals)
-  return made / M.WINDOW_DAYS / M.BASE_ITEMS_PER_DAY
+-- Days the engine waits between two batches of a rule with this capacity at this productivity.
+function M.waitDays(productivity : number, capacity : integer) : number
+  return capacity * M.DAYS_PER_CAPACITY / productivity
+end
+
+-- The productivity that makes the depot's rule (`batch` items per batch, `capacity` its duration) produce output()
+-- per WINDOW_DAYS, but at least the one whose wait is MAX_WAIT_DAYS.
+function M.productivity(totals : {string : integer}, batch : integer, capacity : integer) : number
+  local perDay = M.output(totals) / M.WINDOW_DAYS
+  local wanted = perDay * capacity * M.DAYS_PER_CAPACITY / batch
+  return math.max(wanted, capacity * M.DAYS_PER_CAPACITY / M.MAX_WAIT_DAYS)
 end
 
 -- The nearest site within `radius` of (x, y): its entity and distance, or nil.

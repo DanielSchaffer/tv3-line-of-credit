@@ -30,13 +30,15 @@ global record DepotRule
 	STEP_DAYS : integer
 	WINDOW_STEPS : integer
 	WINDOW_DAYS : integer
-	BASE_ITEMS_PER_DAY : number
+	DAYS_PER_CAPACITY : number
+	MAX_WAIT_DAYS : number
 
 	newDepot : function() : Depot
 	count : function(depot : Depot, cargo : string) : boolean
 	closeStep : function(depot : Depot) : {string : integer}, {Change}
 	totals : function(depot : Depot) : {string : integer}
 	output : function(totals : {string : integer}) : number, integer
-	productivity : function(totals : {string : integer}) : number
+	waitDays : function(productivity : number, capacity : integer) : number
+	productivity : function(totals : {string : integer}, batch : integer, capacity : integer) : number
 	nearest : function(sites : {Site}, x : number, y : number, radius : number) : integer, number
 end
