@@ -3,7 +3,7 @@
     "SessionStart": [
       {
         "hooks": [
-          { "type": "command", "command": "\"$CLAUDE_PROJECT_DIR\"/tools/session-start.sh" }
+          { "type": "command", "command": "\"$CLAUDE_PROJECT_DIR\"/tools/session-start.sh", "timeout": 300 }
         ]
       }
     ]

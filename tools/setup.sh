@@ -8,9 +8,14 @@ cd "$(dirname "$0")/.."
 [ -x "$MISE" ] || { echo "setup: mise is not installed (https://mise.jdx.dev)" >&2; exit 1; }
 
 # One setup at a time per machine; later runs find everything installed and return quickly.
+# The lock is a symlink to the owner's PID, so a run that was killed leaves a lock the next run takes over.
 mkdir -p "$TV3_CACHE"
-until mkdir "$TV3_CACHE/setup.lock" 2>/dev/null; do sleep 1; done
-trap 'rmdir "$TV3_CACHE/setup.lock"' EXIT
+lock="$TV3_CACHE/setup.lock"
+until ln -s "$$" "$lock" 2>/dev/null; do
+    kill -0 "$(readlink "$lock" 2>/dev/null)" 2>/dev/null || rm -f "$lock"
+    sleep 1
+done
+trap 'rm -f "$lock"' EXIT
 
 "$MISE" trust --quiet mise.toml
 "$MISE" install --quiet

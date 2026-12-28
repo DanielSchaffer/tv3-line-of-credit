@@ -46,7 +46,7 @@ Mod scripts and pure modules are typed Teal (`.tl`); the game loads them directl
 ## Dev tools
 
 - **One toolchain:** Lua 5.2.4, just and tl 0.24.1, pinned in `mise.toml` and `tools/env.sh`. `tools/setup.sh` (`just setup`) installs them; it is idempotent, safe to run in several worktrees at once, and keeps tl in `~/.cache/tv3-mods` (shared by all worktrees).
-- A SessionStart hook (`.claude/settings.json`, `tools/session-start.sh`) runs it in every session. The `tools/` scripts use only that Lua and exit with "run just setup" when it is missing.
+- A SessionStart hook (`.claude/settings.json`, `tools/session-start.sh`) runs it in every session and puts the pinned `just` and `lua` first on PATH (through `CLAUDE_ENV_FILE`), so `just check` and `lua -v` use them; its timeout is 300 s, enough for a first install. The `tools/` scripts use only that Lua and exit with "run just setup" when it is missing.
 - Never install another Lua, luarocks or Teal compiler, and never use Homebrew's or the system's. If setup fails (the hook prints `SETUP FAILED`), stop and report the output to the user.
 
 ## Tests
