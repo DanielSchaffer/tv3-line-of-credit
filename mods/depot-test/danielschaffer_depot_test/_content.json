@@ -2,6 +2,7 @@
     "archives": null,
     "files": [
         "depot_test/depot.con.lua",
+        "depot_test/depot_rule.tl",
         "depot_test/depot_test.gs.lua",
         "depot_test/depot_test.script.tl",
         "depot_test/market.con.lua",

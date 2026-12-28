@@ -1,13 +1,14 @@
--- ENGINE, throwaway test. Logs what the game does with the depot, the market and the test cargo (every line starts with DEPOTTEST).
--- Questions 1-5 of the brief; question 6 is done by hand. No balancing, no UI.
+-- ENGINE, throwaway test. Logs what the game does with the depot, the market and the test cargo (every line starts with DEPOTTEST),
+-- and sets each depot's productivity from the planks, bricks, cement and tools delivered to the town industry around it
+-- (the rule and its tuning values are in depot_rule.tl). No UI.
+-- Lines: OUTPUT (per depot, every step: window counts, what they should make, productivity set, stock), INPUT (a depot
+-- starts or stops getting an input), SITE (markets), TICKET (deliveries), NEEDS, OWNER, REGISTERED, PROBLEM.
 local MOD_ID <const> = "danielschaffer_depot_test"
 local CARGO_NAME <const> = MOD_ID .. "::/depot_test/supply.cargo"
 local PREFIX <const> = "DEPOTTEST"
-local STEP_DAYS <const> = 5          -- how often the depot and market are read, and town needs checked
-local SWITCH_DAYS <const> = 90       -- how often the depot's productivity is switched
-local LOW <const> = 0.2
-local HIGH <const> = 1.0
-local RADIUS <const> = 300           -- metres: "within a fixed radius of the depot" in the ticket lines
+local rule = ug_require "danielschaffer_depot_test::/depot_test/depot_rule.tl" as DepotRule
+local RADIUS <const> = 300           -- metres: a depot's catchment, measured between construction positions
+local INDUSTRY_TYPE <const> = 2      -- PERSON_CAPACITY.type of a town industry building (0 homes, 1 shops)
 local FREE_TICKET_LINES <const> = 300  -- town-building ticket lines of other cargo before only every 100th is logged (never within RADIUS of a depot)
 local DEPOT_DAYS <const> = 1         -- how often the known depot positions are refreshed, so a new depot counts at once
 
@@ -15,12 +16,11 @@ local DEPOT_DAYS <const> = 1         -- how often the known depot positions are 
 -- is due: whoever finds the time reached sets the next time first, and the others skip.
 local record DepotTestState
   nextStepMs : number
-  nextSwitchMs : number
-  switchCount : integer
   needs : {string : string}
   lastEvent : string
   ticketLines : integer
-  depotPositions : {{number}}
+  depotPositions : {DepotRule.Site}
+  depots : {string : DepotRule.Depot}   -- delivery counts per depot entity
   nextDepotMs : number
   owned : {string : string}
 end
@@ -95,52 +95,69 @@ local function stockLine(e : Engine.Entity, stockList : Engine.Component.StockLi
   return table.concat(parts, " ")
 end
 
--- Q1, Q3: where our buildings are, and what the depot holds and makes.
-local function readSites(s : DepotTestState, cargoId : integer, now : number)
+-- Where the markets are and what they hold (the depots are in the OUTPUT lines).
+local function readSites(cargoId : integer, now : number)
   api.engine.forEachEntityWithComponent(function(e : Engine.Entity)
     local stockList = api.engine.getComponent(e, api.type.ComponentType.STOCK_LIST) as Engine.Component.StockList
     local industry = api.engine.getComponent(e, api.type.ComponentType.INDUSTRY) as Engine.Component.Industry
     local kind = stockList and kindOf(stockList, cargoId)
-    if not kind then return end
+    if kind ~= "market" then return end
     local pos = position(industry.construction)
-    local extra = ""
-    if kind == "depot" then
-      local produced = {}
-      for _, rd in ipairs(stockList.ruleDatas) do
-        local last = rd.applyHistory[#rd.applyHistory]
-        produced[#produced + 1] = string.format("applies=%d lastInterval=%s", #rd.applyHistory, last and tostring(last.interval) or "-")
-      end
-      extra = string.format(" productivity=%s producedPerYear=%d %s", tostring(stockList.modifiers.productivity),
-        api.engine.util.stock.getCargoProducedPerYear(e, cargoId), table.concat(produced, ";"))
-    end
-    say(string.format("SITE %s e=%d at=(%.0f,%.0f) day=%d stocks[%s]%s", kind, e, pos[1], pos[2], math.floor(now / dayMs()), stockLine(e, stockList), extra))
+    say(string.format("SITE %s e=%d at=(%.0f,%.0f) day=%d stocks[%s]", kind, e, pos[1], pos[2], math.floor(now / dayMs()), stockLine(e, stockList)))
   end, api.type.ComponentType.INDUSTRY)
 end
 
--- Q4: the depot positions the ticket lines measure against. Cheap, so it runs every game day.
+-- The depot positions deliveries are matched against. Cheap, so it runs every game day.
 local function refreshDepots(s : DepotTestState, cargoId : integer, now : number)
-  local positions : {{number}} = {}
+  local positions : {DepotRule.Site} = {}
   api.engine.forEachEntityWithComponent(function(e : Engine.Entity)
     local stockList = api.engine.getComponent(e, api.type.ComponentType.STOCK_LIST) as Engine.Component.StockList
     local industry = api.engine.getComponent(e, api.type.ComponentType.INDUSTRY) as Engine.Component.Industry
-    if stockList and kindOf(stockList, cargoId) == "depot" then positions[#positions + 1] = position(industry.construction) end
+    if stockList and kindOf(stockList, cargoId) == "depot" then
+      local p = position(industry.construction)
+      positions[#positions + 1] = { entity = e, x = p[1], y = p[2] }
+    end
   end, api.type.ComponentType.INDUSTRY)
   s.depotPositions = positions
   s.nextDepotMs = now + DEPOT_DAYS * dayMs()
 end
 
--- Q3: switch the depot between two clearly different productivities.
-local function switchProductivity(s : DepotTestState, cargoId : integer)
-  s.switchCount = s.switchCount + 1
-  local value = s.switchCount % 2 == 1 and LOW or HIGH
+local function shortName(cargo : string) : string
+  return cargo:match("([^/]+)%.cargo$") or cargo
+end
+
+-- Every step, per depot: close the step's counts, log inputs that started or stopped, and set the productivity that
+-- makes what the window's deliveries should give. Depots in the state that no longer exist are left there.
+local function stepDepots(s : DepotTestState, cargoId : integer, now : number)
   api.engine.forEachEntityWithComponent(function(e : Engine.Entity)
     local stockList = api.engine.getComponent(e, api.type.ComponentType.STOCK_LIST) as Engine.Component.StockList
-    if stockList and kindOf(stockList, cargoId) == "depot" then
+    if not (stockList and kindOf(stockList, cargoId) == "depot") then return end
+    local key = tostring(e)
+    local d = s.depots[key] or rule.newDepot()
+    s.depots[key] = d
+    local sum, changes = rule.closeStep(d)
+    for _, c in ipairs(changes) do
+      say(string.format("INPUT depot e=%d %s %s", e, c.starts and "starts" or "stops", shortName(c.cargo)))
+    end
+    local made, groups = rule.output(sum)
+    local value = rule.productivity(sum)
+    local before = stockList.modifiers.productivity
+    if math.abs(value - before) > 0.001 then
       local modifiers = api.type.StockList.Modifiers.new()
       modifiers.productivity = value
       api.cmd.sendCommand(api.cmd.makeStockListSetModifiersCmd(e, modifiers))
-      say(string.format("SWITCH depot e=%d productivity %s -> %s", e, tostring(stockList.modifiers.productivity), tostring(value)))
     end
+    local counts : {string} = {}
+    for _, cargo in ipairs(rule.INPUTS) do counts[#counts + 1] = string.format("%s=%d", shortName(cargo), sum[cargo] or 0) end
+    local produced : {string} = {}
+    for _, rd in ipairs(stockList.ruleDatas) do
+      local last = rd.applyHistory[#rd.applyHistory]
+      produced[#produced + 1] = string.format("applies=%d lastInterval=%s", #rd.applyHistory, last and tostring(last.interval) or "-")
+    end
+    say(string.format("OUTPUT depot e=%d day=%d last%dd[%s] inputs=%d shouldMake=%.1f/%dd (%.3f/day) productivity %.3f -> %.3f stock=%d producedPerYear=%d %s",
+      e, math.floor(now / dayMs()), rule.WINDOW_DAYS, table.concat(counts, " "), groups, made, rule.WINDOW_DAYS, made / rule.WINDOW_DAYS,
+      before, value, api.engine.system.simEntityAtStockSystem.getStockCount(e, 0), api.engine.util.stock.getCargoProducedPerYear(e, cargoId),
+      table.concat(produced, ";")))
   end, api.type.ComponentType.INDUSTRY)
 end
 
@@ -215,8 +232,14 @@ local function runStep(state : GameScriptState<DepotTestState>)
   local s = state:get()
   local now = gameTimeMs()
   if s == nil or s.needs == nil then
-    s = { nextStepMs = 0, nextSwitchMs = now + SWITCH_DAYS * dayMs(), switchCount = 0, needs = {}, lastEvent = "", ticketLines = 0, depotPositions = {}, nextDepotMs = 0, owned = {} }
+    s = { nextStepMs = 0, needs = {}, lastEvent = "", ticketLines = 0, depotPositions = {}, nextDepotMs = 0, owned = {}, depots = {} }
     say("START mod " .. MOD_ID)
+  end
+  if s.depots == nil then   -- state from the build before the rule: positions in the old shape, no counts
+    s.depots = {}
+    s.depotPositions = {}
+    s.nextDepotMs = 0
+    say("START rule on a saved state")
   end
   local cargoId = api.res.cargoTypeRep.find(CARGO_NAME)
   if cargoId >= 0 then
@@ -228,16 +251,14 @@ local function runStep(state : GameScriptState<DepotTestState>)
     state:set(s)
   end
   if now < s.nextStepMs then return end
-  s.nextStepMs = now + STEP_DAYS * dayMs()
-  local doSwitch = now >= s.nextSwitchMs
-  if doSwitch then s.nextSwitchMs = now + SWITCH_DAYS * dayMs() end
+  s.nextStepMs = now + rule.STEP_DAYS * dayMs()
   state:set(s)   -- claim the step before reading anything, so a second copy skips it
   logRegistration()
 
   if cargoId < 0 then say("PROBLEM cargo type not found: " .. CARGO_NAME) return end
   readNeeds(s)
-  readSites(s, cargoId, now)
-  if doSwitch then switchProductivity(s, cargoId) end
+  readSites(cargoId, now)
+  stepDepots(s, cargoId, now)
   state:set(s)
 end
 
@@ -247,17 +268,9 @@ local function subscribe(state : GameScriptState<DepotTestState>)
   state:subscribeToEvent("OnCalcTicketPrice")
 end
 
-local function nearestDepot(s : DepotTestState, p : {number}) : number
-  local best : number = nil
-  for _, d in ipairs(s.depotPositions) do
-    local dist = math.sqrt((d[1] - p[1]) ^ 2 + (d[2] - p[2]) ^ 2)
-    if best == nil or dist < best then best = dist end
-  end
-  return best
-end
-
--- Q2, Q4: one line per delivered item. Town building: building, type, cargo, distance to the nearest depot. Industry
--- (the market): its price, which is what the player is paid.
+-- One line per delivered item. Town building: building, type, cargo, the depot within RADIUS it counts for (nearest).
+-- Every input delivered to a town industry building in a catchment is counted, whether or not its line is logged.
+-- Industry (the market): its price, which is what the player is paid.
 local function logTicket(s : DepotTestState, p : CalcTicketPriceCargoEvent, cargoId : integer)
   if p.stockListEntity < 0 then return end
   local simCargo = api.engine.getComponent(p.simEntity, api.type.ComponentType.SIM_CARGO) as Engine.Component.SimCargo
@@ -266,13 +279,20 @@ local function logTicket(s : DepotTestState, p : CalcTicketPriceCargoEvent, carg
   if building then
     s.ticketLines = s.ticketLines + 1
     local pos = position(building.construction)
-    local dist = nearestDepot(s, pos)
-    local near = dist ~= nil and dist <= RADIUS
-    if not isTest and not near and s.ticketLines > FREE_TICKET_LINES and s.ticketLines % 100 ~= 0 then return end
+    local depot, dist = rule.nearest(s.depotPositions, pos[1], pos[2], RADIUS)
     local capacity = api.engine.getComponent(building.personCapacity, api.type.ComponentType.PERSON_CAPACITY) as Engine.Component.PersonCapacity
-    say(string.format("TICKET townBuilding stock=%d building=%d town=%s type=%s cargo=%s price=%s distanceToDepot=%s within%d=%s",
-      p.stockListEntity, building.construction, nameOf(building.town), capacity and tostring(capacity.type) or "?", cargoName(simCargo.cargoType),
-      tostring(p.basePrice), dist and string.format("%.0f", dist) or "-", RADIUS, tostring(near)))
+    local cargo = cargoName(simCargo.cargoType)
+    local counted = false
+    if depot and capacity and capacity.type as integer == INDUSTRY_TYPE then
+      local key = tostring(depot)
+      local d = s.depots[key] or rule.newDepot()
+      s.depots[key] = d
+      counted = rule.count(d, cargo)
+    end
+    if not isTest and not depot and s.ticketLines > FREE_TICKET_LINES and s.ticketLines % 100 ~= 0 then return end
+    say(string.format("TICKET townBuilding stock=%d building=%d town=%s type=%s cargo=%s price=%s depot=%s distanceToDepot=%s counted=%s",
+      p.stockListEntity, building.construction, nameOf(building.town), capacity and tostring(capacity.type) or "?", cargo,
+      tostring(p.basePrice), depot and tostring(depot) or "-", dist and string.format("%.0f", dist) or "-", tostring(counted)))
     return
   end
   local industry = api.engine.getComponent(p.stockListEntity, api.type.ComponentType.INDUSTRY) as Engine.Component.Industry
@@ -298,7 +318,7 @@ local ret : GameScript<DepotTestState> = {
     if not (id == "TransportVehicleSystem" and name == "OnCalcTicketPrice") then return nil end
     local ok, err = pcall(function() : string
       local s = state:get()
-      if s == nil or s.needs == nil then return "" end
+      if s == nil or s.depots == nil then return "" end
       local cargoId = api.res.cargoTypeRep.find(CARGO_NAME)
       -- The same event can reach more than one copy; the first to see it logs it.
       local key = tostring(gameTimeMs()) .. ":" .. tostring((param as {CalcTicketPriceCargoEvent})[1].simEntity)

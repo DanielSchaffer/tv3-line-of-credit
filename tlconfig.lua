@@ -29,6 +29,7 @@ local include_dir = {
   "tealdef",                       -- all_def.tl, loaded as the global environment
   "mods/line-of-credit/tealdef",   -- our own declarations
   "mods/town-rci/tealdef",
+  "mods/depot-test/tealdef",
 }
 
 if os.getenv("TL_STUBS") == "1" then

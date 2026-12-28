@@ -1,8 +1,8 @@
--- Test cargo: carried by every vehicle that takes UNIVERSAL and GOODS, and with no category, so towns never ask for it.
+-- Test cargo, shown as DIY supplies (the id stays supply.cargo): carried by every vehicle that takes UNIVERSAL and GOODS, and with no category, so towns never ask for it.
 function data()
 return
 	{
-		name = _("Test supply"),
+		name = _("DIY supplies"),
 		weightFactor = 1.0,
 		order = 900,
 		icon = "::/cargos/tools/tools.tga",

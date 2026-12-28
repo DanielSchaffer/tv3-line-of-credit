@@ -5,3 +5,4 @@ require "content_def"
 
 require "loc_def"
 require "town_rci_def"
+require "depot_test_def"
