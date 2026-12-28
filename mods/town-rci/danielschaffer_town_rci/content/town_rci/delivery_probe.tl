@@ -82,7 +82,8 @@ end
 -- For one key, shops by distance to the nearest station that catches shops of the town, in bands of `bandMetres`
 -- (the last band takes everything farther): "<from>-<to>m in a/b out c/d sum s" with a = in-catchment shops non-zero.
 function M.distanceLine(town : integer, key : string, shops : {DeliveryProbeShop}, bandMetres : integer, bands : integer) : string
-  local inN, inT, outN, outT, sum = {}, {}, {}, {}, {}
+  local inN, inT, outN, outT : {integer}, {integer}, {integer}, {integer} = {}, {}, {}, {}
+  local sum : {number} = {}
   for i = 1, bands do inN[i], inT[i], outN[i], outT[i], sum[i] = 0, 0, 0, 0, 0 end
   for _, s in ipairs(shops) do
     local v = s.values[key]

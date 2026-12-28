@@ -239,3 +239,49 @@ global record TownTransportReader
 	sample : function(s : TownControlState, now : number, controlled : {Engine.Entity}, allTowns : {Engine.Entity})
 	roadRatio : function(edge : Engine.Entity) : number | nil
 end
+
+-- Delivery-probe test build: one shop's candidate readings.
+global record DeliveryProbeShop
+	id : integer
+	listInfo : string       -- TOWN_BUILDING.stockList and which of building and list have STOCK_LIST
+	x : integer
+	y : integer
+	level : integer
+	capacity : integer
+	inCatchment : boolean
+	stationDist : integer   -- metres to the nearest station catching shops of the town; -1 when there is none
+	values : {string : number}
+end
+
+global record DeliveryProbeTally
+	inNonZero : integer
+	inRead : integer
+	inSum : number
+	outNonZero : integer
+	outRead : integer
+	outSum : number
+end
+
+global record DeliveryProbeState
+	startMs : number
+	nextLogMs : number
+	readings : integer
+	town : integer               -- the town read; -1 when none qualifies
+	done : boolean
+	events : {integer : integer}     -- OnCalcTicketPrice items by stockListEntity (town buildings only)
+	townItems : {integer : integer}  -- items to town buildings, by town
+	totals : {string : integer}      -- batches, items, townBuilding, industry, other, noStock
+end
+
+global record DeliveryProbe
+	PREFIX : string
+	BUILD : string
+	CANDIDATES : {string}
+	keys : function(shops : {DeliveryProbeShop}) : {string}
+	tally : function(shops : {DeliveryProbeShop}) : {string : DeliveryProbeTally}
+	tallyLines : function(town : integer, shops : {DeliveryProbeShop}) : {string}
+	resultLine : function(town : integer, shops : {DeliveryProbeShop}) : string
+	distanceLine : function(town : integer, key : string, shops : {DeliveryProbeShop}, bandMetres : integer, bands : integer) : string
+	shopLine : function(town : integer, s : DeliveryProbeShop, keys : {string}) : string
+	pickSample : function(shops : {DeliveryProbeShop}, nNear : integer, nFar : integer, nOut : integer, max : integer) : {integer}
+end
