@@ -16,7 +16,7 @@ local SAMPLE_NEAR <const> = 6
 local SAMPLE_FAR <const> = 3
 local SAMPLE_OUT <const> = 4
 local SAMPLE_MAX <const> = 20
-local COMMIT <const> = "dev"   -- set in the stamp commit
+local COMMIT <const> = "11db776"   -- the commit of the code (this line is the only change in the stamp commit on top of it)
 
 local subscribed = false
 local nextStepMs : number = 0
