@@ -7,6 +7,7 @@
         "depot_test/depot_test.script.tl",
         "depot_test/market.con.lua",
         "depot_test/site.script.lua",
-        "depot_test/supply.cargo.lua"
+        "depot_test/supply.cargo.lua",
+        "depot_test/trigger.cargo.lua"
     ]
 }

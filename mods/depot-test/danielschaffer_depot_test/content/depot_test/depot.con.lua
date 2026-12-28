@@ -2,6 +2,7 @@
 local industryutil = require "::/industries/industryutil.lua"
 
 local CARGO = "danielschaffer_depot_test::/depot_test/supply.cargo"
+local TRIGGER = "danielschaffer_depot_test::/depot_test/trigger.cargo"
 
 function data()
 	local constr = {
@@ -27,15 +28,21 @@ function data()
 
 	local stockListConfig = {
 		stocks = { {
+			-- Hidden: the rule needs one item of it per batch. The game script sets it to 1 while deliveries are counted and
+			-- to 0 otherwise (depot_test.script.tl), so with no deliveries the rule never applies and no wait is started.
+			type = "INPUT_STOCK",
+			cargoType = TRIGGER,
+			capacity = 2
+		}, {
 			type = "OUTPUT_STOCK",
 			cargoType = CARGO,
 			capacity = 400
 		} },
 		rules = { {
-			input = { { } },
+			input = { { 1 } },   -- one trigger item per batch
 			output = { [CARGO] = 1 },   -- one item per batch, so a batch is small and the wait between batches short
-			capacity = 800,             -- the wait shrinks as capacity grows: 796 / 800 days at productivity 1, so the batch made
-			                            -- at build is followed by another within a day (depot_rule.tl, WAIT_DAYS_AT_CAPACITY_1)
+			capacity = 800,             -- the wait shrinks as capacity grows: 796 / 800 days at productivity 1 (depot_rule.tl,
+			                            -- WAIT_DAYS_AT_CAPACITY_1)
 		} },
 		industrialCapacity = 20,
 	}

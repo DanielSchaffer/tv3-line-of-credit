@@ -97,6 +97,13 @@ function M.productivity(totals : {string : integer}, batch : integer, capacity :
   return math.max(wanted, M.WAIT_DAYS_AT_CAPACITY_1 / (capacity * M.MAX_WAIT_DAYS))
 end
 
+-- Items the depot's trigger stock should hold: its rule consumes one per batch, so with none the depot makes nothing and
+-- no wait is started; with one it makes a batch as soon as the previous wait is over. One while the window shows any
+-- delivery, else none.
+function M.triggerWanted(totals : {string : integer}) : integer
+  return M.output(totals) > 0 and 1 or 0
+end
+
 -- The nearest site within `radius` of (x, y): its entity and distance, or nil.
 function M.nearest(sites : {DepotRule.Site}, x : number, y : number, radius : number) : integer, number
   local best : integer = nil

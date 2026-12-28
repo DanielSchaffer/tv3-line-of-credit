@@ -40,5 +40,6 @@ global record DepotRule
 	output : function(totals : {string : integer}) : number, integer
 	waitDays : function(productivity : number, capacity : integer) : number
 	productivity : function(totals : {string : integer}, batch : integer, capacity : integer) : number
+	triggerWanted : function(totals : {string : integer}) : integer
 	nearest : function(sites : {Site}, x : number, y : number, radius : number) : integer, number
 end

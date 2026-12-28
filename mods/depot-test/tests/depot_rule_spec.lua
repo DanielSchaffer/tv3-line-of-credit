@@ -149,3 +149,37 @@ test("depot_rule: a building counts for the nearest depot within the radius only
   eq(rule.nearest(sites, 0, 301, 300), nil, "outside every catchment")
   eq(rule.nearest({}, 0, 0, 300), nil)
 end)
+
+-- A day-by-day run: what the depot's trigger stock should hold at the end of each step.
+local function run(days, deliveriesOn)
+  local d = rule.newDepot()
+  local wanted = {}
+  for day = 1, days do
+    if deliveriesOn(day) then deliver(d, PLANKS, 2) end
+    wanted[day] = rule.triggerWanted((select(1, rule.closeStep(d))))
+  end
+  return wanted
+end
+
+test("depot_rule: no deliveries ever: the trigger stays empty, so nothing is made", function()
+  for _, w in ipairs(run(200, function() return false end)) do eq(w, 0) end
+end)
+
+test("depot_rule: deliveries starting set the trigger on the day they arrive", function()
+  local w = run(30, function(day) return day >= 10 end)
+  eq(w[9], 0)
+  eq(w[10], 1)
+  eq(w[30], 1)
+end)
+
+test("depot_rule: deliveries stopping clear the trigger once the window is empty, not before", function()
+  local w = run(200, function(day) return day <= 10 end)
+  eq(w[10], 1)
+  eq(w[10 + rule.WINDOW_STEPS - 1], 1, "last day with a delivery in the window")
+  eq(w[10 + rule.WINDOW_STEPS], 0, "first day without")
+  eq(w[200], 0)
+end)
+
+test("depot_rule: an idle depot keeps the productivity of the longest wait", function()
+  near(rule.waitDays(rule.productivity({}, 1, 800), 800), rule.MAX_WAIT_DAYS, "wait")
+end)

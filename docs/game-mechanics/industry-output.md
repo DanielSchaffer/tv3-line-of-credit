@@ -1,0 +1,17 @@
+# Industry rules: when a batch is made and how long it waits
+
+How an industry's stock-list rule runs. Tags as in [README.md](README.md): **game**, **files**, **inferred**. Mod-side use: the test depot in `mods/depot-test` (a throwaway, never merged). API calls: [../api/cargo-industry-stocks.md](../api/cargo-industry-stocks.md).
+
+## The wait between batches
+
+- A rule makes a batch (consumes its input, produces its output) and then waits before the next one. The wait is `3,184,000 ms / (rule capacity x productivity)`, whatever the batch size; at 4000 ms a day that is 796 days / (capacity x productivity). **game** (depot with capacity 20 and a 16-item batch waited 159,200 ms at productivity 1; capacity 1 and a 1-item batch waited 3,184,007 ms; some depots wait up to 10 % less, by a factor of their own that stays the same for every batch).
+- The wait is fixed when the batch is made, from the productivity at that moment. Changing productivity later does not shorten or lengthen it. **game**
+- At productivity 0 the wait is endless (2147483647 ms), so a depot that makes a batch at productivity 0 never makes another, whatever productivity is set later. **game**
+- The first batch is made when the industry is built, at productivity 1. **game** (a rule without input makes one item at build and the next about a day later with capacity 800).
+- The industry window computes the same duration as `defaultYearDuration / rule capacity` (divided by the boost when above 1), and shows a rule as running while `lastApply.time + lastApply.interval > gameTime`. **files** (`gui/entity_window/industry_react_util.tl`, `GetRuleDurationTextAndBoosted`).
+
+## What a rule needs to make a batch
+
+- `rules[].input` is a list of alternatives, each a list of amounts per input stock (steel mill: `{ { 6, 6 } }` for iron ore and coal, the input stocks listed first; the market of the test mod: `{ { 8 } }`). With no input stock the rule is `{ { } }` and always runs. **files**
+- That a rule with an empty input stock makes no batch and so starts no wait is **inferred** from how every base industry stops without input. That it does not freeze the rule afterwards is what the test depot's `DEPOTTEST FEED` and `OUTPUT` lines show (not yet tested in game).
+- The construction param `inputEnabled` (Off) replaces the rule's input with `{ { } }` when the construction is built (`industryutil.lua`), so an industry's rule can change only by rebuilding it. **files**

@@ -2,9 +2,10 @@
 -- and sets each depot's productivity from the planks, bricks, cement and tools delivered to the town industry around it
 -- (the rule and its tuning values are in depot_rule.tl). No UI.
 -- Lines: OUTPUT (per depot, every LOG_STEPS steps: window counts, what they should make, productivity set, stock), INPUT (a depot
--- starts or stops getting an input), SITE (markets), TICKET (deliveries), NEEDS, OWNER, REGISTERED, PROBLEM.
+-- starts or stops getting an input), FEED (the trigger stock is set, and whether the game took it), SITE (markets), TICKET (deliveries), NEEDS, OWNER, REGISTERED, PROBLEM.
 local MOD_ID <const> = "danielschaffer_depot_test"
 local CARGO_NAME <const> = MOD_ID .. "::/depot_test/supply.cargo"
+local TRIGGER_NAME <const> = MOD_ID .. "::/depot_test/trigger.cargo"
 local PREFIX <const> = "DEPOTTEST"
 local rule = ug_require "danielschaffer_depot_test::/depot_test/depot_rule.tl" as DepotRule
 local RADIUS <const> = 300           -- metres: a depot's catchment, measured between construction positions
@@ -97,6 +98,25 @@ local function stockLine(e : Engine.Entity, stockList : Engine.Component.StockLi
   return table.concat(parts, " ")
 end
 
+-- Index (from 0, as the stock commands and getStockCount take it) of the stock holding this cargo type.
+local function stockIndex(stockList : Engine.Component.StockList, cargoId : integer) : integer
+  for i, stock in ipairs(stockList.stocks) do
+    if stock.cargoType == cargoId then return i - 1 end
+  end
+  return nil
+end
+
+-- Sets the depot's trigger stock to `want` (0 or 1) with the debug command the debug panel uses, and logs whether the game
+-- took it. This is the one thing known only from files: that the command works in a normal game.
+local function setTrigger(e : Engine.Entity, index : integer, had : integer, want : integer)
+  local cmd = api.cmd.debug.makeStockSetCargoAmountCmd(e, index, want, TRIGGER_NAME)
+  say(string.format("FEED depot e=%d trigger stock %d: %d -> %d, sending", e, index, had, want))
+  api.cmd.sendCommand(cmd, function(_data : StockSetCargoAmountCommandDataDEBUG, success : boolean, _entities : {{Engine.Entity, Engine.Revision}})
+    say(string.format("FEED depot e=%d command done success=%s trigger now=%s", e, tostring(success),
+      tostring(api.engine.system.simEntityAtStockSystem.getStockCount(e, index))))
+  end)
+end
+
 -- Where the markets are and what they hold (the depots are in the OUTPUT lines).
 local function readSites(cargoId : integer, now : number)
   api.engine.forEachEntityWithComponent(function(e : Engine.Entity)
@@ -129,10 +149,10 @@ local function shortName(cargo : string) : string
 end
 
 -- Every step, per depot: close the step's counts, log inputs that started or stopped, and set the productivity that
--- makes what the window's deliveries should give with the depot's own rule (batch size and capacity). Setting it every
--- step also undoes the base workers script, which resets a productivity above 1 to 1. Depots in the state that no
--- longer exist are left there.
-local function stepDepots(s : DepotTestState, cargoId : integer, now : number, logIt : boolean)
+-- makes what the window's deliveries should give with the depot's own rule (batch size and capacity), and set the trigger
+-- stock its rule consumes (1 while the window shows a delivery, else 0). Depots in the state that no longer exist are
+-- left there.
+local function stepDepots(s : DepotTestState, cargoId : integer, triggerId : integer, now : number, logIt : boolean)
   api.engine.forEachEntityWithComponent(function(e : Engine.Entity)
     local stockList = api.engine.getComponent(e, api.type.ComponentType.STOCK_LIST) as Engine.Component.StockList
     if not (stockList and kindOf(stockList, cargoId) == "depot") then return end
@@ -148,6 +168,12 @@ local function stepDepots(s : DepotTestState, cargoId : integer, now : number, l
     local batch, capacity = r.output[cargoId] or 1, r.capacity
     local value = rule.productivity(sum, batch, capacity)
     local before = stockList.modifiers.productivity
+    local outIndex = stockIndex(stockList, cargoId)
+    local trigIndex = stockIndex(stockList, triggerId)
+    if not trigIndex then return end   -- a depot built before the trigger stock: rebuild it
+    local trigger = api.engine.system.simEntityAtStockSystem.getStockCount(e, trigIndex)
+    local wantTrigger = rule.triggerWanted(sum)
+    if trigger ~= wantTrigger then setTrigger(e, trigIndex, trigger, wantTrigger) end
     if math.abs(value - before) > 0.001 then
       local modifiers = api.type.StockList.Modifiers.new()
       modifiers.productivity = value
@@ -161,10 +187,10 @@ local function stepDepots(s : DepotTestState, cargoId : integer, now : number, l
       local last = rd.applyHistory[#rd.applyHistory]
       produced[#produced + 1] = string.format("applies=%d lastInterval=%s", #rd.applyHistory, last and tostring(last.interval) or "-")
     end
-    say(string.format("OUTPUT depot e=%d day=%d last%dd[%s] inputs=%d shouldMake=%.1f/%dd (%.3f/day) productivity %.3f -> %.3f batch=%d capacity=%d expectedInterval=%.0f stock=%d producedPerYear=%d %s",
+    say(string.format("OUTPUT depot e=%d day=%d last%dd[%s] inputs=%d shouldMake=%.1f/%dd (%.3f/day) productivity %.3f -> %.3f batch=%d capacity=%d expectedInterval=%.0f trigger=%d stock=%d producedPerYear=%d %s",
       e, math.floor(now / dayMs()), rule.WINDOW_DAYS, table.concat(counts, " "), groups, made, rule.WINDOW_DAYS, made / rule.WINDOW_DAYS,
-      before, value, batch, capacity, rule.waitDays(value, capacity) * dayMs(),
-      api.engine.system.simEntityAtStockSystem.getStockCount(e, 0), api.engine.util.stock.getCargoProducedPerYear(e, cargoId),
+      before, value, batch, capacity, rule.waitDays(value, capacity) * dayMs(), trigger,
+      api.engine.system.simEntityAtStockSystem.getStockCount(e, outIndex), api.engine.util.stock.getCargoProducedPerYear(e, cargoId),
       table.concat(produced, ";")))
   end, api.type.ComponentType.INDUSTRY)
 end
@@ -270,7 +296,7 @@ local function runStep(state : GameScriptState<DepotTestState>)
     readNeeds(s)
     readSites(cargoId, now)
   end
-  stepDepots(s, cargoId, now, logIt)
+  stepDepots(s, cargoId, api.res.cargoTypeRep.find(TRIGGER_NAME), now, logIt)
   state:set(s)
 end
 
