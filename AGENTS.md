@@ -10,7 +10,7 @@ Guidance for coding agents working in this Transport Fever 3 mods monorepo.
 - **`docs/<mod-id>/`** — how that mod uses the APIs.
 - **`justfile`**, **`scripts/staging.sh`** — recipes that symlink a mod's folder from any branch's checkout into the TF3 staging area (README, "Switching the staging link between branches").
 - **`NOTES.md`** — engine findings for Line of Credit (journal categories, rank, ticks, saves, campaign, notifications). Items tagged **LIVE** still need checking in a running game.
-- **`mods/town-rci/`** — Town RCI Display (read-only bars) and the town growth control (off by default; changes town development when on). Pure modules (`config.tl`, `demand.tl`, `town_target.tl`, `xp.tl`, `pace.tl`, `roads.tl`, `growth_*.tl`) take no engine globals; only `town_label.script.tl` and `town_growth.script.tl` talk to the engine. The growth control never sends `makeTownUpdateSizeCmd` (it adds streets) and must give towns their development back when the option is off or on any error. Docs: `docs/town-rci/`. Tests: `tools/test.sh lua5.2`.
+- **`mods/town-rci/`** — Town RCI Display (read-only bars) and the town growth control (off by default; changes town development when on). Pure modules (`config.tl`, `demand.tl`, `town_target.tl`, `xp.tl`, `pace.tl`, `roads.tl`, `type_steering.tl`, `growth_*.tl`) take no engine globals; only `town_label.script.tl` and `town_growth.script.tl` talk to the engine. The growth control never sends `makeTownUpdateSizeCmd` (it adds streets) and must give towns their development back when the option is off or on any error. Docs: `docs/town-rci/`. Tests: `tools/test.sh lua5.2`.
 
 ## Teal
 

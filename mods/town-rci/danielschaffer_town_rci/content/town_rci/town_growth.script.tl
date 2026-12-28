@@ -10,6 +10,7 @@ local xp = ug_require "danielschaffer_town_rci::/town_rci/xp.tl" as TownXp
 local pace = ug_require "danielschaffer_town_rci::/town_rci/pace.tl" as TownPace
 local roads = ug_require "danielschaffer_town_rci::/town_rci/roads.tl" as TownRoads
 local score = ug_require "danielschaffer_town_rci::/town_rci/site_score.tl" as TownSiteScore
+local steering = ug_require "danielschaffer_town_rci::/town_rci/type_steering.tl" as TownTypeSteering
 local reader = ug_require "danielschaffer_town_rci::/town_rci/transport_reader.tl" as TownTransportReader
 local gstate = ug_require "danielschaffer_town_rci::/town_rci/growth_state.tl" as TownControlStateLogic
 local glog = ug_require "danielschaffer_town_rci::/town_rci/growth_log.tl" as TownControlLog
@@ -30,6 +31,7 @@ local sessionStarted = false
 local tierByCargo : {integer : integer} = {}
 local reported : {string : boolean} = {}
 local ticks = 0
+local buildingSites : {integer : TownBuildingSite} = {}   -- position and type per building, read once (neither changes)
 local usageFromMs : number = nil   -- no stop readings before this game time (a minute after the first step of this copy)
 
 local function say(text : string)
@@ -202,6 +204,20 @@ local function streetEdgesNear(x : number, y : number, radius : number, into : {
   end
 end
 
+-- Where a building is and its type (1..3), read from the engine the first time it is seen; nil when it cannot be read.
+-- PERSON_CAPACITY.type is 0..2 (homes, shops, industry), the per-type arrays 1..3.
+local function siteOfBuilding(b : Engine.Entity) : TownBuildingSite
+  local known = buildingSites[b as integer]
+  if known then return known end
+  local at = entity_util.getPosition(b)
+  local building = api.engine.getComponent(b, api.type.ComponentType.TOWN_BUILDING) as Engine.Component.TownBuilding
+  local capacity = building and api.engine.getComponent(building.personCapacity, api.type.ComponentType.PERSON_CAPACITY) as Engine.Component.PersonCapacity
+  if at == nil or capacity == nil then return nil end
+  local site : TownBuildingSite = { x = at.x, y = at.y, type = (capacity.type as integer) + 1 }
+  buildingSites[b as integer] = site
+  return site
+end
+
 -- The segments a town may be asked to build along: those near its own buildings (a sample, taken in turn) and its
 -- centre, then the connected segments from those, so a new empty road is found. Locked roads are not targets.
 local function candidateEdges(ctx : StepContext, e : Engine.Entity, entry : TownControlEntry) : {integer}
@@ -211,7 +227,7 @@ local function candidateEdges(ctx : StepContext, e : Engine.Entity, entry : Town
   local picks, cursor = pace.pickBatch(#list, entry.seedCursor, config.SEED_BUILDINGS)
   entry.seedCursor = cursor
   for _, index in ipairs(picks) do
-    local at = entity_util.getPosition(list[index])
+    local at = siteOfBuilding(list[index])
     if at ~= nil then streetEdgesNear(at.x, at.y, config.NEAR_BUILDING_RADIUS, seeds, seen) end
   end
   local centre = entity_util.getPosition(e)
@@ -244,20 +260,28 @@ end
 
 -- Which of the candidate segments to build on: `wanted` of them, drawn by odds (site_score.tl): closeness to the town
 -- centre, raised by the best counted stop nearby (lowered when it is overcrowded) and by free-flowing roads (scaled by the town's Traffic Sensitivity). Every segment keeps some chance.
-local function chooseSites(s : TownControlState, e : Engine.Entity, candidates : {integer}, wanted : integer) : {integer}
+-- The type is steered first (type_steering.tl): for each call a type is drawn by how far it is below its target, and only segments whose
+-- nearest building of the town is of that type are drawn from. Returns the chosen indices and, per index, whether it was steered.
+local function chooseSites(s : TownControlState, e : Engine.Entity, candidates : {integer}, wanted : integer, buildings : {Engine.Entity}, shortfall : {number}) : {integer}, {boolean}
   local centre = entity_util.getPosition(e)
   local stops : {TownStopRecord} = {}
   for _, rec in pairs(s.stops) do stops[#stops + 1] = rec end
   local roadBonus = score.roadBonus(config.ROAD_BONUS, town_util.getRatingSensitivity(town_util.externalGetTownState(e), "traffic_congestion"), config.ROAD_SENSITIVITY_CAP)
   local weights : {number} = {}
+  local points : {Vec2f} = {}
   for i, id in ipairs(candidates) do
     local at = edgeMidpoint(id)
+    points[i] = at
     local distance = math.sqrt((at.x - centre.x) ^ 2 + (at.y - centre.y) ^ 2)
     local stopScore = score.bestStop(at.x, at.y, stops, config.STOP_RANGE_METRES, config.NO_ROOM_FACTOR)
     local roadValue = score.roadValue(reader.roadRatio(id as Engine.Entity), config.FREE_FLOW_RATIO)
     weights[i] = score.odds(score.closeness(distance, config.CLOSENESS_HALF_METRES), stopScore, roadValue, config.STOP_BONUS, roadBonus, config.OVERCROWD_DIVISOR)
   end
-  return score.pick(weights, wanted, math.random)
+  local sites : {TownBuildingSite} = {}
+  if shortfall[1] > 0 or shortfall[2] > 0 or shortfall[3] > 0 then
+    for _, b in ipairs(buildings) do sites[#sites + 1] = siteOfBuilding(b) end
+  end
+  return steering.choose(weights, steering.nearestTypes(points, sites), shortfall, wanted, math.random)
 end
 
 -- ---- experience ------------------------------------------------------------------------------------------------
@@ -348,9 +372,11 @@ local function visit(s : TownControlState, ctx : StepContext, e : Engine.Entity,
 
   local candidates = candidateEdges(ctx, e, entry)
   local made = 0
-  for _, index in ipairs(chooseSites(s, e, candidates, wanted)) do
+  local chosen, steered = chooseSites(s, e, candidates, wanted, buildingList, steering.shortfalls(entry.landUse, built as {number}))
+  for k, index in ipairs(chosen) do
     local at = edgeMidpoint(candidates[index])
     if at ~= nil then
+      if steered[k] then entry.steered = entry.steered + 1 else entry.unsteered = entry.unsteered + 1 end
       api.cmd.sendCommand(api.cmd.makeTownDevelopAtCmd(at, config.DEVELOP_STREETS, config.UPGRADE_BUILDINGS))
       restoreInitial(e, entry.landUse, town.sizeFactors as {number})   -- each call resets the initial to what is built
       made = made + 1
@@ -382,7 +408,7 @@ local function summary(ctx : StepContext, e : Engine.Entity, entry : TownControl
     engineTarget = demand.totals(util.computeWeightedTargetTownBuildingCapacityPerType(e)) as {number},
     buildings = #(api.engine.system.townBuildingSystem.getTown2BuildingMap()[e] or {}),
     calls = entry.calls, added = entry.added, empty = entry.empty, streak = entry.streak,
-    speed = config.SPEED_MULTIPLIER,
+    steered = entry.steered, unsteered = entry.unsteered, speed = config.SPEED_MULTIPLIER,
   }))
   entry.lastLogMs = ctx.now
 end
@@ -442,7 +468,7 @@ local function runStep(state : GameScriptState<TownControlState>, now : number)
       s.towns[e] = {
         initial = copyNumbers(town.initialLandUseCapacities as {number}), landUse = currentLandUse(town), takenAtMs = now, confirmedOff = false,
         xpPending = 0, xpCarry = 0, xpMisses = 0, seedCursor = 0, pendingCalls = 0, buildingsAtCall = 0,
-        calls = 0, added = 0, empty = 0, streak = 0, noRoad = 0, lastLogMs = now,
+        calls = 0, added = 0, empty = 0, streak = 0, noRoad = 0, lastLogMs = now, steered = 0, unsteered = 0,
       }
       taken[#taken + 1] = e
     end

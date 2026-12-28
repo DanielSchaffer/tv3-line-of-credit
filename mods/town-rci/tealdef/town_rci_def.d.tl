@@ -138,6 +138,8 @@ global record TownControlLog
 		added : integer
 		empty : integer
 		streak : integer
+		steered : integer
+		unsteered : integer
 		speed : number
 	end
 
@@ -167,6 +169,8 @@ global record TownControlEntry
 	streak : integer            -- visits in a row with calls (or no road) that added nothing; for a "needs more road" alert
 	noRoad : integer            -- visits that wanted a building and found no road
 	lastLogMs : number
+	steered : integer           -- calls sent to a site whose nearest building is of a short type
+	unsteered : integer         -- calls sent without that (no short type had a site)
 end
 
 -- One stop near a controlled town (saved in the growth script state, keyed by the station entity).
@@ -209,6 +213,18 @@ global record TownSiteScore
 	roadBonus : function(base : number, sensitivity : number, cap : number) : number
 	odds : function(closeness : number, stopScore : number, roadValue : number, stopBonus : number, roadBonus : number, overcrowdDivisor : number) : number
 	pick : function(weights : {number}, count : integer, rand : function() : number) : {integer}
+end
+
+global record TownBuildingSite
+	x : number
+	y : number
+	type : integer   -- 1..3 = homes, shops, industry
+end
+
+global record TownTypeSteering
+	shortfalls : function(target : {number}, built : {number}) : {number}
+	nearestTypes : function(points : {Vec2f}, buildings : {TownBuildingSite}) : {integer}
+	choose : function(weights : {number}, siteTypes : {integer}, shortfall : {number}, count : integer, rand : function() : number) : {integer}, {boolean}
 end
 
 global record TownStopUsage
