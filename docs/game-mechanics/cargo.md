@@ -29,23 +29,32 @@ Not found: any growth penalty that acts directly on a building because its own d
 - `OnCalcTicketPrice` (`TransportVehicleSystem`) is a script event with one entry per delivered item: `simEntity` (read `SIM_CARGO.cargoType`) and `stockListEntity`. `TOWN_BUILDING` on that entity gives the town; an `INDUSTRY` component means the receiver is an industry (**files**; the base scripts `towns.script.tl` and `town_growth.script.tl` subscribe to it).
 - Per-town reads: `api.engine.util.town.getTownDeliveriesStats(town, intervalMs, perLine, perCargoType)` and `getTownStockCargo(town)` (cargo type to `{stock, capacity}`) (`api/tealdef/api/engine/util.d.tl`). Whether they report only needs or everything delivered is **unclear**.
 
-## How a town's industrial needs are picked (files, simulated)
+## How a town's industrial needs are picked (files, seen in game, simulated)
 
-Source: `addCargo` in `game_mechanics/towns/town_growth.script.tl`. Nothing here was tested in game.
+Source: `addCargo` in `game_mechanics/towns/town_growth.script.tl`, checked against one in-game snapshot (see "Seen in game").
 
 **The rule (files).**
-- Each need is added when the town levels up (`OnLevelUp`), never at map creation by this script, and only if the town has had a delivery to one of its buildings (`cargoDelivered`). Towns start at level 1, or 2 to 4 when their initial home capacity is over 100, 150 or 200. The level-0 needs therefore arrive at the first level-up, not at the start.
-- At each level-up the script walks `townLevels2CargoInfos` from level 0 up to the town's level. For every entry it counts how many needs of that land use are required so far, and if the town has fewer it adds one. A town that was not eligible earlier (no delivery yet) catches up at its next level-up.
-- Industry entries: one at level 0 (tiers 0 to 1), one at level 7 (tiers 0 to 1), one at level 11 (tiers 0 to 2). So a town has 1 industrial need from its first level-up, 2 from level 7, 3 from level 11, and no more after that. It can have none only while it has had no delivery or has not levelled up yet. (The shop entries are at 0, 5 and 9.)
+- The script adds a need when the town levels up (`OnLevelUp`), and only if the town has had a delivery to one of its buildings (`cargoDelivered`). Towns start at level 1, or 2 to 4 when their initial home capacity is over 100, 150 or 200.
+- At each level-up it walks `townLevels2CargoInfos` from level 0 up to the town's level. For every entry it counts how many needs of that land use are required so far, and if the town has fewer it adds one. A town that was not eligible earlier (no delivery yet) catches up at its next level-up.
+- Industry entries: one at level 0 (tiers 0 to 1), one at level 7 (tiers 0 to 1), one at level 11 (tiers 0 to 2). So a town has 1 industrial need, then 2 from level 7, then 3 from level 11, and no more after that. (The shop entries are at 0, 5 and 9.)
 - Candidates are every cargo whose category is in the climate's `cargoCategories`, serves the land use and is not already a need of the town. Each gets `weight = tierWeight * (M + 1 - n)`. `tierWeight` is 1 inside the entry's tier range and 0.01 outside it. `n` is the number of towns that already ask for that cargo (this land use) and `M` is the largest such number for any cargo. The script takes the candidate with the highest weight (`pickBiggest`). The commented-out weighted random pick is not used.
-- Nothing is random. The map seed is not read. The pick depends on what the other towns have and on the order in which towns level up. The counts are taken once at the start of the script's update, so towns that level up in the same update see the same counts.
-- Ties are broken by `table.sort` over the candidates in `pairs` order of `cargoTypeRep.getAll()`, which the files do not show (**unsettled**). Ties are the normal case: for the first town on a map every in-range candidate has the same weight.
-- Out-of-range tiers are only picked when no in-range candidate is left. Because tier 2 (vehicles) is out of range for the first two picks, vehicles can only be a town's third industrial need, unless the town has run out of tier 0 to 1 cargo (it cannot: at most 2 are taken of at least 6).
-- Because a cargo held by fewer towns weighs more, the picks spread evenly: each town takes one of the cargo least held by other towns so far.
+- There is no random draw and the map seed is not read. The pick depends on what the other towns have and on the order in which towns level up. The counts are taken once at the start of the script's update, so towns that level up in the same update see the same counts.
+- Ties are broken by `table.sort` over the candidates in `pairs` order of `cargoTypeRep.getAll()`, which the files do not show (**unsettled**).
+- A cargo held by fewer towns weighs more, so the picks spread evenly: each town takes one of the cargo least held by other towns so far.
+- Out-of-range tiers are only picked when no in-range candidate is left, so vehicles (tier 2) can only be a third industrial need.
 
-**Removal, swaps, settings (files).** The script only ever adds. `makeTownUpdateCargoNeedsCmd` is used nowhere else in the base scripts, so no need is removed or swapped. The picking code reads no difficulty or player setting. `cargoNeedsPerTown` scales demand, not the choice of cargo.
+**Seen in game (one temperate save, 16 towns, a snapshot of the needs; town levels were not logged).**
+- Every town has exactly one tier 0 industrial need, and it is listed first (bricks 6, planks 5, fuel 5 towns). The 6 towns with a single need all have a tier 0 one.
+- 10 towns have three needs, 6 have one, none has two. The other two needs are tier 1 or vehicles (vehicles 6, machines 5, furniture 5, tools 4), and vehicles only appear as the third. No town lacks an industrial need.
+- Of the 120 town pairs, 5 share all their industrial needs, 57 some and 58 none.
+- Shop needs show the same shape: the first need is always a tier 0 cargo.
+- What this does not show: other climates, other maps, how towns got there over time, and whether the first needs were assigned at the start or on a level-up. It is one snapshot.
 
-**Industrial categories left per climate (files).** Taken from the `cargoCategories` each `.eco.lua` leaves in place; each of these has a base cargo with that `category`.
+**The first need is tier 0: the files do not explain it.** The rule above, read as written, lets a first need be tier 1 as well as tier 0 (the level-0 entry allows tiers 0 to 1, and a cargo held by no town weighs most). With 3 of 6 candidates in tier 0 and 16 of 16 towns tier 0, that is not chance. Neither the scripts nor the type declarations show how: no code gives a town needs at map creation, and `minTier` and `maxTier` are plain integers. Possibilities (all **unsettled**): the engine gives new towns a first tier 0 need itself, or the engine applies the level-0 entry's tier range differently from the script's reading. The second and third needs match the rule: all tier 1 or vehicles, balanced between the cargo, and vehicles only as a third. Because the tier 0 cargo are already held by about a third of the towns each, the tier 1 cargo weigh more at the second pick, which also explains why the second need is tier 1.
+
+**Removal, swaps, settings (files).** The script only ever adds. `makeTownUpdateCargoNeedsCmd` is used nowhere else in the base scripts (a mission task patches needs in missions), so the base game removes or swaps no need. The picking code reads no difficulty or player setting. `cargoNeedsPerTown` scales demand, not the choice of cargo.
+
+**Industrial categories left per climate (files).** Taken from the `cargoCategories` each `.eco.lua` leaves in place; each has a base cargo with that `category`.
 
 | Climate | Tier 0 | Tier 1 | Tier 2 | Count |
 |---|---|---|---|---|
@@ -54,35 +63,37 @@ Source: `addCargo` in `game_mechanics/towns/town_growth.script.tl`. Nothing here
 | subarctic | cement, fuel, planks | furniture, machines, tools | vehicles | 7 |
 | tropic | fuel, planks | furniture, machines, tools | vehicles | 6 |
 
-(temperate and dry drop cement; subarctic drops bricks; tropic drops both. `subarctic.eco.lua` has the typo `cargoCategories.vegetables = nin`, which still gives nil, so vegetables are removed there.)
+Temperate and dry drop cement; subarctic drops bricks; tropic drops both. (`subarctic.eco.lua` has the typo `cargoCategories.vegetables = nin`, which still gives nil, so vegetables are removed there.)
 
-**How alike towns are (simulated, inferred).** The rule above was run outside the game: towns reach each level-up in random order, ties are broken at random, and counts are updated after every pick. Other tie rules, 10 instead of 30 towns, and towns levelling at different times gave the same picture to within a few points; a fixed tie order tilts the first pick toward the first cargo in the list (up to 0.22 against 0.12 for 10 towns).
+**How alike towns are (simulated, inferred).** The picking rule was run outside the game, with the first need limited to tier 0 as seen in game: 30 towns, levelling in random order, ties broken at random, counts updated after each pick. A fixed tie order and a different number of towns change the figures by a few points. As a check, 16 towns with 10 at three needs and 6 at one give about 5 pairs sharing all, 60 some and 55 none, close to the 5 / 57 / 58 seen. Temperate, dry and subarctic come out the same (3 tier 0, 3 tier 1, vehicles).
 
-- Chance a town asks for a given category: stages 1 and 2 (levels 2 to 6 and 7 to 10) choose from the tier 0 to 1 cargo, stage 3 (level 11 and up) from all of them. The values are even across categories.
+Chance a town asks for a given category:
 
 | Climate | Level 2 to 6 (1 need) | Level 7 to 10 (2 needs) | Level 11+ (3 needs) |
 |---|---|---|---|
-| temperate, dry, subarctic | 0.17 each of 6; vehicles 0 | 0.33 each of 6; vehicles 0 | 0.43 each of 7 |
-| tropic | 0.20 each of 5; vehicles 0 | 0.40 each of 5; vehicles 0 | 0.50 each of 6 |
+| temperate, dry, subarctic | 0.33 each tier 0 cargo | 0.33 each of the 6 cargo of tiers 0 and 1 | 0.43 each of 7 |
+| tropic | 0.50 each tier 0 cargo | 0.50 each tier 0 cargo, 0.33 each tier 1 cargo | 0.50 each of 6 |
 
-- Chance two towns on one map share all, some or none of their industrial needs (30 towns; with 10 towns "all" is a little lower and "none" a little higher at level 2 to 6, for example 0.09 and 0.91 for temperate):
+(Level 7 to 10 in tropic: tier 0 is 0.50 from the first need; tier 1 cargo come with the second need.)
+
+Chance two towns on one map share all, some or none of their industrial needs:
 
 | Climate | Level | all | some | none |
 |---|---|---|---|---|
-| temperate, dry, subarctic | 2 to 6 | 0.14 | – | 0.86 |
-| | 7 to 10 | 0.06 | 0.51 | 0.43 |
-| | 11+ | 0.02 | 0.85 | 0.13 |
-| tropic | 2 to 6 | 0.17 | – | 0.83 |
-| | 7 to 10 | 0.09 | 0.59 | 0.33 |
-| | 11+ | 0.04 | 0.90 | 0.06 |
+| temperate, dry, subarctic | 2 to 6 | 0.31 | – | 0.69 |
+| | 7 to 10 | 0.10 | 0.43 | 0.48 |
+| | 11+ | 0.03 | 0.83 | 0.14 |
+| tropic | 2 to 6 | 0.48 | – | 0.52 |
+| | 7 to 10 | 0.15 | 0.49 | 0.36 |
+| | 11+ | 0.07 | 0.83 | 0.09 |
 
-So towns on one map differ a lot at low level (most pairs share nothing) and overlap on at least one cargo at the highest level. The spread keeps each cargo wanted by about the same share of towns.
+Towns differ in what they ask for, and the differences are small at the lowest level (one of three tier 0 cargo). At the highest level most pairs share some but not all needs. Each cargo ends up wanted by about the same share of towns.
 
 **Not settled by the files.**
-- The tie-break order (above), so which of the equal cargo a given town gets is unknown.
-- Whether the engine already gives towns needs when a map is generated or a town is founded (`cargoNeeds` of a new town).
-- Stale reads: inside one level-up, `town.cargoNeeds` is read once and the commands are sent without being applied between entries. At the first level-up the commercial and industrial entries both fire from the same snapshot, so the second command may overwrite the first (**inferred**, depends on when the engine applies commands). The lost need would then arrive at the next level-up, through the catch-up count.
+- Why the first need is tier 0 (above), and whether the engine gives needs at map generation or town founding.
+- The tie-break order, so which of equal cargo a given town gets is unknown.
+- Why no town in the save has two needs (towns between level 7 and 10 would). The save has no levels, so this may only be where the towns happen to be. Another reading is the stale read below.
+- Stale reads: inside one level-up, `town.cargoNeeds` is read once and each command is sent without being applied between entries. When several entries fire at once, every command is built from the same snapshot, so a later one may overwrite an earlier one (**inferred**, depends on when the engine applies commands).
 - `minTier` is missing in the level-0 commercial entry; the script compares against it, so the engine must default it to 0 (**inferred**).
-- Whether the game builds `townLevels2CargoInfos` as in the `.eco.lua` files for every economy (a mod could replace it).
 
-**Smallest in-game test.** Start a temperate map with several towns, deliver any cargo to a few of them, and read each town's `cargoNeeds` (from a script, via `api.engine.getComponent(town, api.type.ComponentType.TOWN).cargoNeeds`) before and after each town's first level-up. That shows the initial needs, the stale-snapshot question and the tie-break. Repeat on a copy of the same map to confirm the picks repeat.
+**Smallest in-game test.** Log each town's level together with its `cargoNeeds` (read via `api.engine.getComponent(town, api.type.ComponentType.TOWN).cargoNeeds`) on a new map: once right after it loads, once after each town's first delivery and again after each of its level-ups. That shows whether needs exist before the first level-up (and so whether the engine assigns the first), what the first pick is, what happens at level 7 and 11, and whether towns in levels 7 to 10 hold two.
