@@ -113,11 +113,11 @@ Evidence tags as above. The base script is `game_mechanics/towns/town_growth.scr
 - **Edge spots gave new buildings, full district middles gave upgrades**: all 55 requests at the edge (none to four buildings within 100 m) were new buildings; requests inside the full homes area in the earlier run gave only upgrades. The comparison is across the two runs, not one controlled test. **game**, one town.
 - `TOWN_BUILDING.blockedDevelopment` (boolean) is readable from a script; the call returns no reason for doing nothing. **files only** (`api/tealdef/api/engine.d.tl:1327`), not tested in game.
 
-**Reading buildings for measuring (files-only; the measuring build `growth_measure` uses these, not yet run in game)**
+**Reading buildings (files-only unless noted)**
 - `TOWN_BUILDING` component: `level` (1-4), `parcels` (the plot), `depth`, `town`, `timeBuilt`, `personCapacity` (an entity), `blockedDevelopment`. **files-only** (`api/tealdef/api/engine.d.tl:1308`)
-- `PERSON_CAPACITY` component on that entity: `type` (0 = homes, 1 = shops, 2 = industry; the declaration's 1/2/3 is wrong, see above) and `capacity` (tenants or workers). The measuring build adds one, so its logs use 1..3 = R/C/I and 0 = not readable. **game** for the numbering (`engine.d.tl:829`)
-- An upgraded building keeps its id (level and capacity change in place; **game**, see "What `makeTownDevelopAtCmd` builds"). Whether a building is ever replaced by a new id on its plot is **LIVE**; the measuring build matches a removed and an added id by shared parcel, then by distance, and logs how many of each.
-- Cost of reading these components for about 500 buildings per town is unknown; the measuring build reads at most 250 not-yet-seen buildings per step, and the town growth control reads each building's position and type once and keeps them (`docs/town-rci/README.md`). **LIVE**
+- `PERSON_CAPACITY` component on that entity: `type` (0 = homes, 1 = shops, 2 = industry; the declaration's 1/2/3 is wrong, see above) and `capacity` (tenants or workers). **game** for the numbering (`engine.d.tl:829`)
+- An upgraded building keeps its id (level and capacity change in place; **game**, see "What `makeTownDevelopAtCmd` builds"). Whether a building is ever replaced by a new id on its plot is **LIVE**.
+- Cost of reading these components for about 500 buildings per town is unknown; the town growth control reads each building's position and type once and keeps them (`docs/town-rci/README.md`). **LIVE**
 
 **Finding a town's streets (files unless noted)**
 - Buildings: `api.engine.system.townBuildingSystem.getTown2BuildingMap()[town]`. **game** (growth experiment)
