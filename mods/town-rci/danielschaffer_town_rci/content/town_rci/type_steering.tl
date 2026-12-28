@@ -1,0 +1,78 @@
+-- PURE: which type of building a call is aimed at, and which sites can give it. No engine globals and no module loads.
+-- makeTownDevelopAtCmd gives a new building the type of the building nearest to the requested point, whatever the town is short
+-- of, so a type is steered by where the call is sent. Types are indexed 1..3 = homes, shops, industry (the engine's
+-- PERSON_CAPACITY.type is 0..2; the caller adds 1).
+local M : TownTypeSteering = {}
+
+-- How far each type is below its target, relative to that target (0 for a type at or above it, or without a target).
+function M.shortfalls(target : {number}, built : {number}) : {number}
+  local out : {number} = {}
+  for i = 1, 3 do
+    local t = target[i] or 0
+    out[i] = t > 0 and math.max(0, (t - (built[i] or 0)) / t) or 0
+  end
+  return out
+end
+
+-- The type (1..3) of the building nearest to each point; 0 when there is no building. Brute force: points x buildings distances.
+function M.nearestTypes(points : {Vec2f}, buildings : {TownBuildingSite}) : {integer}
+  local out : {integer} = {}
+  for i, p in ipairs(points) do
+    local best, bestType = math.huge, 0
+    for _, b in ipairs(buildings) do
+      local d = (b.x - p.x) ^ 2 + (b.y - p.y) ^ 2
+      if d < best then best, bestType = d, b.type end
+    end
+    out[i] = bestType
+  end
+  return out
+end
+
+-- Index of one item drawn by weight (`rand()` gives 0 up to but not including 1); nil when `items` is empty.
+local function drawOne(items : {integer}, weight : function(integer) : number, rand : function() : number) : integer
+  local total : number = 0
+  for _, i in ipairs(items) do total = total + weight(i) end
+  local at = rand() * total
+  for _, i in ipairs(items) do
+    at = at - weight(i)
+    if at < 0 then return i end
+  end
+  return items[#items]
+end
+
+-- `count` different sites. Each: a type is drawn by shortfall among the short types that still have a site (`siteTypes[i]`
+-- is the type of the building nearest to site i), then a site of that type by `weights`. When no short type has a site left
+-- the site is drawn by `weights` from all that are left, as without steering. Returns the site indices and, per index,
+-- whether the call was steered.
+function M.choose(weights : {number}, siteTypes : {integer}, shortfall : {number}, count : integer, rand : function() : number) : {integer}, {boolean}
+  local left : {integer} = {}
+  for i = 1, #weights do left[i] = i end
+  local out : {integer} = {}
+  local steered : {boolean} = {}
+  local function w(i : integer) : number return weights[i] end
+  while #out < count and #left > 0 do
+    local ofType : {{integer}} = { {}, {}, {} }
+    for _, i in ipairs(left) do
+      local t = siteTypes[i]
+      if ofType[t] then table.insert(ofType[t], i) end
+    end
+    local types : {integer} = {}
+    for t = 1, 3 do
+      if shortfall[t] > 0 and #ofType[t] > 0 then types[#types + 1] = t end
+    end
+    local pool, wasSteered = left, false
+    if #types > 0 then
+      local t = drawOne(types, function(k : integer) : number return shortfall[k] end, rand)
+      pool, wasSteered = ofType[t], true
+    end
+    local site = drawOne(pool, w, rand)
+    out[#out + 1] = site
+    steered[#out] = wasSteered
+    for k, i in ipairs(left) do
+      if i == site then table.remove(left, k); break end
+    end
+  end
+  return out, steered
+end
+
+return M

@@ -71,15 +71,15 @@ test("packaging: every <modId>::/ path in the scripts resolves to a mod file", f
   ok(count > 0, "found no mod paths to check")
 end)
 
-test("packaging: the mod option in mod.json is the one growth_option.tl reads", function()
-  local option = ug_require "/town_rci/growth_option.tl"
+test("packaging: the mod option in mod.json is the one upgrade_log.tl reads", function()
+  local option = ug_require "/town_rci/upgrade_log.tl"
   local modJson = read(modDir .. "mod.json")
   ok(modJson:find('"key"%s*:%s*"' .. option.KEY .. '"'), "mod.json has no param " .. option.KEY)
-  ok(modJson:find('"numbers"%s*:%s*%[%s*0%.0%s*,%s*1%.0%s*%]'), "param numbers are not [0.0, 1.0]")
-  ok(modJson:find('"defaultIndex"%s*:%s*0'), "param is not off by default")
+  ok(modJson:find('"numbers"%s*:%s*%[%s*0%.0%s*,%s*1%.0%s*,%s*2%.0%s*%]'), "param numbers are not [0.0, 1.0, 2.0]")
+  ok(modJson:find('"defaultIndex"%s*:%s*0'), "param is not automatic by default")
 end)
 
-test("packaging: the description tells players to turn the option off before removing the mod", function()
+test("packaging: the description tells players to set the phase option to A only before removing the mod", function()
   local description = read(modDir .. "_metadata/modinfo.json")
   ok(description:find("BEFORE removing", 1, true), "modinfo description lacks the removal warning")
 end)

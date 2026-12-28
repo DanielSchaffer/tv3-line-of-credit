@@ -144,6 +144,8 @@ global record TownControlLog
 		added : integer
 		empty : integer
 		streak : integer
+		steered : integer
+		unsteered : integer
 		speed : number
 	end
 
@@ -173,6 +175,8 @@ global record TownControlEntry
 	streak : integer            -- visits in a row with calls (or no road) that added nothing; for a "needs more road" alert
 	noRoad : integer            -- visits that wanted a building and found no road
 	lastLogMs : number
+	steered : integer           -- calls sent to a site whose nearest building is of a short type
+	unsteered : integer         -- calls sent without that (no short type had a site)
 end
 
 -- One stop near a controlled town (saved in the growth script state, keyed by the station entity).
@@ -309,6 +313,18 @@ global record TownSiteScore
 	pick : function(weights : {number}, count : integer, rand : function() : number) : {integer}
 end
 
+global record TownBuildingSite
+	x : number
+	y : number
+	type : integer   -- 1..3 = homes, shops, industry
+end
+
+global record TownTypeSteering
+	shortfalls : function(target : {number}, built : {number}) : {number}
+	nearestTypes : function(points : {Vec2f}, buildings : {TownBuildingSite}) : {integer}
+	choose : function(weights : {number}, siteTypes : {integer}, shortfall : {number}, count : integer, rand : function() : number) : {integer}, {boolean}
+end
+
 global record TownStopUsage
 	observe : function(rec : TownStopRecord, nowMs : number, full : boolean, halfLifeMs : number)
 	pickRead : function(stops : {integer : TownStopRecord}, max : integer) : {integer}
@@ -323,4 +339,41 @@ global record TownTransportReader
 	roadRatio : function(edge : Engine.Entity) : number | nil
 	roadLanes : function(edge : Engine.Entity) : number | nil, number | nil, number | nil
 	timing : {string : number}
+end
+
+global record UpgradeBuilding
+	type : integer      -- the game's 0/1/2: homes, shops, industry
+	level : integer     -- 1..4
+	capacity : integer  -- tenants or workers; 0 when the building has no person capacity
+	x : integer
+	y : integer
+	dist : integer      -- metres from the town centre
+end
+
+global record UpgradeChange
+	id : integer
+	kind : string       -- "new", "removed", or what changed: "level", "capacity", "type", joined with "+"
+	was : UpgradeBuilding
+	now : UpgradeBuilding
+end
+
+global record TownUpgradeLog
+	PREFIX : string
+	BUILD : string
+	KEY : string
+	mode : function(raw : any) : integer
+	phase : function(mode : integer, elapsedMs : number, yearMs : number) : string
+	diff : function(before : {integer : UpgradeBuilding}, after : {integer : UpgradeBuilding}) : {UpgradeChange}
+	buildingLine : function(town : integer, id : integer, b : UpgradeBuilding) : string
+	changeLine : function(town : integer, c : UpgradeChange) : string
+	bands : function(list : {UpgradeBuilding}, width : integer, count : integer) : string
+end
+
+global record UpgradeLogState
+	startMs : number
+	phase : string
+	nextLogMs : number
+	dump : boolean
+	switched : {integer : boolean}                                 -- towns this build switched development off
+	buildings : {integer : {integer : UpgradeBuilding}}            -- per town, by building id, as of the last weekly reading
 end

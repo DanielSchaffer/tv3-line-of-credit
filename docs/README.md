@@ -3,6 +3,7 @@
 | Tree | Audience |
 |------|----------|
 | [`api/`](api/README.md) | Generic Transport Fever 3 scripting and modding API reference |
+| [`game-mechanics/`](game-mechanics/README.md) | How the base game's towns work (growth, buildings, roads, cargo, ratings), with how sure each fact is |
 | [`line-of-credit/`](line-of-credit/README.md) | How the Line of Credit package (`mods/line-of-credit/`) uses those APIs |
 | [`town-rci/`](town-rci/README.md) | How the Town RCI Display package (`mods/town-rci/`) uses those APIs |
 

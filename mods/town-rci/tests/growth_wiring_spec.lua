@@ -315,3 +315,4 @@ test("wiring: a town builds less often next to an overcrowded stop than next to 
   ok(full < none, "full stop " .. full .. ", none " .. none)
   ok(full > 0.1, "not ruled out: " .. full)
 end)
+

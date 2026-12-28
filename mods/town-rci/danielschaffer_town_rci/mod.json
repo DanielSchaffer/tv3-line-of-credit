@@ -5,17 +5,19 @@
     "options": null,
     "params": [
         {
-            "key": "town_growth_control",
-            "name": "Control town growth (towns fill existing roads and add none)",
-            "tooltip": "On: the mod takes over each town's growth. Towns still grow like normal, but only by filling the roads that exist, and never add or change roads. Off: every town the mod changed gets its own development back. Turn this off before removing the mod.",
+            "key": "upgrade_log_phase",
+            "name": "Upgrade log test (TEST BUILD): phases",
+            "tooltip": "Automatic: a game year of phase A (towns grow on their own), then a year of phase B (town development off, nothing sent), then development is given back. Or stay in A, or stay in B. Read the log lines starting with TUPG.",
             "uiType": "ComboBox",
             "values": [
-                "Off",
-                "On"
+                "Automatic (A, then B)",
+                "Phase A only",
+                "Phase B only"
             ],
             "numbers": [
                 0.0,
-                1.0
+                1.0,
+                2.0
             ],
             "defaultIndex": 0,
             "yearFrom": 0,

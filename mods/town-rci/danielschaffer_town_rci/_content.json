@@ -14,13 +14,16 @@
         "town_rci/roads.tl",
         "town_rci/site_score.tl",
         "town_rci/stop_usage.tl",
-        "town_rci/town_growth.gs.lua",
         "town_rci/town_growth.script.tl",
         "town_rci/town_label.css.lua",
         "town_rci/town_label.res.lua",
         "town_rci/town_label.script.tl",
         "town_rci/town_target.tl",
         "town_rci/transport_reader.tl",
+        "town_rci/type_steering.tl",
+        "town_rci/upgrade_log.gs.lua",
+        "town_rci/upgrade_log.script.tl",
+        "town_rci/upgrade_log.tl",
         "town_rci/xp.tl"
     ]
 }
