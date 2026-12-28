@@ -12,6 +12,7 @@ Evidence tags: **files** = read from shipped sources and stubs, not yet run; **g
 | `api.engine.util.town.getTownCapacityUsage(town)` | capacity usage per land use | files (`:643`) |
 
 - Shape of the three `compute*` results: `{landUse -> {level -> integer}}`, with land use 1..3 = residential, commercial, industrial and level 1..4. **files** (the entity debug panel indexes `[landUseType 1..3][level 1..4]`, `gui/debug_panel/make_entity_debug_panel.tl:522-545`; the stubs declare four entries per row).
+- Building type numbering: a town building's capacity type (`personCapacity.type`) and its construction's `landUseType` are 0/1/2 = homes/shops/industry (R/C/I), not 1/2/3. The per-type capacity and target arrays are 1/2/3, so index them with `type + 1` (game code does: `town_util.tl:1097`). **game** (in-game log, 56 of 56 requests). The game's own comment at `engine.d.tl:839` says 1/2/3; that comment is wrong.
 - The GUI Lua state can call the three `compute*` functions from a recipe. **game** (2026-12-26: a town label showed values from them; the debug panel also does, **files**)
 - Weighted and unweighted demand (target minus built) were identical in every town checked: Bootle (2423 people) 0/2/6, Olney (180) 1/2/0 and Shrewsbury (927) 3/7/3 for R/C/I. Whether they ever differ, for example with custom distribution weights, is **LIVE**. **game** (2026-12-26)
 - The gap was small relative to population (0 to 7 against 180 to 2423 people), including in a town the game marks Stagnant. Values are capacity (people or jobs), not building counts. **game**
