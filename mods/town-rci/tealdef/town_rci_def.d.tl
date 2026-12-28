@@ -216,8 +216,8 @@ global record TownMeasureBuilding
 	y : number
 	parcels : {integer}          -- plot: the parcels the building occupies
 	level : integer              -- 1..4, 0 when unreadable
-	landUse : integer            -- 1..3 (R, C, I), 0 when the capacity could not be read
-	type : integer               -- 1..3 (R, C, I) from the building's own land use (its construction), 0 when it could not be read
+	landUse : integer            -- 1..3 (R, C, I; the game's 0/1/2 plus one), 0 when the capacity could not be read
+	type : integer               -- 1..3 (R, C, I; the game's 0/1/2 plus one) from the building's own land use (its construction), 0 when it could not be read
 	capacity : number
 end
 

@@ -423,13 +423,13 @@ local function readBuilding(id : integer) : TownMeasureBuilding
     local kind = 0
     if tb.personCapacity ~= nil and (tb.personCapacity as integer) >= 0 then
       local pc = api.engine.getComponent(tb.personCapacity, api.type.ComponentType.PERSON_CAPACITY) as Engine.Component.PersonCapacity
-      if pc ~= nil then landUse = pc.type as integer; capacity = pc.capacity end
+      if pc ~= nil then landUse = (pc.type as integer) + 1; capacity = pc.capacity end   -- the game numbers types 0/1/2 (homes/shops/industry); we use 1..3, 0 = unreadable
     end
     -- The type from the building's own land use, which industry buildings without a person capacity also have.
     local construction = tb.construction ~= nil and (tb.construction as integer) >= 0
       and api.engine.getComponent(tb.construction, api.type.ComponentType.CONSTRUCTION) as Engine.Component.Construction or nil
     if construction ~= nil then
-      kind = api.res.constructionRep.get(api.res.constructionRep.find(construction.fileName)).townBuildingParams.landUseType as integer
+      kind = (api.res.constructionRep.get(api.res.constructionRep.find(construction.fileName)).townBuildingParams.landUseType as integer) + 1   -- 0/1/2 in the game, 1..3 here
     end
     return { id = id, x = at.x, y = at.y, parcels = parcels, level = tb.level or 0, landUse = landUse, capacity = capacity, type = kind }
   end)
