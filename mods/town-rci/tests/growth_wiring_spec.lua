@@ -210,7 +210,7 @@ local function withStopApi(w)
   w.searches = 0
   _G.api.type.Vec2f = { new = function(x, y) return { x = x, y = y } end }
   _G.api.type.ComponentType.STATION = "STATION"
-  _G.api.res.cargoTypeRep = { getPassengerCargoTypeId = function() return 1 end }
+  _G.api.res.cargoTypeRep = { getPassengerCargoTypeId = function() return 0 end }
   w.positions = { [1] = { x = 0, y = 0 } }
   _G.api.engine.util.octree = { findEntitiesInCircle = function(_, _, kind)
     if kind ~= "STATION" then return {} end

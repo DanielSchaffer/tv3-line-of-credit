@@ -20,7 +20,7 @@ local record LineContext
   rooms : {integer : number}             -- per line: its room, or -1 when it does not count
 end
 
-local paxId : integer = nil
+local paxId : integer = nil   -- cargo type ids are 0-based, the line usage table is keyed from 1
 
 local function fatalLines() : {integer : boolean}
   local started = clock()
@@ -62,7 +62,7 @@ local function lineRoom(line : Engine.Entity, ctx : LineContext) : number | nil
       local_ = served == 1
     end
     if running and local_ then
-      local u = api.engine.util.line.getLineCapacityUsages(line, false)[paxId]
+      local u = api.engine.util.line.getLineCapacityUsages(line, false)[paxId + 1]
       if u ~= nil and u.capacity > 0 then result = math.max(0, math.min(1, 1 - u.used / u.capacity)) end
     end
   end
