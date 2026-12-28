@@ -11,7 +11,7 @@ Guidance for coding agents working in this Transport Fever 3 mods monorepo.
 - **`docs/<mod-id>/`** — how that mod uses the APIs.
 - **`justfile`**, **`scripts/staging.sh`** — recipes that symlink a mod's folder from any branch's checkout into the TF3 staging area (README, "Switching the staging link between branches").
 - **`NOTES.md`** — engine findings for Line of Credit (journal categories, rank, ticks, saves, campaign, notifications). Items tagged **LIVE** still need checking in a running game.
-- **`mods/town-rci/`** — Town RCI Display (read-only bars) and the town growth control (off by default; changes town development when on). Pure modules (`config.tl`, `demand.tl`, `town_target.tl`, `xp.tl`, `pace.tl`, `roads.tl`, `type_steering.tl`, `growth_*.tl`) take no engine globals; only `town_label.script.tl` and `town_growth.script.tl` talk to the engine. The growth control never sends `makeTownUpdateSizeCmd` (it adds streets) and must give towns their development back when the option is off or on any error. Docs: `docs/town-rci/`. Tests: `tools/test.sh lua5.2`.
+- **`mods/town-rci/`** — Town RCI Display (read-only bars) and the town growth control (off by default; changes town development when on). Pure modules (`config.tl`, `demand.tl`, `town_target.tl`, `xp.tl`, `pace.tl`, `roads.tl`, `type_steering.tl`, `growth_*.tl`) take no engine globals; only `town_label.script.tl` and `town_growth.script.tl` talk to the engine. The growth control never sends `makeTownUpdateSizeCmd` (it adds streets) and must give towns their development back when the option is off or on any error. Docs: `docs/town-rci/`. Tests: `tools/test.sh`.
 
 ## Teal
 
@@ -20,7 +20,7 @@ Mod scripts and pure modules are typed Teal (`.tl`); the game loads them directl
 - **Stays Lua:** `.res.lua` and `.css.lua` (and the planned `.gs.lua`): the game reads them as `data()` files. Specs and `tools/` are Lua too.
 - **Module shape:** a `.tl` file returns its module table and defines no `data()`. Load modules with `ug_require "<path>.tl" as Type` (real extension, a relative or `<modId>::/` path); never a dotted `require`.
 - **Types:** our declarations are `global record` types in `mods/*/tealdef/*.d.tl` (not shipped), loaded through `tealdef/all_def.tl`. The game's declarations are never copied into the repo.
-- **Check before committing:** `tools/typecheck.sh` (needs the game installed; `TF3_DIR` if it is not in a default Steam folder) and `tools/test.sh lua5.2`. First run `tools/setup-tl.sh` to install the pinned tl 0.24.1 into `./.luarocks`.
+- **Check before committing:** `tools/typecheck.sh` (needs the game installed; `TF3_DIR` if it is not in a default Steam folder) and `tools/test.sh`.
 - `just check` runs both of those (tools/check.sh) and explains what is missing; `just log [file]` shows our mods' errors, warnings and Lua exceptions, with stack traces, from the game's latest log (or the given one). `just validate [mod]` starts the game program for about 15 s to run its `--validate` ([`docs/api/mod-validator.md`](docs/api/mod-validator.md)), and the start overwrites `crash_dump/stdout.txt`. Agents must not run it, or start the game program any other way, unless asked to; its tests (`tools/test_validate.sh`) use a fake program.
 - When you add or rename a `.tl` file in `town-rci`, list it in `_content.json` (`packaging_spec.lua` checks this).
 - Do not edit `mods/town-rci/danielschaffer_town_rci/` casually: it is the folder tested in game.
@@ -43,14 +43,20 @@ Mod scripts and pure modules are typed Teal (`.tl`); the game loads them directl
 - Month turns are processed one at a time and idempotently, from the stored last processed month up to the current one (NOTES.md §4: base on game time, not the calendar).
 - Write Teal. The Lua it generates (`gen_target = "5.1"`, no compat53) must run on Lua 5.2, the version the game embeds, so avoid `//`, bitwise operators and 5.3+ library functions.
 
+## Dev tools
+
+- **One toolchain:** Lua 5.2.4, just and tl 0.24.1, pinned in `mise.toml` and `tools/env.sh`. `tools/setup.sh` (`just setup`) installs them; it is idempotent, safe to run in several worktrees at once, and keeps tl in `~/.cache/tv3-mods` (shared by all worktrees).
+- A SessionStart hook (`.claude/settings.json`, `tools/session-start.sh`) runs it in every session and puts the pinned `just` and `lua` first on PATH (through `CLAUDE_ENV_FILE`), so `just check` and `lua -v` use them; its timeout is 300 s, enough for a first install. The `tools/` scripts use only that Lua and exit with "run just setup" when it is missing.
+- Never install another Lua, luarocks or Teal compiler, and never use Homebrew's or the system's. If setup fails (the hook prints `SETUP FAILED`), stop and report the output to the user.
+
 ## Tests
 
 ```bash
-tools/test.sh lua5.2     # Generates Lua from the .tl files into .build/, then runs both mods' specs
+tools/test.sh           # Generates Lua from the .tl files into .build/, then runs both mods' specs
 tools/typecheck.sh       # types, against the installed game's declarations
 ```
 
-The runners are dependency-free; only the Teal compiler is needed (`tools/setup-tl.sh`). Modules load in the specs through `tools/game_require.lua`, which follows the game's resolution rules. Add specs to `mods/line-of-credit/tests/*_spec.lua` and register new spec files in `mods/line-of-credit/tests/run.lua`. Assert failures with `T.fails("pattern", fn(...))`, putting the call last so all of its return values reach the assertion. CI (`.github/workflows/test.yml`) runs one job on Lua 5.2: a type check against the stand-ins in `ci/stubs` (`TL_STUBS=1`). That check does not verify engine calls; only `tools/typecheck.sh` with the game installed does. CI must stay green.
+The runners are dependency-free; only the pinned tools are needed (see Dev tools). Modules load in the specs through `tools/game_require.lua`, which follows the game's resolution rules. Add specs to `mods/line-of-credit/tests/*_spec.lua` and register new spec files in `mods/line-of-credit/tests/run.lua`. Assert failures with `T.fails("pattern", fn(...))`, putting the call last so all of its return values reach the assertion. CI (`.github/workflows/test.yml`) runs one job on Lua 5.2: a type check against the stand-ins in `ci/stubs` (`TL_STUBS=1`). That check does not verify engine calls; only `tools/typecheck.sh` with the game installed does. CI must stay green.
 
 ## Current design (Line of Credit)
 

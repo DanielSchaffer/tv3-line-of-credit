@@ -57,22 +57,22 @@ docs/
   api/                                 shared generic TF3 API reference
   town-rci/                            Town RCI Display engine integration
   line-of-credit/                      LoC-specific engine integration and packaging
-.github/workflows/test.yml             CI: type check against stubs, then both mods' specs on Lua 5.2
+.github/workflows/test.yml             CI: sets up the pinned tools, type check against stubs, then both mods' specs on Lua 5.2
 AGENTS.md                              guidance for coding agents and contributors
 NOTES.md                               engine findings for the LoC mod
 ```
 
 ## Running the tests
 
-The mod scripts are [Teal](docs/api/teal.md) (`.tl`); the game loads them directly. Install luarocks and Lua 5.2 (for example `sudo apt-get install luarocks lua5.2`), then from the repository root:
+The mod scripts are [Teal](docs/api/teal.md) (`.tl`); the game loads them directly. Install [mise](https://mise.jdx.dev), then from the repository root:
 
 ```bash
-tools/setup-tl.sh          # once: installs the pinned Teal compiler into ./.luarocks
-tools/test.sh lua5.2       # generates Lua from the .tl files, then runs both mods' specs
+tools/setup.sh              # or `just setup`: Lua 5.2, just and the pinned Teal compiler; idempotent
+tools/test.sh              # generates Lua from the .tl files, then runs both mods' specs
 tools/typecheck.sh         # type-checks against the installed game (set TF3_DIR if it is not in a default Steam folder)
 ```
 
-`just check` runs the type check and the tests together and never starts the game. It prefers Lua 5.2 (the game's and CI's version), falls back to 5.4 or 5.3 and says which ran (`just check <lua>` names one), and stops with a message if `tl` (`tools/setup-tl.sh`) or every Lua is missing.
+`just check` runs the type check and the tests together and never starts the game. The tools are pinned in `mise.toml` (Lua 5.2.4, the game's version, and just); the Teal compiler (tl 0.24.1) is installed into `~/.cache/tv3-mods`, shared by all worktrees. The scripts use only these and say "run just setup" when they are missing. In Claude Code sessions a SessionStart hook runs the setup.
 
 The specs run on Lua 5.2, the version the game embeds. Each prints one line per spec and exits non-zero if any spec fails. `TL_STUBS=1 tools/typecheck.sh` runs without the game against `ci/stubs`; it does not check engine calls.
 
@@ -110,7 +110,7 @@ Exit codes: 0 passed (also with warnings), 1 failed (`criticalPc` or `criticalCo
 
 ## Switching the staging link between branches
 
-Instead of copying a mod into the staging area, symlink it to a branch with [`just`](https://github.com/casey/just) (`brew install just`). Run these from the main checkout or any worktree:
+Instead of copying a mod into the staging area, symlink it to a branch with [`just`](https://github.com/casey/just) (`tools/setup.sh` installs it; put mise's tools on your PATH with `mise activate`, or run `mise exec -- just ...`). Run these from the main checkout or any worktree:
 
 ```fish
 just link my-branch              # town-rci (default) -> worktree with my-branch checked out
