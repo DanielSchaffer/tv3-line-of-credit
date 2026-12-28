@@ -22,6 +22,7 @@ local record DepotTestState
   ticketLines : integer
   depotPositions : {{number}}
   nextDepotMs : number
+  owned : {string : string}
 end
 
 local function say(text : string)
@@ -180,14 +181,48 @@ local function readNeeds(s : DepotTestState)
   end, api.type.ComponentType.TOWN)
 end
 
+-- Makes the player the owner of each of our depots and markets once, so Industry Control (which removes industries whose
+-- INDUSTRY entity has no PLAYER_OWNED) leaves them alone. Runs on every update, before the step timer, so a new building
+-- is claimed on the first update after it appears. Edge case, not handled: a saved owned[] entry whose entity id is reused.
+local function ownerOf(e : Engine.Entity) : string
+  local owned = api.engine.getComponent(e, api.type.ComponentType.PLAYER_OWNED) as Engine.Component.PlayerOwned
+  return owned and tostring(owned.player) or "none"
+end
+
+local function claimOwnership(s : DepotTestState, cargoId : integer)
+  s.owned = s.owned or {}
+  local player = api.engine.util.getPlayer()
+  api.engine.forEachEntityWithComponent(function(e : Engine.Entity)
+    local key = tostring(e)
+    local phase = s.owned[key]
+    if phase == "done" then return end
+    if phase == "sent" then   -- the command is queued, so the owner is read on the update after it was sent
+      say(string.format("OWNER after e=%d industryEntity=%s (player=%d)", e, ownerOf(e), player))
+      s.owned[key] = "done"
+      return
+    end
+    local stockList = api.engine.getComponent(e, api.type.ComponentType.STOCK_LIST) as Engine.Component.StockList
+    local kind = stockList and kindOf(stockList, cargoId)
+    if not kind then return end
+    local industry = api.engine.getComponent(e, api.type.ComponentType.INDUSTRY) as Engine.Component.Industry
+    say(string.format("OWNER before %s e=%d industryEntity=%s construction=%s", kind, e, ownerOf(e), ownerOf(industry.construction)))
+    api.cmd.sendCommand(api.cmd.makeEntitySetPlayerCmd(e, player))
+    s.owned[key] = "sent"
+  end, api.type.ComponentType.INDUSTRY)
+end
+
 local function runStep(state : GameScriptState<DepotTestState>)
   local s = state:get()
   local now = gameTimeMs()
   if s == nil or s.needs == nil then
-    s = { nextStepMs = 0, nextSwitchMs = now + SWITCH_DAYS * dayMs(), switchCount = 0, needs = {}, lastEvent = "", ticketLines = 0, depotPositions = {}, nextDepotMs = 0 }
+    s = { nextStepMs = 0, nextSwitchMs = now + SWITCH_DAYS * dayMs(), switchCount = 0, needs = {}, lastEvent = "", ticketLines = 0, depotPositions = {}, nextDepotMs = 0, owned = {} }
     say("START mod " .. MOD_ID)
   end
   local cargoId = api.res.cargoTypeRep.find(CARGO_NAME)
+  if cargoId >= 0 then
+    claimOwnership(s, cargoId)
+    state:set(s)
+  end
   if cargoId >= 0 and now >= s.nextDepotMs then
     refreshDepots(s, cargoId, now)
     state:set(s)
