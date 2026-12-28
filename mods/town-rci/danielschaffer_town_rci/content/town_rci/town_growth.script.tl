@@ -9,6 +9,8 @@ local target = ug_require "danielschaffer_town_rci::/town_rci/town_target.tl" as
 local xp = ug_require "danielschaffer_town_rci::/town_rci/xp.tl" as TownXp
 local pace = ug_require "danielschaffer_town_rci::/town_rci/pace.tl" as TownPace
 local roads = ug_require "danielschaffer_town_rci::/town_rci/roads.tl" as TownRoads
+local score = ug_require "danielschaffer_town_rci::/town_rci/site_score.tl" as TownSiteScore
+local reader = ug_require "danielschaffer_town_rci::/town_rci/transport_reader.tl" as TownTransportReader
 local gstate = ug_require "danielschaffer_town_rci::/town_rci/growth_state.tl" as TownControlStateLogic
 local glog = ug_require "danielschaffer_town_rci::/town_rci/growth_log.tl" as TownControlLog
 local demand = ug_require "danielschaffer_town_rci::/town_rci/demand.tl" as TownRciDemand
@@ -28,6 +30,7 @@ local sessionStarted = false
 local tierByCargo : {integer : integer} = {}
 local reported : {string : boolean} = {}
 local ticks = 0
+local usageFromMs : number = nil   -- no stop readings before this game time (a minute after the first step of this copy)
 
 local function say(text : string)
   print(text)
@@ -239,6 +242,24 @@ local function edgeMidpoint(id : integer) : Vec2f
   return api.type.Vec2f.new((base.position0.x + base.position1.x) / 2, (base.position0.y + base.position1.y) / 2)
 end
 
+-- Which of the candidate segments to build on: `wanted` of them, drawn by odds (site_score.tl): closeness to the town
+-- centre, raised by the best counted stop nearby (lowered when it is overcrowded) and by free-flowing roads (scaled by the town's Traffic Sensitivity). Every segment keeps some chance.
+local function chooseSites(s : TownControlState, e : Engine.Entity, candidates : {integer}, wanted : integer) : {integer}
+  local centre = entity_util.getPosition(e)
+  local stops : {TownStopRecord} = {}
+  for _, rec in pairs(s.stops) do stops[#stops + 1] = rec end
+  local roadBonus = score.roadBonus(config.ROAD_BONUS, town_util.getRatingSensitivity(town_util.externalGetTownState(e), "traffic_congestion"), config.ROAD_SENSITIVITY_CAP)
+  local weights : {number} = {}
+  for i, id in ipairs(candidates) do
+    local at = edgeMidpoint(id)
+    local distance = math.sqrt((at.x - centre.x) ^ 2 + (at.y - centre.y) ^ 2)
+    local stopScore = score.bestStop(at.x, at.y, stops, config.STOP_RANGE_METRES, config.NO_ROOM_FACTOR)
+    local roadValue = score.roadValue(reader.roadRatio(id as Engine.Entity), config.FREE_FLOW_RATIO)
+    weights[i] = score.odds(score.closeness(distance, config.CLOSENESS_HALF_METRES), stopScore, roadValue, config.STOP_BONUS, roadBonus, config.OVERCROWD_DIVISOR)
+  end
+  return score.pick(weights, wanted, math.random)
+end
+
 -- ---- experience ------------------------------------------------------------------------------------------------
 
 -- Passes on the experience worked out since the last visit, after checking that the last pass-on arrived.
@@ -326,10 +347,8 @@ local function visit(s : TownControlState, ctx : StepContext, e : Engine.Entity,
   if wanted <= 0 then return end
 
   local candidates = candidateEdges(ctx, e, entry)
-  local picks, cursor = pace.pickBatch(#candidates, entry.pickCursor, wanted)
-  entry.pickCursor = cursor
   local made = 0
-  for _, index in ipairs(picks) do
+  for _, index in ipairs(chooseSites(s, e, candidates, wanted)) do
     local at = edgeMidpoint(candidates[index])
     if at ~= nil then
       api.cmd.sendCommand(api.cmd.makeTownDevelopAtCmd(at, config.DEVELOP_STREETS, config.UPGRADE_BUILDINGS))
@@ -422,7 +441,7 @@ local function runStep(state : GameScriptState<TownControlState>, now : number)
     if s.towns[e] == nil and town.developmentActive then
       s.towns[e] = {
         initial = copyNumbers(town.initialLandUseCapacities as {number}), landUse = currentLandUse(town), takenAtMs = now, confirmedOff = false,
-        xpPending = 0, xpCarry = 0, xpMisses = 0, seedCursor = 0, pickCursor = 0, pendingCalls = 0, buildingsAtCall = 0,
+        xpPending = 0, xpCarry = 0, xpMisses = 0, seedCursor = 0, pendingCalls = 0, buildingsAtCall = 0,
         calls = 0, added = 0, empty = 0, streak = 0, noRoad = 0, lastLogMs = now,
       }
       taken[#taken + 1] = e
@@ -431,6 +450,25 @@ local function runStep(state : GameScriptState<TownControlState>, now : number)
   if #taken > 0 then
     state:set(s)
     for _, e in ipairs(taken) do sendDevelopment(e, false) end
+  end
+
+  -- Stop usage, sampled by whichever copy of the script finds it due (the gate is in the saved state).
+  usageFromMs = usageFromMs or now + config.USAGE_SKIP_MS
+  if now >= usageFromMs and now - s.usageMs >= config.USAGE_SAMPLE_MS then
+    local controlled : {Engine.Entity} = {}
+    for e, entry in pairs(s.towns) do
+      if entry.confirmedOff then controlled[#controlled + 1] = e end
+    end
+    if #controlled > 0 then
+      table.sort(controlled, function(a : Engine.Entity, b : Engine.Entity) : boolean return (a as integer) < (b as integer) end)
+      s.usageMs = now
+      state:set(s)
+      local all : {Engine.Entity} = {}
+      for e, _ in pairs(towns) do all[#all + 1] = e end
+      -- A failed reading must not give the towns back: the sites are then chosen with what was saved.
+      local ok, err = pcall(function() : string reader.sample(s, now, controlled, all); return "" end)
+      if not ok then problem("usage", "reading stop usage failed: " .. tostring(err)) end
+    end
   end
 
   -- Experience from per-tick growth (the base value is 0, so normally nothing).

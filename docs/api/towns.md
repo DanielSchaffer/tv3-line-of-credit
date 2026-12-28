@@ -12,6 +12,7 @@ Evidence tags: **files** = read from shipped sources and stubs, not yet run; **g
 | `api.engine.util.town.getTownCapacityUsage(town)` | capacity usage per land use | files (`:643`) |
 
 - Shape of the three `compute*` results: `{landUse -> {level -> integer}}`, with land use 1..3 = residential, commercial, industrial and level 1..4. **files** (the entity debug panel indexes `[landUseType 1..3][level 1..4]`, `gui/debug_panel/make_entity_debug_panel.tl:522-545`; the stubs declare four entries per row).
+- Building type numbering: a town building's capacity type (`personCapacity.type`) and its construction's `landUseType` are 0/1/2 = homes/shops/industry (R/C/I), not 1/2/3. The per-type capacity and target arrays are 1/2/3, so index them with `type + 1` (game code does: `town_util.tl:1097`). **game** (in-game log, 56 of 56 requests). The game's own comment at `engine.d.tl:839` says 1/2/3; that comment is wrong.
 - The GUI Lua state can call the three `compute*` functions from a recipe. **game** (2026-12-26: a town label showed values from them; the debug panel also does, **files**)
 - Weighted and unweighted demand (target minus built) were identical in every town checked: Bootle (2423 people) 0/2/6, Olney (180) 1/2/0 and Shrewsbury (927) 3/7/3 for R/C/I. Whether they ever differ, for example with custom distribution weights, is **LIVE**. **game** (2026-12-26)
 - The gap was small relative to population (0 to 7 against 180 to 2423 people), including in a town the game marks Stagnant. Values are capacity (people or jobs), not building counts. **game**
@@ -63,6 +64,14 @@ All **files** (the `town.gs` script `towns.script.tl`, `town_growth_metadata.tl`
 - `RatingLevel` has six steps in 1/6 intervals: `VeryPoor`, `Poor`, `Mediocre`, `Good`, `VeryGood`, `Excellent`. The in-game growth names are Stagnant to Growing Lightning Fast.
 - A construction can give its closest town a bonus through `metadata.town_growth = { xpIncrease, trafficRatingIncrease, reputationRecoveryBoost }`. The town script sums them over the constructions that carry the metadata and refreshes the sums every 20 updates (`towns.script.tl`, `UpdateIntervalCheckConstructionBoni`).
 - The base `TownUtil.getTownCapacityUsages` wraps the `getTownCapacityUsage` call (table above) per land use as `residential`, `commercial`, `industrial`.
+
+## Player settings for impact on towns
+
+Evidence tags as above. All **files** (`base/mod.json`, `base/difficulty_util.tl`, `game_mechanics/towns/town_util.tl`, and the declarations in `base/tealdef/game_mechanics/towns/town_util.d.tl`); nothing here was run in a game.
+
+- Noise, Pollution, Traffic, Happiness and Delivery Sensitivity each have seven steps, Off, Very Low, Low, Normal, High, Very High, Extreme, which act as multipliers. Off is 0, which the game treats as no penalty. Traffic: 0, 0.5, 0.75, 1, 1.5, 2, 3. Noise: 0, 1/4, 1/2, 1, 1.4, 1.8, 3.5. Pollution: 0, 1/4, 1/2, 1, 1.7, 3, 5.
+- A town can override the map-wide choice. `town_util.getRatingSensitivity(townState, ratingName)` gives the value in effect for that town (`townState` from `town_util.externalGetTownState(town)`; `ratingName` a `TownRatingKey`: `"urban_care"`, `"traffic_congestion"`, `"people_happiness"`, `"cargo_delivery"`, `"noise"`, `"pollution"`). That it returns the multiplier above, and that a running save keeps the settings, is inferred, not seen.
+- The separate Traffic Congestion slider (0 to 200 %) appears to do nothing at present.
 
 ## Town growth, experience and development commands
 

@@ -20,3 +20,18 @@ Extends [`transport-signals.md`](transport-signals.md), which also has the stop 
 | Stop passenger or cargo | `api.engine.util.station.isStationOfType(station, cargo : boolean)` (U:572) | **game**: works (stops read as passenger, cargo, or both) |
 | Terminal and pool usage | `api.engine.util.station.calculateStationTerminalUsage(station, terminal)` → `{used, capacity}` (terminal -1 is the pool) (U:552); `calculateStationGroupCargo(group, terminal)` (U:566) | **files**, not run |
 | Game day length | `api.util.getDefaultDayDuration()` (util.d.tl:115), already used by the growth script | **game**: 4000 ms |
+
+## Used by the town growth control's site scoring
+
+How [`../town-rci/README.md`](../town-rci/README.md) ("Where it builds") uses the calls above, and what is proven. Tags as at the top.
+
+| Use | Call | Evidence |
+| --- | --- | --- |
+| Stops near a town centre | `findEntitiesInCircle(centre, 1200, ComponentType.STATION)`, one town per sample | **game**: works for `STATION` at 500 m; 1200 m and the cost are not tested |
+| Position of a stop | `entity_util.getPosition(station)` (`base/tealdef/scripts/entity_util.d.tl`, the call the mod already uses for towns and buildings; the base game's `line_util.tl` calls it on stations too) | **game**: returned a value for 141 stops (a save with 21 towns); that the value is the stop's place on the map was not compared with anything |
+| Lines of a stop | `lineSystem.getLineStopsForStation(station)` | **game** |
+| Does a line run | `LINE.stops` (two or more), `getLineVehicles(line)` with a vehicle whose `TRANSPORT_VEHICLE.userStopped` is false, and no `NO_PATH`, `ZERO_OR_ONE_STATION` or `INCOMPATIBLE_STATIONS` in `getLineProblems()` | stops, vehicles, `userStopped` read: **game**; `getLineProblems` works but returned no problem for any line, so no problem value was seen |
+| Local line | `LINE.vehicleInfo.transportModes` has `BUS`, `TRAM` or `ELECTRIC_TRAM` (always local); `TRAIN` or `ELECTRIC_TRAIN` only when `isLineStoppingInTown` is true for exactly one town | modes: **game** (bus, tram and train lines); `isLineStoppingInTown`: **game**; a line with some stops outside every town reads as one town: not tried |
+| Room on a line | `getLineCapacityUsages(line, false)[passengerCargoId + 1]` as 1 - used / capacity; a line counts only when that capacity is above 0. Cargo type ids start at 0 (`getPassengerCargoTypeId()`), arrays and this table at 1: the base game adds 1 for capacity arrays (`vehicle.tl`, `tutorial_story.tl`, `clone_vehicle.tl`) | table keyed 1 to 37 with passengers at key 1: **game**. The id being 0 is **files** only (reading it at `[id]` gave nil for every line in the Bootle log) |
+| Stop full | `calculateStationUsage(station).overflow > 0`; a stop counts only when `terminalCapacity > 0` | **game** |
+| Stop removed | `api.engine.entityExists(station)` false, or `api.engine.getComponent(station, ComponentType.STATION)` nil | **game**: `calculateStationUsage` raised `std::exception` plus an engine assertion ("Assertion `it != components.end()' failed", component type index 38) for a removed stop (87923, 87924) and for stop 87374 in a later save, which stayed in the saved records for about 2 minutes of play after the first failure, so it was probably still an entity (`entityExists` was not tried on either). Which component is type 38 is not known; that such a stop has no `STATION` component is **files** (`getComponent` returns nil for a missing component), not tested. The failing calls were also slow: 41 of 164 usage samples took over 50 ms, median 3.75 ms (cause not shown) |

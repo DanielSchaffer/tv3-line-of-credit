@@ -57,14 +57,17 @@ local function setup(opts)
   local realRequire, realPrint = _G.ug_require, _G.print
   _G.print = function(m) world.log[#world.log + 1] = tostring(m); if world.printThrows and tostring(m):find("back failed", 1, true) then error("print failed", 0) end end
   _G.ug_require = function(path)
-    if path == "::/scripts/entity_util.tl" then return {} end
+    if path == "::/scripts/entity_util.tl" then return { getPosition = function(e) return world.positions and world.positions[e] end } end
     if path == "::/game_mechanics/towns/town_util.tl" then
-      return { LineUsageRatingMultiplier = 1, getXpFactor = function(e)
+      return { LineUsageRatingMultiplier = 1,
+        externalGetTownState = function(e) return { town = e } end,
+        getRatingSensitivity = function(_, name) return name == "traffic_congestion" and 1 or 0 end,
+        getXpFactor = function(e)
         if world.xpFactorThrows then error("getXpFactor failed", 0) end
         return 1
       end }
     end
-    if path == "::/game_mechanics/towns/town_cargo_util.tl" then return { growthPerTick = world.growthPerTick } end
+    if path == "::/game_mechanics/towns/town_cargo_util.tl" then return { growthPerTick = world.growthPerTick, getGrowthFactor = function() return 1 end } end
     return realRequire(path)
   end
   LOADER.loaded[SCRIPT] = nil
@@ -203,4 +206,111 @@ test("wiring: a log line that throws during give-back does not skip the save", f
   eq(w.state().towns[1], nil, "town 1 saved as given back")
   eq(w.count("xp", 1), 1)
   ok(w.state().towns[2], "town 2 still recorded")
+end)
+
+-- Stop usage is sampled by whichever copy finds it due: the gate is the game time saved in the state.
+local function withStopApi(w)
+  w.searches = 0
+  _G.api.type.Vec2f = { new = function(x, y) return { x = x, y = y } end }
+  _G.api.type.ComponentType.STATION = "STATION"
+  _G.api.res.cargoTypeRep = { getPassengerCargoTypeId = function() return 0 end }
+  w.positions = { [1] = { x = 0, y = 0 } }
+  _G.api.engine.util.octree = { findEntitiesInCircle = function()
+    w.searches = w.searches + 1
+    if w.searchThrows then error("octree failed", 0) end
+    return {}
+  end }
+end
+
+test("wiring: stops are sampled no earlier than a minute after the first step, then once per interval", function()
+  local w = setup({ optionOn = true, towns = { [1] = false }, saved = { version = 1, towns = { [1] = entry({ lastLogMs = 1e9 }) } } })
+  withStopApi(w)
+  for _ = 1, 6 do w.step() end
+  eq(w.searches, 0, "nothing in the first minute (steps at 10 s to 60 s)")
+  w.step()
+  eq(w.searches, 1, "first sample at 70 s")
+  w.step()
+  eq(w.searches, 1, "10 s later is too soon")
+  w.step()
+  eq(w.searches, 2)
+  eq(w.state().usageMs, 90000, "the time of the sample is saved, so another copy sees it")
+  w.restore()
+end)
+
+test("wiring: a sample that another copy took a moment ago is not taken again", function()
+  local w = setup({ optionOn = true, towns = { [1] = false }, saved = { version = 1, usageMs = 1e9, towns = { [1] = entry({ lastLogMs = 1e9 }) } } })
+  withStopApi(w)
+  for _ = 1, 12 do w.step() end
+  eq(w.searches, 0)
+  w.restore()
+end)
+
+test("wiring: a failing stop reading is logged once and does not give the town back", function()
+  local w = setup({ optionOn = true, towns = { [1] = false }, saved = { version = 1, towns = { [1] = entry({ lastLogMs = 1e9 }) } } })
+  withStopApi(w)
+  w.searchThrows = true
+  for _ = 1, 12 do w.step() end
+  ok(w.searches >= 2, "it kept trying")
+  eq(w.towns[1].developmentActive, false, "the town was not given back")
+  ok(w.state().towns[1])
+  local logged = 0
+  for _, line in ipairs(w.log) do if line:find("reading stop usage failed", 1, true) then logged = logged + 1 end end
+  eq(logged, 1)
+  w.restore()
+end)
+
+-- A visit: the town needs one building and three segments are candidates; the one next to a free stop is drawn most.
+-- Runs 300 steps with the given saved stops and returns the develop commands sent.
+local function visits(stops)
+  local w = setup({ optionOn = true, towns = { [1] = false }, saved = { version = 1, usageMs = 1e9, towns = { [1] = entry({
+    lastMs = 0, lastLogMs = 1e9, landUse = { 5, 5, 11 }, initial = { 5, 5, 11 },
+  }) }, stops = stops } })
+  withStopApi(w)
+  local ids = { [201] = { x = 300, y = 0 }, [202] = { x = -300, y = 0 }, [203] = { x = 0, y = 300 } }
+  local COMP = _G.api.type.ComponentType
+  COMP.BASE_EDGE, COMP.BASE_EDGE_STREET, COMP.TRANSPORT_NETWORK = "BE", "BES", "NET"
+  local realGet = _G.api.engine.getComponent
+  _G.api.engine.getComponent = function(e, kind)
+    if kind == "BE" then
+      local p = ids[e]
+      return { node0 = e, node1 = e, roadDevelopmentLocked = false, position0 = { x = p.x, y = p.y }, position1 = { x = p.x, y = p.y } }
+    end
+    if kind == "BES" then return {} end
+    if kind == "NET" then return { edges = {} } end
+    return realGet(e, kind)
+  end
+  _G.api.engine.util.octree.findEntitiesInCircle = function(_, _, kind) if kind == "BE" then return { 201, 202, 203 } end return {} end
+  _G.api.engine.util.town.computeActualTownBuildingCapacityPerType = function() return { { 5 }, { 5 }, { 5 } } end
+  _G.api.res.getBaseConfig = function() return { economy = { townDevelopment = { townGrowthMinDistrictFraction = 0 } } } end
+  _G.api.engine.system.townBuildingSystem.getTown2BuildingMap = function() return { [1] = {} } end
+  _G.api.type["enum"] = { TransportMode = { CAR = 1 } }
+  local at = {}
+  _G.api.cmd.makeTownDevelopAtCmd = function(p) return { kind = "develop", e = 1, x = p.x, y = p.y } end
+  local realSend = _G.api.cmd.sendCommand
+  _G.api.cmd.sendCommand = function(cmd) if cmd.kind == "develop" then at[#at + 1] = cmd else realSend(cmd) end end
+  math.randomseed(11)
+  for _ = 1, 300 do w.step() end
+  w.restore()
+  return at
+end
+
+local function share(at, x)
+  local n = 0
+  for _, c in ipairs(at) do if c.x == x then n = n + 1 end end
+  return n / #at
+end
+
+test("wiring: a town builds more often on the segment next to a stop with room, and as many times as without scoring", function()
+  local at = visits({ [50] = { x = 300, y = 10, working = true, room = 1, share = 0, classifiedMs = 0, sampledMs = 0 } })
+  ok(#at >= 250, "it kept building: " .. #at)
+  ok(share(at, 300) > 0.45, "next to the stop " .. share(at, 300))
+  ok(share(at, 300) < 0.8, "the other segments were still drawn")
+  eq(#visits({}), #at, "the number of calls does not depend on the scoring")
+end)
+
+test("wiring: a town builds less often next to an overcrowded stop than next to none, and still builds there", function()
+  local none = share(visits({}), 300)
+  local full = share(visits({ [50] = { x = 300, y = 10, working = true, room = 1, share = 1, classifiedMs = 0, sampledMs = 0 } }), 300)
+  ok(full < none, "full stop " .. full .. ", none " .. none)
+  ok(full > 0.1, "not ruled out: " .. full)
 end)

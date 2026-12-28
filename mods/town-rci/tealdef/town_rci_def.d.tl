@@ -61,6 +61,21 @@ global record TownControlConfig
 	CENTRE_RADIUS : number
 	MAX_HOPS : integer
 	MAX_CANDIDATES : integer
+	CLOSENESS_HALF_METRES : number
+	STOP_RANGE_METRES : number
+	STOP_BONUS : number
+	NO_ROOM_FACTOR : number
+	OVERCROWD_DIVISOR : number
+	ROAD_BONUS : number
+	ROAD_SENSITIVITY_CAP : number
+	FREE_FLOW_RATIO : number
+	USAGE_SAMPLE_MS : number
+	USAGE_SKIP_MS : number
+	USAGE_HALF_LIFE_MS : number
+	USAGE_READS_PER_SAMPLE : integer
+	STOP_SEARCH_RADIUS : number
+	LINES_RECHECK_MS : number
+	LINES_PER_SAMPLE : integer
 	DEVELOP_STREETS : boolean
 	UPGRADE_BUILDINGS : boolean
 	LOG_DAYS : number
@@ -144,7 +159,6 @@ global record TownControlEntry
 	xpExpected : number         -- the base experience value we expect after our last pass-on
 	xpMisses : integer
 	seedCursor : integer
-	pickCursor : integer
 	pendingCalls : integer      -- calls made at the last visit, not yet settled
 	buildingsAtCall : integer
 	calls : integer             -- all calls made
@@ -155,9 +169,23 @@ global record TownControlEntry
 	lastLogMs : number
 end
 
+-- One stop near a controlled town (saved in the growth script state, keyed by the station entity).
+global record TownStopRecord
+	x : number
+	y : number
+	working : boolean       -- a local line with vehicles and no fatal problem serves it (set when its lines are looked at)
+	room : number           -- 0 to 1, the most room of its local lines
+	classifiedMs : number   -- game time its lines were last looked at; nil when never
+	share : number          -- running share of time full
+	sampledMs : number      -- game time of the last reading folded into share; nil before the first
+end
+
 global record TownControlState
 	version : integer
 	towns : {Engine.Entity : TownControlEntry}
+	stops : {integer : TownStopRecord}
+	usageMs : number        -- game time of the last stop sample (the gate for the one copy that samples)
+	searchCursor : integer  -- which controlled town the next sample searches around
 	topUpBroken : boolean
 end
 
@@ -171,4 +199,27 @@ global record TownControlStateLogic
 	giveEachBack : function(list : {Engine.Entity}, giveOne : function(Engine.Entity)) : {Engine.Entity}, {{Engine.Entity, string}}
 	saveOnError : function(s : TownControlState, save : function(TownControlState), fn : function())
 	estimateInitial : function(live : {number}, sizeFactors : {number}) : {number}
+end
+
+global record TownSiteScore
+	closeness : function(distance : number, scale : number) : number
+	stopScore : function(share : number, room : number, noRoomFloor : number) : number
+	bestStop : function(x : number, y : number, stops : {TownStopRecord}, range : number, noRoomFloor : number) : number
+	roadValue : function(lowestRatio : number | nil, freeAt : number) : number
+	roadBonus : function(base : number, sensitivity : number, cap : number) : number
+	odds : function(closeness : number, stopScore : number, roadValue : number, stopBonus : number, roadBonus : number, overcrowdDivisor : number) : number
+	pick : function(weights : {number}, count : integer, rand : function() : number) : {integer}
+end
+
+global record TownStopUsage
+	observe : function(rec : TownStopRecord, nowMs : number, full : boolean, halfLifeMs : number)
+	pickRead : function(stops : {integer : TownStopRecord}, max : integer) : {integer}
+	pickClassify : function(stops : {integer : TownStopRecord}, nowMs : number, refreshMs : number, max : integer) : {integer}
+	classified : function(rec : TownStopRecord, nowMs : number, working : boolean, room : number)
+end
+
+-- Engine side of the site scoring: stop sampling and road readings.
+global record TownTransportReader
+	sample : function(s : TownControlState, now : number, controlled : {Engine.Entity}, allTowns : {Engine.Entity})
+	roadRatio : function(edge : Engine.Entity) : number | nil
 end
