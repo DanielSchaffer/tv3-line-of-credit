@@ -7,6 +7,7 @@ Guidance for coding agents working in this Transport Fever 3 mods monorepo.
 - **`mods/<mod-id>/`** — one package per mod. The publishable game folder inside is named after that mod's `modId` (for Line of Credit: `mods/line-of-credit/danielschaffer_line_of_credit/`).
 - **`docs/api/`** — shared generic TF3 API reference (not mod-specific).
 - **`docs/api/modding-best-practices.md`** — official / community / Lua guidance for TF3 mods (not LoC-specific).
+- **`docs/game-mechanics/`** — how the base game's town mechanics behave (growth, building type and upgrades, roads, cargo, ratings); each fact tagged game / files / inferred.
 - **`docs/<mod-id>/`** — how that mod uses the APIs.
 - **`justfile`**, **`scripts/staging.sh`** — recipes that symlink a mod's folder from any branch's checkout into the TF3 staging area (README, "Switching the staging link between branches").
 - **`NOTES.md`** — engine findings for Line of Credit (journal categories, rank, ticks, saves, campaign, notifications). Items tagged **LIVE** still need checking in a running game.

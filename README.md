@@ -5,6 +5,7 @@ Monorepo for Transport Fever 3 script mods. Each package under `mods/<mod-id>/` 
 Shared documentation:
 
 - [`docs/api/`](docs/api/README.md) — generic TF3 scripting and modding API reference
+- [`docs/game-mechanics/`](docs/game-mechanics/README.md) — how the base game's towns grow, build, upgrade and rate
 - [`docs/api/mod-validator.md`](docs/api/mod-validator.md) — the game's `--validate` command: what it did when run on this Mac
 - [`docs/api/modding-best-practices.md`](docs/api/modding-best-practices.md) — official, community, and Lua performance guidance
 - Per-mod docs under `docs/<mod-id>/` when that mod needs integration notes beyond the package itself

@@ -128,3 +128,11 @@ Evidence tags as above. The base script is `game_mechanics/towns/town_growth.scr
 - Centring with `gravity = {0.5, 0}` a 20 px cell inside a 24 px column came out uneven at a UI scale of about 1.6 (about 4 screen px on the left, 2 on the right, instead of 3 and 3): sizes scale to whole screen pixels, so the centring offset rounds differently from the sizes. **game** (screenshot, 2026-12-27; the rounding rule itself is a guess). Build symmetric overhangs from two equal pieces instead of centring: with two 3 px pieces the middle line sticks out equally on both sides (**game**, 2026-12-27, build d49cd80; other UI scales are **LIVE**).
 - Do not build a bar from parts of different sizes with a 9-slice `backgroundImage1`: in game (2026-12-27) the middle line moved with the bar's end and changed with zoom. Cause not isolated in game; inferred from files only (**files only**): the image sets a minimum size and rounded corners, and small sizes round per part when scaled. Use the same cells for every value and change only colour.
 - While the traffic overlay is open, the game shows its own town label without the bars; the bars return when the overlay closes. **game** (2026-12-27, build d49cd80)
+
+## Calls behind the town ratings and growth (files)
+
+Behaviour is in [`../game-mechanics/`](../game-mechanics/README.md); not tested in game.
+
+- `api.engine.system.townBuildingSystem.getCargoSupplyAndLimit(town, landUse)` returns `{cargoTypeId: {supply, limit, ...}}` summed over the whole town (`town_util.tl:93-110`); `getLandUsePersonCapacities(town)` gives the person capacity per land use.
+- `api.engine.util.town.getTownLineUsage(town)`, `getTownEmissionDB(town)` (`{noise, pollution}` in dB), `computeTownsTrafficSpeedMap(scale)` (per town, first value is the raw traffic rating, negative when unknown), `getTownHappinessStats(town, 0)` and `getTownDeliveriesStats(town, duration, false, false)` feed the ratings.
+- `api.cmd.makeTownBuildingSetBlockedDevelopmentCmd(building, bool)` sets `TOWN_BUILDING.blockedDevelopment` (the "Historic Preservation" checkbox, `gui/entity_window/town_building/town_building.tl`).

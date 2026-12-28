@@ -1,0 +1,7 @@
+# Roads
+
+- Town street layout is native (`UrbanSim/TownDeveloper.cpp`); no block size, spacing, segment length or intersection setting is in the files. `townDevelopInterval` (60) and the street angle ranges (0) are set in `base/mod.script.tl` (**files**).
+- Streets are added both by `makeTownUpdateSizeCmd` (sent every update by the base growth script) and by `makeTownDevelopAtCmd` with `developStreets` true (**files**; the first is inferred from observed street growth below).
+- Measured: with the base growth script alone, 4 of 21 towns gained 2 to 7 street segments within 1000 m in 8 months, a fifth gained 1 by October (**game**, one save). With a script building by `makeTownDevelopAtCmd(…, false, …)` and the game's own growth off, the street count did not change in 20 of 21 towns; the exception got 10 segments in the same days a new industry spawned and was connected, so new industries add roads whatever towns do (**game**; the link to the industry is inferred from timing).
+- `BaseEdge.roadDevelopmentLocked` is documented as preventing towns from updating or extending that road. The in-game Locking Tool sets it and also makes the road player owned, with upkeep (**files**). Whether a script-set lock holds, and whether buildings still fill in along locked roads, is untested.
+- No field links a street to its town. How to find a town's streets: [`../api/towns.md`](../api/towns.md).
