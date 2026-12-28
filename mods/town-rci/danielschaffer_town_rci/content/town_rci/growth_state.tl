@@ -11,7 +11,7 @@ local ENTRY_DEFAULTS : {string : number} = {
 }
 
 function M.fresh(version : integer) : TownControlState
-  return { version = version, towns = {}, stops = {}, usageMs = 0, searchCursor = 0, topUpBroken = false }
+  return { version = version, towns = {}, stops = {}, usageMs = 0, searchCursor = 0, topUpBroken = false, placedLogged = {}, fullLogMs = 0 }
 end
 
 -- The state at `current`. A missing state is fresh; any other state, whatever its version, keeps its towns, so a
@@ -22,6 +22,8 @@ function M.migrate(s : TownControlState, current : integer) : TownControlState
   out.topUpBroken = s.topUpBroken == true
   out.usageMs = type(s.usageMs) == "number" and s.usageMs or 0
   out.searchCursor = type(s.searchCursor) == "number" and s.searchCursor or 0
+  out.fullLogMs = type(s.fullLogMs) == "number" and s.fullLogMs or 0
+  out.placedLogged = type(s.placedLogged) == "table" and s.placedLogged or {}
   out.stops = type(s.stops) == "table" and s.stops or {}
   for e, entry in pairs(s.towns) do
     -- Whatever is saved for a town, it stays in the list: a town in it is switched off, and must be given back. A

@@ -11,6 +11,7 @@ local xp = ug_require "danielschaffer_town_rci::/town_rci/xp.tl" as TownXp
 local pace = ug_require "danielschaffer_town_rci::/town_rci/pace.tl" as TownPace
 local roads = ug_require "danielschaffer_town_rci::/town_rci/roads.tl" as TownRoads
 local score = ug_require "danielschaffer_town_rci::/town_rci/site_score.tl" as TownSiteScore
+local usage = ug_require "danielschaffer_town_rci::/town_rci/stop_usage.tl" as TownStopUsage
 local reader = ug_require "danielschaffer_town_rci::/town_rci/transport_reader.tl" as TownTransportReader
 local gstate = ug_require "danielschaffer_town_rci::/town_rci/growth_state.tl" as TownControlStateLogic
 local glog = ug_require "danielschaffer_town_rci::/town_rci/growth_log.tl" as TownControlLog
@@ -57,6 +58,10 @@ end
 local function gameTimeMs() : number
   return (api.engine.getComponent(api.engine.util.getWorld(), api.type.ComponentType.GAME_TIME) as Engine.Component.GameTime).gameTime
 end
+
+-- TEST CODE (growth-measure): once per FULLEST_LOG_MS of game time, one copy lists the FULLEST_COUNT counted stops with the highest share of time full.
+local FULLEST_LOG_MS <const> = 60000
+local FULLEST_COUNT <const> = 8
 
 local function dayMs() : number
   return api.util.getDefaultDayDuration()
@@ -415,11 +420,18 @@ local function readBuilding(id : integer) : TownMeasureBuilding
     local parcels : {integer} = {}
     for _, p in ipairs(tb.parcels or {}) do parcels[#parcels + 1] = p as integer end
     local landUse, capacity = 0, 0
+    local kind = 0
     if tb.personCapacity ~= nil and (tb.personCapacity as integer) >= 0 then
       local pc = api.engine.getComponent(tb.personCapacity, api.type.ComponentType.PERSON_CAPACITY) as Engine.Component.PersonCapacity
       if pc ~= nil then landUse = pc.type as integer; capacity = pc.capacity end
     end
-    return { id = id, x = at.x, y = at.y, parcels = parcels, level = tb.level or 0, landUse = landUse, capacity = capacity }
+    -- The type from the building's own land use, which industry buildings without a person capacity also have.
+    local construction = tb.construction ~= nil and (tb.construction as integer) >= 0
+      and api.engine.getComponent(tb.construction, api.type.ComponentType.CONSTRUCTION) as Engine.Component.Construction or nil
+    if construction ~= nil then
+      kind = api.res.constructionRep.get(api.res.constructionRep.find(construction.fileName)).townBuildingParams.landUseType as integer
+    end
+    return { id = id, x = at.x, y = at.y, parcels = parcels, level = tb.level or 0, landUse = landUse, capacity = capacity, type = kind }
   end)
   if not ok then
     problem("measure-read", "reading a building failed: " .. tostring(result))
@@ -452,12 +464,26 @@ end
 
 -- One PLACED line per new building: where it is against the town centre and the nearest site asked for since the last visit,
 -- whether it replaces a building that is gone, the old buildings within 100 m by type, and the gap per type before the calls.
-local function logPlaced(e : Engine.Entity, fresh : {TownMeasureBuilding}, gone : {TownMeasureBuilding})
+-- Each copy of the script keeps its own set of known buildings, so every copy would log the same building: the ids already logged are
+-- kept in the saved state (placedLogged, dropped after PLACED_KEEP_DAYS), and a building is logged by the first copy that sees it.
+local PLACED_KEEP_DAYS <const> = 60
+
+local function logPlaced(s : TownControlState, now : number, e : Engine.Entity, fresh : {TownMeasureBuilding}, gone : {TownMeasureBuilding})
+  for id, at in pairs(s.placedLogged) do
+    if now - at > PLACED_KEEP_DAYS * dayMs() then s.placedLogged[id] = nil end
+  end
   local centre = entity_util.getPosition(e)
   local asked = pendingSites[e] or {}
   local gap = gapAtCall[e]
   local used : {integer : boolean} = {}
+  local todo : {TownMeasureBuilding} = {}
   for _, b in ipairs(fresh) do
+    if s.placedLogged[b.id] == nil then
+      s.placedLogged[b.id] = now
+      todo[#todo + 1] = b
+    end
+  end
+  for _, b in ipairs(todo) do
     local requested, requestedAt = "none", ""
     local best : number = nil
     for _, p in ipairs(asked) do
@@ -479,7 +505,7 @@ local function logPlaced(e : Engine.Entity, fresh : {TownMeasureBuilding}, gone 
     local kind = "new"
     if old ~= nil then
       used[old.id] = true
-      kind = string.format("replaces %s level %d", TYPE_LETTER[old.landUse] or "?", old.level)
+      kind = string.format("replaces %s level %d", TYPE_LETTER[old.type] or "?", old.level)
     end
     local around : {integer} = {0, 0, 0}
     for id, other in pairs(knownBuildings[e]) do
@@ -488,7 +514,7 @@ local function logPlaced(e : Engine.Entity, fresh : {TownMeasureBuilding}, gone 
       end
     end
     say(string.format("%s PLACED town=%d building=%d type=%s level=%d at=(%.0f,%.0f) centre=%.0fm requested=%s %s near100m R=%d C=%d I=%d gapBeforeCalls R=%s C=%s I=%s",
-      measure.PREFIX, e as integer, b.id, TYPE_LETTER[b.landUse] or "?", b.level, b.x, b.y, math.sqrt((b.x - centre.x) ^ 2 + (b.y - centre.y) ^ 2),
+      measure.PREFIX, e as integer, b.id, TYPE_LETTER[b.type] or "?", b.level, b.x, b.y, math.sqrt((b.x - centre.x) ^ 2 + (b.y - centre.y) ^ 2),
       requested, kind, around[1], around[2], around[3],
       gap and string.format("%.0f", gap[1]) or "?", gap and string.format("%.0f", gap[2]) or "?", gap and string.format("%.0f", gap[3]) or "?"))
   end
@@ -544,7 +570,7 @@ local function visit(s : TownControlState, ctx : StepContext, e : Engine.Entity,
   local buildingsNow = #buildingList
 
   local fresh, gone, firstSight = newBuildings(e, buildingList)
-  if not firstSight then logPlaced(e, fresh, gone) end
+  if not firstSight then logPlaced(s, ctx.now, e, fresh, gone) end
   logSites(e, firstSight and {} or fresh)
 
   -- Did the last calls add buildings?
@@ -718,6 +744,8 @@ local function runStep(state : GameScriptState<TownControlState>, now : number)
     if #controlled > 0 then
       table.sort(controlled, function(a : Engine.Entity, b : Engine.Entity) : boolean return (a as integer) < (b as integer) end)
       s.usageMs = now
+      local logFullest = now - s.fullLogMs >= FULLEST_LOG_MS
+      if logFullest then s.fullLogMs = now end
       state:set(s)
       local all : {Engine.Entity} = {}
       for e, _ in pairs(towns) do all[#all + 1] = e end
@@ -729,6 +757,16 @@ local function runStep(state : GameScriptState<TownControlState>, now : number)
         (function() : integer local n = 0; for _ in pairs(s.stops) do n = n + 1 end; return n end)(), (clock() - started) * 1000,
         timing.searchMs, timing.found, timing.problemsMs, timing.classified))
       if not ok then problem("usage", "reading stop usage failed: " .. tostring(err)) end
+      if logFullest then
+        local parts : {string} = {}
+        for _, id in ipairs(usage.fullest(s.stops, FULLEST_COUNT)) do
+          local rec = s.stops[id]
+          parts[#parts + 1] = string.format("%d share=%.2f room=%.2f at=(%.0f,%.0f)", id, rec.share, rec.room, rec.x, rec.y)
+        end
+        local counted = 0
+        for _, rec in pairs(s.stops) do if rec.working then counted = counted + 1 end end
+        say(string.format("%s FULLEST of %d counted stops, highest share of time full: %s", measure.PREFIX, counted, #parts > 0 and table.concat(parts, "; ") or "none read yet"))
+      end
     end
   end
 

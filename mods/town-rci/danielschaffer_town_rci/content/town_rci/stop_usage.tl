@@ -45,6 +45,21 @@ function M.pickClassify(stops : {integer : TownStopRecord}, nowMs : number, refr
   return oldest(stops, list, function(r : TownStopRecord) : number | nil return r.classifiedMs end, max)
 end
 
+-- TEST CODE (growth-measure): the ids of up to `max` stops that have been read, the highest share of time full first.
+function M.fullest(stops : {integer : TownStopRecord}, max : integer) : {integer}
+  local list : {integer} = {}
+  for id, rec in pairs(stops) do
+    if rec.working and rec.sampledMs ~= nil then list[#list + 1] = id end
+  end
+  table.sort(list, function(a : integer, b : integer) : boolean
+    if stops[a].share ~= stops[b].share then return stops[a].share > stops[b].share end
+    return a < b
+  end)
+  local out : {integer} = {}
+  for i = 1, math.min(max, #list) do out[i] = list[i] end
+  return out
+end
+
 -- Records `working` and `room` for a stop. A stop that stops working loses its history, so it starts again if it works again.
 function M.classified(rec : TownStopRecord, nowMs : number, working : boolean, room : number)
   rec.classifiedMs = nowMs

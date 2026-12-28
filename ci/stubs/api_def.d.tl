@@ -81,8 +81,13 @@ global record Engine
 			edges : {Edge}
 		end
 
+		record Construction
+			fileName : string
+		end
+
 		record TownBuilding
 			town : Engine.Entity
+			construction : Engine.Entity
 			personCapacity : Engine.Entity
 			parcels : {Engine.Entity}
 			level : integer
@@ -113,6 +118,7 @@ global record ApiTypeComponentType
 	BASE_EDGE : integer
 	BASE_EDGE_STREET : integer
 	TOWN_BUILDING : integer
+	CONSTRUCTION : integer
 	PERSON_CAPACITY : integer
 	SIM_CARGO : integer
 	SIM_PERSON : integer
@@ -317,12 +323,25 @@ global record ApiResBaseConfig
 	economy : ApiResBaseEconomy
 end
 
+global record ApiResConstructionDesc
+	record TownBuildingParams
+		landUseType : integer
+	end
+	townBuildingParams : TownBuildingParams
+end
+
+global record ApiResConstructionRep
+	find : function(string) : integer
+	get : function(integer) : ApiResConstructionDesc
+end
+
 global record ApiResModelRep
 	get : function(integer) : table
 end
 
 global record ApiRes
 	modelRep : ApiResModelRep
+	constructionRep : ApiResConstructionRep
 	genericRep : ApiResGenericRep
 	cargoTypeRep : ApiResCargoTypeRep
 	economyRep : ApiResEconomyRep

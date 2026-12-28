@@ -193,6 +193,8 @@ global record TownControlState
 	usageMs : number        -- game time of the last stop sample (the gate for the one copy that samples)
 	searchCursor : integer  -- which controlled town the next sample searches around
 	topUpBroken : boolean
+	fullLogMs : number                  -- TEST CODE: game time of the last FULLEST line (one copy logs it)
+	placedLogged : {integer : number}   -- TEST CODE: building id -> game time its PLACED line was logged (by whichever copy saw it first)
 end
 
 global record TownControlStateLogic
@@ -215,6 +217,7 @@ global record TownMeasureBuilding
 	parcels : {integer}          -- plot: the parcels the building occupies
 	level : integer              -- 1..4, 0 when unreadable
 	landUse : integer            -- 1..3 (R, C, I), 0 when the capacity could not be read
+	type : integer               -- 1..3 (R, C, I) from the building's own land use (its construction), 0 when it could not be read
 	capacity : number
 end
 
@@ -311,6 +314,7 @@ global record TownStopUsage
 	pickRead : function(stops : {integer : TownStopRecord}, max : integer) : {integer}
 	pickClassify : function(stops : {integer : TownStopRecord}, nowMs : number, refreshMs : number, max : integer) : {integer}
 	classified : function(rec : TownStopRecord, nowMs : number, working : boolean, room : number)
+	fullest : function(stops : {integer : TownStopRecord}, max : integer) : {integer}
 end
 
 -- Engine side of the site scoring: stop sampling and road readings.

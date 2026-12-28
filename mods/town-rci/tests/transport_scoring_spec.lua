@@ -172,6 +172,17 @@ test("usage: pickClassify takes the stops never looked at first, then those due 
   eq(#usage.pickClassify(stops, 70000, 60000, 10), 3, "stop 2 is not due yet")
 end)
 
+test("usage: fullest lists the counted, read stops with the highest share first, at most the count", function()
+  local stops = {
+    [1] = { working = true, sampledMs = 1, share = 0.4 }, [2] = { working = true, sampledMs = 1, share = 0.9 },
+    [3] = { working = false, sampledMs = 1, share = 1 }, [4] = { working = true, share = 0 },
+    [5] = { working = true, sampledMs = 1, share = 0.4 },
+  }
+  local top = usage.fullest(stops, 3)
+  eq(#top, 3); eq(top[1], 2); eq(top[2], 1); eq(top[3], 5)
+  eq(#usage.fullest(stops, 10), 3, "not the one that is not counted or not yet read")
+end)
+
 test("usage: a stop that stops working loses its history and starts again when it works again", function()
   local rec = { share = 0.8, sampledMs = 5, working = true, room = 1 }
   usage.classified(rec, 100, false, 0)
