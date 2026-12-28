@@ -321,28 +321,19 @@ local record SiteInfo
   odds : number
 end
 
--- A call whose result is not known yet: the SITE line is written at the town's next visit, when the buildings near the
--- site are counted again (the command returns nothing).
+-- A call whose result is not known yet: the SITE line is written at the town's next visit, when the new buildings are known
+-- (the command returns nothing).
 local record PendingSite
   info : SiteInfo
   average : number
   among : integer
   chooseMs : number
-  before : integer
 end
 
 local lastSites : {SiteInfo} = {}
 local lastAverage : number = 1
 local lastChooseMs : number = 0
 local pendingSites : {Engine.Entity : {PendingSite}} = {}
-
--- Number of town buildings within NEAR_BUILDING_RADIUS of a point, -1 when the count failed.
-local function buildingsNear(x : number, y : number) : integer
-  local ok, n = pcall(function() : integer
-    return #api.engine.util.octree.findEntitiesInCircle(api.type.Vec2f.new(x, y), config.NEAR_BUILDING_RADIUS, api.type.ComponentType.TOWN_BUILDING)
-  end)
-  return ok and n or -1
-end
 
 -- Which of the candidate segments to build on: `wanted` of them, drawn by odds (site_score.tl): closeness to the town
 -- centre, raised by the best counted stop nearby (lowered when it is overcrowded) and by free-flowing roads. Every segment keeps some chance.
@@ -386,19 +377,120 @@ local function noteSite(e : Engine.Entity, index : integer)
   local site = lastSites[index]
   if site == nil then return end
   pendingSites[e] = pendingSites[e] or {}
-  table.insert(pendingSites[e], { info = site, average = lastAverage, among = #lastSites, chooseMs = lastChooseMs, before = buildingsNear(site.x, site.y) })
+  table.insert(pendingSites[e], { info = site, average = lastAverage, among = #lastSites, chooseMs = lastChooseMs })
 end
 
--- Writes the SITE lines of the town's earlier calls: whether a building appeared near the site since the call.
-local function logSites(e : Engine.Entity)
+-- Writes the SITE lines of the town's earlier calls: whether a new building (by id, so a replaced one counts) stands within
+-- NEAR_BUILDING_RADIUS of the site, and how far the nearest new building is.
+local function logSites(e : Engine.Entity, fresh : {TownMeasureBuilding})
   for _, p in ipairs(pendingSites[e] or {}) do
-    local after = buildingsNear(p.info.x, p.info.y)
-    local added = (p.before >= 0 and after >= 0) and (after > p.before and "yes" or "no") or "unknown"
-    say(string.format("%s SITE town=%d at=(%.0f,%.0f) dist=%.0fm stop=%d stopScore=%.2f stopShare=%.2f lanes low=%.2f fast=%.2f mean=%.2f road=%.2f odds=%.2fx of average added=%s (buildings near %d -> %d; choosing among %d took %.2f ms)",
+    local nearest : number = nil
+    for _, b in ipairs(fresh) do
+      local d = math.sqrt((b.x - p.info.x) ^ 2 + (b.y - p.info.y) ^ 2)
+      if nearest == nil or d < nearest then nearest = d end
+    end
+    local added = (nearest ~= nil and nearest <= config.NEAR_BUILDING_RADIUS) and "yes" or "no"
+    say(string.format("%s SITE town=%d at=(%.0f,%.0f) dist=%.0fm stop=%d stopScore=%.2f stopShare=%.2f lanes low=%.2f fast=%.2f mean=%.2f road=%.2f odds=%.2fx of average added=%s nearestNew=%s (choosing among %d took %.2f ms)",
       measure.PREFIX, e as integer, p.info.x, p.info.y, p.info.dist, p.info.stop, p.info.stopScore, p.info.stopShare,
-      p.info.low, p.info.fast, p.info.mean, p.info.road, p.average > 0 and p.info.odds / p.average or 0, added, p.before, after, p.among, p.chooseMs))
+      p.info.low, p.info.fast, p.info.mean, p.info.road, p.average > 0 and p.info.odds / p.average or 0, added,
+      nearest and string.format("%.0fm", nearest) or "none", p.among, p.chooseMs))
   end
   pendingSites[e] = nil
+end
+
+-- TEST CODE (growth-measure only): where new buildings land. Kept in memory per script copy: a town's first visit in a copy only
+-- takes the baseline, so a building is logged once, by the copy that saw it appear.
+local knownBuildings : {Engine.Entity : {integer : TownMeasureBuilding}} = {}
+local gapAtCall : {Engine.Entity : {number}} = {}   -- target minus built per type (R, C, I) when the town's last calls were made
+local TYPE_LETTER <const> = { "R", "C", "I" }
+
+-- One building's position, plot (parcels), level and capacity; nil when it cannot be read (for example it is gone).
+local function readBuilding(id : integer) : TownMeasureBuilding
+  local ok, result = pcall(function() : TownMeasureBuilding
+    local tb = api.engine.getComponent(id as Engine.Entity, api.type.ComponentType.TOWN_BUILDING) as Engine.Component.TownBuilding
+    if tb == nil then return nil end
+    local at = entity_util.getPosition(id as Engine.Entity)
+    if at == nil then return nil end
+    local parcels : {integer} = {}
+    for _, p in ipairs(tb.parcels or {}) do parcels[#parcels + 1] = p as integer end
+    local landUse, capacity = 0, 0
+    if tb.personCapacity ~= nil and (tb.personCapacity as integer) >= 0 then
+      local pc = api.engine.getComponent(tb.personCapacity, api.type.ComponentType.PERSON_CAPACITY) as Engine.Component.PersonCapacity
+      if pc ~= nil then landUse = pc.type as integer; capacity = pc.capacity end
+    end
+    return { id = id, x = at.x, y = at.y, parcels = parcels, level = tb.level or 0, landUse = landUse, capacity = capacity }
+  end)
+  if not ok then
+    problem("measure-read", "reading a building failed: " .. tostring(result))
+    return nil
+  end
+  return result as TownMeasureBuilding
+end
+
+-- The buildings in `list` that are not known yet (empty on the first visit), and the known ones that are gone; updates the known set.
+local function newBuildings(e : Engine.Entity, list : {integer}) : {TownMeasureBuilding}, {TownMeasureBuilding}, boolean
+  local known = knownBuildings[e]
+  local first = known == nil
+  known = known or {}
+  local present : {integer : boolean} = {}
+  local fresh : {TownMeasureBuilding} = {}
+  for _, id in ipairs(list) do
+    present[id] = true
+    if known[id] == nil then
+      local b = readBuilding(id)
+      if b ~= nil then known[id] = b; fresh[#fresh + 1] = b end
+    end
+  end
+  local gone : {TownMeasureBuilding} = {}
+  for id, b in pairs(known) do
+    if not present[id] then gone[#gone + 1] = b; known[id] = nil end
+  end
+  knownBuildings[e] = known
+  return fresh, gone, first
+end
+
+-- One PLACED line per new building: where it is against the town centre and the nearest site asked for since the last visit,
+-- whether it replaces a building that is gone, the old buildings within 100 m by type, and the gap per type before the calls.
+local function logPlaced(e : Engine.Entity, fresh : {TownMeasureBuilding}, gone : {TownMeasureBuilding})
+  local centre = entity_util.getPosition(e)
+  local asked = pendingSites[e] or {}
+  local gap = gapAtCall[e]
+  local used : {integer : boolean} = {}
+  for _, b in ipairs(fresh) do
+    local requested, requestedAt = "none", ""
+    local best : number = nil
+    for _, p in ipairs(asked) do
+      local d = math.sqrt((b.x - p.info.x) ^ 2 + (b.y - p.info.y) ^ 2)
+      if best == nil or d < best then best = d; requestedAt = string.format("(%.0f,%.0f)", p.info.x, p.info.y) end
+    end
+    if best ~= nil then requested = string.format("%s %.0fm of %d", requestedAt, best, #asked) end
+    -- The gone building it replaces: sharing a parcel, else the nearest one within PLOT_TOLERANCE.
+    local old : TownMeasureBuilding = nil
+    local oldDist = config.PLOT_TOLERANCE
+    for _, r in ipairs(gone) do
+      if not used[r.id] then
+        local shares = false
+        for _, p in ipairs(b.parcels) do for _, q in ipairs(r.parcels) do if p == q then shares = true end end end
+        local d = shares and 0 or math.sqrt((b.x - r.x) ^ 2 + (b.y - r.y) ^ 2)
+        if d <= oldDist then old, oldDist = r, d end
+      end
+    end
+    local kind = "new"
+    if old ~= nil then
+      used[old.id] = true
+      kind = string.format("replaces %s level %d", TYPE_LETTER[old.landUse] or "?", old.level)
+    end
+    local around : {integer} = {0, 0, 0}
+    for id, other in pairs(knownBuildings[e]) do
+      if id ~= b.id and other.landUse >= 1 and other.landUse <= 3 and math.sqrt((b.x - other.x) ^ 2 + (b.y - other.y) ^ 2) <= 100 then
+        around[other.landUse] = around[other.landUse] + 1
+      end
+    end
+    say(string.format("%s PLACED town=%d building=%d type=%s level=%d at=(%.0f,%.0f) centre=%.0fm requested=%s %s near100m R=%d C=%d I=%d gapBeforeCalls R=%s C=%s I=%s",
+      measure.PREFIX, e as integer, b.id, TYPE_LETTER[b.landUse] or "?", b.level, b.x, b.y, math.sqrt((b.x - centre.x) ^ 2 + (b.y - centre.y) ^ 2),
+      requested, kind, around[1], around[2], around[3],
+      gap and string.format("%.0f", gap[1]) or "?", gap and string.format("%.0f", gap[2]) or "?", gap and string.format("%.0f", gap[3]) or "?"))
+  end
 end
 
 -- ---- experience ------------------------------------------------------------------------------------------------
@@ -450,7 +542,9 @@ local function visit(s : TownControlState, ctx : StepContext, e : Engine.Entity,
   local buildingList = ctx.buildings[e] or {}
   local buildingsNow = #buildingList
 
-  logSites(e)
+  local fresh, gone, firstSight = newBuildings(e, buildingList)
+  if not firstSight then logPlaced(e, fresh, gone) end
+  logSites(e, firstSight and {} or fresh)
 
   -- Did the last calls add buildings?
   if (entry.pendingCalls or 0) > 0 then
@@ -493,6 +587,7 @@ local function visit(s : TownControlState, ctx : StepContext, e : Engine.Entity,
   restoreInitial(e, entry.landUse, town.sizeFactors as {number})
   if wanted <= 0 then return end
 
+  gapAtCall[e] = { entry.landUse[1] - built[1], entry.landUse[2] - built[2], entry.landUse[3] - built[3] }
   local candidates = candidateEdges(ctx, e, entry)
   local made = 0
   for _, index in ipairs(chooseSites(s, e, candidates, wanted)) do
@@ -707,29 +802,6 @@ local measured : {Engine.Entity : MeasuredTown} = {}
 local job : MeasureJob = nil
 local nextMeasureMs : number = 0
 local measureStopped = false
-
--- One building's position, plot (parcels), level and capacity; nil when it cannot be read (for example it is gone).
-local function readBuilding(id : integer) : TownMeasureBuilding
-  local ok, result = pcall(function() : TownMeasureBuilding
-    local tb = api.engine.getComponent(id as Engine.Entity, api.type.ComponentType.TOWN_BUILDING) as Engine.Component.TownBuilding
-    if tb == nil then return nil end
-    local at = entity_util.getPosition(id as Engine.Entity)
-    if at == nil then return nil end
-    local parcels : {integer} = {}
-    for _, p in ipairs(tb.parcels or {}) do parcels[#parcels + 1] = p as integer end
-    local landUse, capacity = 0, 0
-    if tb.personCapacity ~= nil and (tb.personCapacity as integer) >= 0 then
-      local pc = api.engine.getComponent(tb.personCapacity, api.type.ComponentType.PERSON_CAPACITY) as Engine.Component.PersonCapacity
-      if pc ~= nil then landUse = pc.type as integer; capacity = pc.capacity end
-    end
-    return { id = id, x = at.x, y = at.y, parcels = parcels, level = tb.level or 0, landUse = landUse, capacity = capacity }
-  end)
-  if not ok then
-    problem("measure-read", "reading a building failed: " .. tostring(result))
-    return nil
-  end
-  return result as TownMeasureBuilding
-end
 
 -- Distances from (cx, cy) of the street segments within `radius`.
 local function streetDistances(cx : number, cy : number, radius : number) : {number}
