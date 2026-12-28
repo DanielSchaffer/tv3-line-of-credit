@@ -4,6 +4,7 @@
 --   * static.curves.street + street_cross_01/_02: a stub from the box edge to a cross street that joins the road
 --     network, so the building sits at a road like a base industry;
 --   * lanes.curves: the loop a truck drives inside the box, from the stub's entry lane to its exit lane;
+--   * ground_face, painted with the base game's soil ground texture (level1.groundTexture);
 --   * lane_terminal_<name>: the bay (_01 and _02 meet at the stop point) with a siding off the loop, as a base
 --     industry's terminal, so lines can stop at the building itself.
 local industryutil = require "::/industries/industryutil.lua"
@@ -35,7 +36,9 @@ local function makeData(model, terminal)
 			street_cross_01 = { { { 0, -40, 0 }, { 60, -40, 0 } } },
 			street_cross_02 = { { { 0, -40, 0 }, { -60, -40, 0 } } },
 		} },
-		level1 = { models = { [model] = { identity } } },
+		-- industryutil makes the ground face's texture key from level1.groundTexture or miscConfig.groundTexture;
+		-- without one the key is nil and the engine refuses the construction ("Required key not found", key='key').
+		level1 = { groundTexture = "::/industries/shared/gtex/soil.gtex", models = { [model] = { identity } } },
 	}
 	local name = "lane_terminal_" .. terminal
 	-- a siding off the loop at (2,-20), the stop at (15,0), back onto the loop at (2,20)
