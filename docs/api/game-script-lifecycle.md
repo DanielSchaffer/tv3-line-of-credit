@@ -79,3 +79,7 @@ api.engine.getComponent(entity, api.type.ComponentType.GAME_SCRIPT)
 ## Mod game scripts that handle events
 
 `town_growth.gs.lua` (town-rci) sets `updateScript` and `handleEventScript` like the base `town_cargo.gs.lua`, and calls `state:subscribeToEvent(name)` for `OnCalcTicketPrice`, `OnToArriveAtDestination` and `addExperiencePercentage` from `update`. That a mod's game script resource in `content/` is found and updated every step: **game** (the growth experiment's `growth_test.gs.lua` logged each cycle). That its `handleEvent` receives those events by name, and whether subscribing from `update` is enough, is **LIVE**; the summary line's `xp=` shows it, because experience only rises when events arrive.
+
+## Callbacks inside entity loops
+
+`api.cmd.sendCommand(cmd, callback)` called from inside the function given to `api.engine.forEachEntityWithComponent` throws "Callbacks are currently disallowed" (scope `forEachEntityWithComponent`); the exception ends the whole step. **game** (depot-test, 2026-12-28). `sendCommand` without a callback inside such a loop worked in the same mod (productivity and owner commands). Collect what to send in the loop and send it, with callbacks, after the loop returns.

@@ -106,14 +106,24 @@ local function stockIndex(stockList : Engine.Component.StockList, cargoId : inte
   return nil
 end
 
+-- A trigger stock to set: sent after the loop over the industries, because sendCommand with a callback is refused inside
+-- forEachEntityWithComponent ("Callbacks are currently disallowed").
+local record Feed
+  entity : Engine.Entity
+  index : integer
+  had : integer
+  want : integer
+end
+
 -- Sets the depot's trigger stock to `want` (0 or 1) with the debug command the debug panel uses, and logs whether the game
 -- took it. This is the one thing known only from files: that the command works in a normal game.
-local function setTrigger(e : Engine.Entity, index : integer, had : integer, want : integer)
-  local cmd = api.cmd.debug.makeStockSetCargoAmountCmd(e, index, want, TRIGGER_NAME)
-  say(string.format("FEED depot e=%d trigger stock %d: %d -> %d, sending", e, index, had, want))
+local function sendFeed(f : Feed)
+  local e = f.entity
+  say(string.format("FEED depot e=%d trigger stock %d: %d -> %d, sending", e, f.index, f.had, f.want))
+  local cmd = api.cmd.debug.makeStockSetCargoAmountCmd(e, f.index, f.want, TRIGGER_NAME)
   api.cmd.sendCommand(cmd, function(_data : StockSetCargoAmountCommandDataDEBUG, success : boolean, _entities : {{Engine.Entity, Engine.Revision}})
     say(string.format("FEED depot e=%d command done success=%s trigger now=%s", e, tostring(success),
-      tostring(api.engine.system.simEntityAtStockSystem.getStockCount(e, index))))
+      tostring(api.engine.system.simEntityAtStockSystem.getStockCount(e, f.index))))
   end)
 end
 
@@ -153,6 +163,7 @@ end
 -- stock its rule consumes (1 while the window shows a delivery, else 0). Depots in the state that no longer exist are
 -- left there.
 local function stepDepots(s : DepotTestState, cargoId : integer, triggerId : integer, now : number, logIt : boolean)
+  local feeds : {Feed} = {}
   api.engine.forEachEntityWithComponent(function(e : Engine.Entity)
     local stockList = api.engine.getComponent(e, api.type.ComponentType.STOCK_LIST) as Engine.Component.StockList
     if not (stockList and kindOf(stockList, cargoId) == "depot") then return end
@@ -173,7 +184,7 @@ local function stepDepots(s : DepotTestState, cargoId : integer, triggerId : int
     if not trigIndex then return end   -- a depot built before the trigger stock: rebuild it
     local trigger = api.engine.system.simEntityAtStockSystem.getStockCount(e, trigIndex)
     local wantTrigger = rule.triggerWanted(sum)
-    if trigger ~= wantTrigger then setTrigger(e, trigIndex, trigger, wantTrigger) end
+    if trigger ~= wantTrigger then feeds[#feeds + 1] = { entity = e, index = trigIndex, had = trigger, want = wantTrigger } end
     if math.abs(value - before) > 0.001 then
       local modifiers = api.type.StockList.Modifiers.new()
       modifiers.productivity = value
@@ -193,6 +204,7 @@ local function stepDepots(s : DepotTestState, cargoId : integer, triggerId : int
       api.engine.system.simEntityAtStockSystem.getStockCount(e, outIndex), api.engine.util.stock.getCargoProducedPerYear(e, cargoId),
       table.concat(produced, ";")))
   end, api.type.ComponentType.INDUSTRY)
+  for _, f in ipairs(feeds) do sendFeed(f) end
 end
 
 -- The level the base town script keeps for a town (same lookup as town-rci's town_growth.script.tl).

@@ -1,12 +1,13 @@
--- Hidden trigger cargo (test only): the depot's input stock holds it, one item while deliveries are counted. No source
+-- Trigger cargo (test only): the depot's input stock holds it, one item while deliveries are counted. The base industry
+-- window cannot hide an input, so it shows as "District deliveries" with the mixed-cargo icon, which the script fills. No source
 -- produces it, so no line can carry it; no category, so towns never ask for it.
 function data()
 return
 	{
-		name = _("Depot trigger"),
+		name = _("District deliveries"),
 		weightFactor = 1.0,
 		order = 901,
-		icon = "::/cargos/tools/tools.tga",
+		icon = "::/cargos/icons/cargo_mixed.tga",
 		cargoClasses = { "UNIVERSAL", "GOODS" },
 		categoryList = {
 			categories = {

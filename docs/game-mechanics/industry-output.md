@@ -24,3 +24,8 @@ How an industry's stock-list rule runs. Tags as in [README.md](README.md): **gam
 - Industry production itself (stocks, rules, productivity) does not read `PERSON_CAPACITY`. **files** (no read in the industry scripts; the stock list is the engine's).
 - A construction's `personCapacity` is set when it is built, so an existing building keeps its workers until it is rebuilt. **inferred**
 - The test depot and market have no workers (`industrialCapacity` removed); that nothing breaks without them is **files** only, not yet seen in game.
+
+## The industry window and an input stock
+
+- The industry window lists every rule input with an amount above 0 as an input stock, with the cargo's name and icon, a "0/capacity" bar and the hint to connect the location to the transport system; no flag on the stock, the rule or the cargo hides one. **game** (depot-test, a trigger stock showed like that) and **files** (`industry_react_util.tl`, `industry_util.tl` read no such flag). Hiding it would need a replacement industry window (GUI script), not done.
+- A cargo can be carried only from a stock that outputs it, and towns ask only for cargos with a category. A cargo that no stock outputs and that has no category is never loaded or demanded; a warehouse's universal stock would take it only if something delivered it. **files** (`cargo-industry-stocks.md`, `cargo.md`)
