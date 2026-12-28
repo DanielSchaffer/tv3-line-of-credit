@@ -20,9 +20,13 @@ branches:
 unlink mod="town-rci":
     @scripts/staging.sh unlink {{quote(mod)}}
 
-# Type check and tests (never starts the game); `just check lua5.4` to use another Lua
-check lua="":
-    @tools/check.sh {{quote(lua)}}
+# Install the pinned dev tools (Lua 5.2, just) and the Teal compiler; idempotent
+setup:
+    @tools/setup.sh
+
+# Type check and tests (never starts the game)
+check:
+    @tools/check.sh
 
 # Our mods' errors and warnings, with stack traces, from the game's latest log (crash_dump/stdout.txt), or the given file
 log file="":
