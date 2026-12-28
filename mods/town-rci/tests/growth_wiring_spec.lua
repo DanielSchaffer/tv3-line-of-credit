@@ -59,7 +59,10 @@ local function setup(opts)
   _G.ug_require = function(path)
     if path == "::/scripts/entity_util.tl" then return { getPosition = function(e) return world.positions and world.positions[e] end } end
     if path == "::/game_mechanics/towns/town_util.tl" then
-      return { LineUsageRatingMultiplier = 1, getXpFactor = function(e)
+      return { LineUsageRatingMultiplier = 1,
+        externalGetTownState = function(e) return { town = e } end,
+        getRatingSensitivity = function(_, name) return name == "traffic_congestion" and 1 or 0 end,
+        getXpFactor = function(e)
         if world.xpFactorThrows then error("getXpFactor failed", 0) end
         return 1
       end }

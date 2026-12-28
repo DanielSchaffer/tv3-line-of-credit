@@ -118,6 +118,8 @@ global record TownUtil
 	LineUsageRatingMultiplier : number
 	getCargoSupplyDemands : function(Engine.Entity) : CargoTypeSupplyDemands
 	getXpFactor : function(Engine.Entity) : number
+	externalGetTownState : function(Engine.Entity) : any
+	getRatingSensitivity : function(any, string) : number
 end
 
 global record TownCargoUtil

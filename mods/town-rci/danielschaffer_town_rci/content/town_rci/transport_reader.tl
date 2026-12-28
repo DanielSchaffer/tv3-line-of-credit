@@ -87,9 +87,11 @@ end
 function M.sample(s : TownControlState, now : number, controlled : {Engine.Entity}, allTowns : {Engine.Entity})
   paxId = paxId or api.res.cargoTypeRep.getPassengerCargoTypeId()
 
-  -- Stops that no longer exist are dropped.
+  -- Stops that are gone are dropped: removed, or still an entity but without its station component (asking the game for
+  -- the usage of such an entity fails with an engine assertion on a missing component).
   for id, _ in pairs(s.stops) do
-    if not api.engine.entityExists(id as Engine.Entity) then s.stops[id] = nil end
+    local e = id as Engine.Entity
+    if not api.engine.entityExists(e) or api.engine.getComponent(e, api.type.ComponentType.STATION) == nil then s.stops[id] = nil end
   end
 
   -- New stops near one controlled town, the towns in turn.
