@@ -1,5 +1,5 @@
 -- Test market (test only). An industry construction built with the base game's industryutil, no fields, no terminals.
-local industryutil = require "/industries/industryutil.lua"
+local industryutil = require "::/industries/industryutil.lua"
 
 local CARGO = "danielschaffer_depot_test::/depot_test/supply.cargo"
 

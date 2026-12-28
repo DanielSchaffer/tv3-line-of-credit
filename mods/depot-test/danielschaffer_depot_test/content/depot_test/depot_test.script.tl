@@ -108,6 +108,22 @@ local function switchProductivity(s : DepotTestState, cargoId : integer)
   end, api.type.ComponentType.INDUSTRY)
 end
 
+-- The level the base town script keeps for a town (same lookup as town-rci's town_growth.script.tl).
+local VANILLA_GAME_SCRIPT <const> = "::/game_mechanics/towns/town_cargo.gs"
+
+local function townLevel(e : Engine.Entity) : string
+  local scriptEntity = api.engine.system.gameScriptSystem.getEntityForGameScript(VANILLA_GAME_SCRIPT)
+  local comp = api.engine.getComponent(scriptEntity, api.type.ComponentType.GAME_SCRIPT) as Engine.Component.GameScript<TownsGrowthState>
+  local data : TownsGrowthState.TownData
+  if comp.state_native then
+    local found = comp.state_native:findPath({"townState", e}) as NativeLuaTable
+    data = found and found:asTable() as TownsGrowthState.TownData or nil
+  else
+    data = comp.state and comp.state.townState and comp.state.townState[e] or nil
+  end
+  return data and tostring(data.level) or "?"
+end
+
 -- Q5: each town's needs per land use, logged at the start and again when they change.
 local LAND_USES <const> = { "homes", "shops", "industry" }
 
@@ -120,7 +136,7 @@ local function readNeeds(s : DepotTestState)
       for _, need in ipairs(list) do items[#items + 1] = string.format("%s:%s", cargoName(need[1]), tostring(need[2])) end
       parts[#parts + 1] = string.format("%s=[%s]", LAND_USES[use] or tostring(use), table.concat(items, ","))
     end
-    local text = table.concat(parts, " ")
+    local text = "level=" .. townLevel(e) .. " " .. table.concat(parts, " ")
     local key = tostring(e)
     if s.needs[key] ~= text then
       say(string.format("NEEDS %s %s %s", nameOf(e), s.needs[key] == nil and "start" or "changed", text))
