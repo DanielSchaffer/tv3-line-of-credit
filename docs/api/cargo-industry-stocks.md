@@ -30,6 +30,8 @@ What the shipped files show about adding cargo and about stock-based constructio
 ## Town building stocks
 
 - Town buildings are `TOWN_BUILDING` entities with `stockList`, `level`, `construction`, `personCapacity` (type 0/1/2 = homes/shops/industry). Their `INPUT_STOCK` and consuming rule per cargo come from the town's needs ([cargo.md](../game-mechanics/cargo.md)). **files**
+- A town building's `stockList` can be missing or invalid, and the building entity itself has no `STOCK_LIST` component. `api.engine.util.stock.getCargoDeliveredPerYear(entity)` on such an entity throws `std::exception` (assertion `GetComponentDataIndex`, component type index 10 missing; **game**: a level-2 shop of Bedale, entity 80750, after a fallback from `stockList` to the building id). Check `getComponent(stockList, STOCK_LIST) ~= nil` first; the stock calls are not safe on any entity. In the 2026-12-28 run, 21 of 1359 shops in the ten towns with stations had no readable stock list.
+- `getCargoDeliveredPerYear(stockList)` returned 0 for every shop in every reading (78,027 shop readings, 104 weekly readings over two years, 739 to 753 shops inside station catchments), in six towns whose `getCargoSupplyAndLimit` supply for their first shop cargo was above 0 the whole time (**game**). It did not register any delivery in that run, so it does not tell reached from unreached shops. Whether it needs another argument or counts something else is **unclear**. A shop's current stock level is not readable (`StockList` has no levels; **files**).
 - Finding buildings near a point: `api.engine.util.octree.findEntitiesInCircle(Vec2f, radius, componentType)` ([towns.md](towns.md)).
 
 ## Removing a mod from a save
