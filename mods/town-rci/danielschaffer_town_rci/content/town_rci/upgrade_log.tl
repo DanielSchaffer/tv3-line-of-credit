@@ -6,25 +6,43 @@ local M : TownUpgradeLog = {}
 M.PREFIX = "TUPG"
 M.BUILD = "upgrade-log"
 
--- Key of the entry in mod.json "params". The engine hands over the chosen entry of `numbers`.
-M.KEY = "upgrade_log_phase"
+-- The test always runs automatically: phase A for a year, phase B for a year, then DONE.
 
--- 0 = automatic (phase A for a year, then phase B for a year, then the towns get their development back), 1 = phase A
--- only, 2 = phase B only. Anything else counts as automatic.
-function M.mode(raw : any) : integer
-  if raw == 1 or raw == "1" then return 1 end
-  if raw == 2 or raw == "2" then return 2 end
-  return 0
-end
-
--- "A": towns develop on their own. "B": development off and the mod sends no growth requests. "DONE": automatic mode
--- after both years; development is back on and nothing more is logged.
-function M.phase(mode : integer, elapsedMs : number, yearMs : number) : string
-  if mode == 1 then return "A" end
-  if mode == 2 then return "B" end
+-- "A": towns develop on their own. "B": development off and the mod sends no growth requests. "DONE": after both years;
+-- each town is back as it was and nothing more is logged.
+function M.phase(elapsedMs : number, yearMs : number) : string
   if elapsedMs < yearMs then return "A" end
   if elapsedMs < 2 * yearMs then return "B" end
   return "DONE"
+end
+
+-- Runs `read` for each id on its own, so one that throws costs only itself. Returns the results by id and how many ids
+-- were skipped (the call threw, or gave nil).
+function M.readEach(ids : {integer}, read : function(id : integer) : any) : {integer : any}, integer
+  local out : {integer : any} = {}
+  local skipped = 0
+  for _, id in ipairs(ids) do
+    local ok, value = pcall(read, id)
+    if ok and value ~= nil then out[id] = value else skipped = skipped + 1 end
+  end
+  return out, skipped
+end
+
+-- The development switches a phase wants, by town (true = switch on): phase A, at its start, turns it on wherever it is
+-- off; phase B turns it off wherever it is on; DONE, at its start, puts each town back as it was before the test (towns
+-- without a recorded original are left alone).
+function M.developmentChanges(phase : string, changed : boolean, current : {integer : boolean}, original : {integer : boolean}) : {integer : boolean}
+  local out : {integer : boolean} = {}
+  for town, active in pairs(current) do
+    if phase == "A" and changed and not active then
+      out[town] = true
+    elseif phase == "B" and active then
+      out[town] = false
+    elseif phase == "DONE" and changed and original[town] ~= nil and original[town] ~= active then
+      out[town] = original[town]
+    end
+  end
+  return out
 end
 
 local function same(a : UpgradeBuilding, b : UpgradeBuilding) : boolean

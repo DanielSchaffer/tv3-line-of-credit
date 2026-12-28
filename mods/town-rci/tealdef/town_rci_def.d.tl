@@ -360,13 +360,13 @@ end
 global record TownUpgradeLog
 	PREFIX : string
 	BUILD : string
-	KEY : string
-	mode : function(raw : any) : integer
-	phase : function(mode : integer, elapsedMs : number, yearMs : number) : string
+	phase : function(elapsedMs : number, yearMs : number) : string
 	diff : function(before : {integer : UpgradeBuilding}, after : {integer : UpgradeBuilding}) : {UpgradeChange}
 	buildingLine : function(town : integer, id : integer, b : UpgradeBuilding) : string
 	changeLine : function(town : integer, c : UpgradeChange) : string
 	bands : function(list : {UpgradeBuilding}, width : integer, count : integer) : string
+	readEach : function(ids : {integer}, read : function(id : integer) : any) : {integer : any}, integer
+	developmentChanges : function(phase : string, changed : boolean, current : {integer : boolean}, original : {integer : boolean}) : {integer : boolean}
 end
 
 global record UpgradeLogState
@@ -374,6 +374,6 @@ global record UpgradeLogState
 	phase : string
 	nextLogMs : number
 	dump : boolean
-	switched : {integer : boolean}                                 -- towns this build switched development off
+	original : {integer : boolean}                                 -- each town's developmentActive when the test started
 	buildings : {integer : {integer : UpgradeBuilding}}            -- per town, by building id, as of the last weekly reading
 end

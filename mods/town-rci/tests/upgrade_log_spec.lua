@@ -6,23 +6,13 @@ local function b(type, level, capacity, dist)
   return { type = type, level = level, capacity = capacity, x = 10, y = 20, dist = dist or 100 }
 end
 
-test("upgrade log: the option picks the mode; anything unknown is automatic", function()
-  eq(ul.mode(0), 0)
-  eq(ul.mode(1), 1)
-  eq(ul.mode(2), 2)
-  eq(ul.mode(nil), 0)
-  eq(ul.mode(7), 0)
-end)
-
-test("upgrade log: automatic mode is a year of A, a year of B, then done", function()
+test("upgrade log: a year of A, a year of B, then done", function()
   local year = 1000
-  eq(ul.phase(0, 0, year), "A")
-  eq(ul.phase(0, 999, year), "A")
-  eq(ul.phase(0, 1000, year), "B")
-  eq(ul.phase(0, 1999, year), "B")
-  eq(ul.phase(0, 2000, year), "DONE")
-  eq(ul.phase(1, 5000, year), "A")
-  eq(ul.phase(2, 0, year), "B")
+  eq(ul.phase(0, year), "A")
+  eq(ul.phase(999, year), "A")
+  eq(ul.phase(1000, year), "B")
+  eq(ul.phase(1999, year), "B")
+  eq(ul.phase(2000, year), "DONE")
 end)
 
 test("upgrade log: diff reports new, removed and changed buildings, with what changed", function()
@@ -49,4 +39,34 @@ end)
 test("upgrade log: level by distance band, the last band open-ended, empty bands left out", function()
   local list = { b(0, 1, 1, 50), b(0, 3, 1, 90), b(0, 2, 1, 450), b(0, 4, 1, 5000) }
   eq(ul.bands(list, 100, 5), "0-100m n=2 L1=1 L2=0 L3=1 L4=0 avg=2.00; 400+m n=2 L1=0 L2=1 L3=0 L4=1 avg=3.00")
+end)
+
+test("upgrade log: readEach skips what throws or gives nil, counts it, and reads the rest", function()
+  local out, skipped = ul.readEach({ 1, 2, 3, 4 }, function(id)
+    if id == 2 then error("std::exception") end
+    if id == 3 then return nil end
+    return id * 10
+  end)
+  eq(out[1], 10); eq(out[4], 40); eq(out[2], nil); eq(out[3], nil)
+  eq(skipped, 2)
+  local _, none = ul.readEach({}, function() return 1 end)
+  eq(none, 0)
+  local quiet = ul.readEach({ 5 }, function() return false end)
+  eq(quiet[5], false)
+end)
+
+test("upgrade log: phase A turns development on wherever it is off, at its start only", function()
+  local current = { [1] = false, [2] = true, [3] = false }
+  local c = ul.developmentChanges("A", true, current, {})
+  eq(c[1], true); eq(c[2], nil); eq(c[3], true)
+  eq(next(ul.developmentChanges("A", false, current, {})), nil)
+end)
+
+test("upgrade log: phase B switches development off every step; DONE restores the originals at its start", function()
+  local c = ul.developmentChanges("B", false, { [1] = true, [2] = false }, {})
+  eq(c[1], false); eq(c[2], nil)
+  local original = { [1] = false, [2] = true, [3] = true }
+  local d = ul.developmentChanges("DONE", true, { [1] = true, [2] = true, [3] = false, [4] = false }, original)
+  eq(d[1], false); eq(d[2], nil); eq(d[3], true); eq(d[4], nil)
+  eq(next(ul.developmentChanges("DONE", false, { [1] = true }, original)), nil)
 end)

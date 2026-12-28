@@ -3,27 +3,7 @@
     "incompatibilities": null,
     "modId": "danielschaffer_town_rci",
     "options": null,
-    "params": [
-        {
-            "key": "upgrade_log_phase",
-            "name": "Upgrade log test (TEST BUILD): phases",
-            "tooltip": "Automatic: a game year of phase A (towns grow on their own), then a year of phase B (town development off, nothing sent), then development is given back. Or stay in A, or stay in B. Read the log lines starting with TUPG.",
-            "uiType": "ComboBox",
-            "values": [
-                "Automatic (A, then B)",
-                "Phase A only",
-                "Phase B only"
-            ],
-            "numbers": [
-                0.0,
-                1.0,
-                2.0
-            ],
-            "defaultIndex": 0,
-            "yearFrom": 0,
-            "yearTo": 0
-        }
-    ],
+    "params": [],
     "postRunScript": {
         "fileName": ""
     },

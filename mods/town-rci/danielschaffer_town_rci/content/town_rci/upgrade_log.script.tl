@@ -4,20 +4,19 @@
 --   test 2 (freight): for towns with a station whose cargo catchment holds a shop, each shop's deliveries, distance to
 --     the station and whether it is in the catchment, beside the town-wide supply figures.
 -- Phase A: development as the game has it. Phase B: development switched off, nothing else sent (no growth requests).
--- The mod option picks the phases (automatic: a year each). State is shared by the copies of this script, so every
+-- The phases run automatically: a year each (a mod option from earlier builds is ignored). State is shared by the copies of this script, so every
 -- log line is gated by it: the copy that finds a thing due marks it done first and is the only one that logs it.
 local ul = ug_require "danielschaffer_town_rci::/town_rci/upgrade_log.tl" as TownUpgradeLog
 local demand = ug_require "danielschaffer_town_rci::/town_rci/demand.tl" as TownRciDemand
 local entity_util = ug_require "::/scripts/entity_util.tl" as EntityUtil
 local town_util = ug_require "::/game_mechanics/towns/town_util.tl" as TownUtil
 
-local MOD_ID <const> = "danielschaffer_town_rci"
 local STEP_DAYS <const> = 0.5
 local LOG_DAYS <const> = 7
 local STATION_RADIUS <const> = 1200
 local BAND_METRES <const> = 100
 local BANDS <const> = 8
-local COMMIT <const> = "4fc3060"   -- the commit of the code (this line is the only change in the stamp commit on top of it)
+local COMMIT <const> = "PENDING"   -- the commit of the code (this line is the only change in the stamp commit on top of it)
 
 local nextStepMs : number = 0
 local typeByConstruction : {string : integer} = {}   -- cache only: a construction's land use does not change
@@ -45,11 +44,6 @@ end
 
 local function townOf(e : Engine.Entity) : Engine.Component.Town
   return api.engine.getComponent(e, api.type.ComponentType.TOWN) as Engine.Component.Town
-end
-
-local function readMode() : integer
-  local mine = api.engine.config.getModParams()[MOD_ID]
-  return ul.mode(mine and (mine as {string : any})[ul.KEY] or nil)
 end
 
 -- One building as it is now. The type is the land use of its construction (industry buildings may have no person
@@ -127,9 +121,11 @@ end
 
 -- ---- test 2: freight coverage --------------------------------------------------------------------------------------
 
-local function logFreight(towns : {Engine.Entity}, now : number, readings : {integer : {integer : UpgradeBuilding}})
+-- One town's freight reading. A shop whose stock list can't be read is skipped and counted; a town that fails does not
+-- stop the others (see logFreight).
+local function logTownFreight(e : Engine.Entity, now : number, readings : {integer : {integer : UpgradeBuilding}})
   local commercial = api.type["enum"].LandUseType.COMMERCIAL
-  for _, e in ipairs(towns) do
+  do
     local centre = entity_util.getPosition(e)
     local shops : {integer : UpgradeBuilding} = {}
     local shopCount = 0
@@ -139,11 +135,18 @@ local function logFreight(towns : {Engine.Entity}, now : number, readings : {int
     -- Stations near the town whose cargo catchment holds at least one of its shops, by the building or by its stock list.
     local stationsByShop : {integer : {integer}} = {}
     local stations : {integer} = {}
-    local stockOf : {integer : integer} = {}
-    for id, _ in pairs(shops) do
+    -- A shop's deliveries are read from its stock list (TOWN_BUILDING.stockList). The building itself has no STOCK_LIST
+    -- component, so asking it throws; a shop without a usable list is skipped.
+    local shopIds : {integer} = {}
+    for id, _ in pairs(shops) do shopIds[#shopIds + 1] = id end
+    table.sort(shopIds)
+    local stockOf, skipped = ul.readEach(shopIds, function(id : integer) : any
       local tb = api.engine.getComponent(id as Engine.Entity, api.type.ComponentType.TOWN_BUILDING) as Engine.Component.TownBuilding
-      stockOf[id] = (tb.stockList ~= nil and (tb.stockList as integer) >= 0) and (tb.stockList as integer) or id
-    end
+      local list = tb.stockList
+      if list == nil or (list as integer) < 0 then return nil end
+      if api.engine.getComponent(list, api.type.ComponentType.STOCK_LIST) == nil then return nil end
+      return list as integer
+    end) as ({integer : integer}, integer)
     local found = api.engine.util.octree.findEntitiesInCircle(api.type.Vec2f.new(centre.x, centre.y), STATION_RADIUS, api.type.ComponentType.STATION)
     local catchmentLines : {string} = {}
     for _, st in ipairs(found) do
@@ -188,18 +191,18 @@ local function logFreight(towns : {Engine.Entity}, now : number, readings : {int
       say(string.format("%s TOWNSUPPLY town=%d commercial (getCargoSupplyAndLimit): %s", ul.PREFIX, e as integer, table.concat(supply, "; ")))
 
       -- Each shop that is in a catchment or has had deliveries; the rest are counted. Deliveries are the game's figures per year.
-      local ids : {integer} = {}
-      for id, _ in pairs(shops) do ids[#ids + 1] = id end
-      table.sort(ids)
-      local quiet = 0
-      for _, id in ipairs(ids) do
+      local usable : {integer} = {}
+      for _, id in ipairs(shopIds) do
+        if stockOf[id] ~= nil then usable[#usable + 1] = id end
+      end
+      -- Each shop is read on its own: its line as text, or false when it is quiet.
+      local lines, failed = ul.readEach(usable, function(id : integer) : any
         local stock = stockOf[id] as Engine.Entity
         local delivered = api.engine.util.stock.getCargoDeliveredPerYear(stock)
         local nearby = stationsByShop[id]
         if nearby == nil and delivered == 0 then
-          quiet = quiet + 1
-        else
-          local b = shops[id]
+          return false
+        else          local b = shops[id]
           local per : {string} = {}
           for _, cargo in ipairs(cargoIds) do
             local n = api.engine.util.stock.getCargoTypeDeliveredPerYear(stock, cargo as CargoTypeId)
@@ -210,54 +213,76 @@ local function logFreight(towns : {Engine.Entity}, now : number, readings : {int
             local at = entity_util.getPosition(st as Engine.Entity)
             far[#far + 1] = string.format("%d:%.0fm", st, math.sqrt((at.x - b.x) ^ 2 + (at.y - b.y) ^ 2))
           end
-          say(string.format("%s SHOP town=%d id=%d at=(%d,%d) level=%d capacity=%d inCatchment=%s by=%s deliveredPerYear=%d byCargo=%s distanceToStations=%s",
+          return string.format("%s SHOP town=%d id=%d at=(%d,%d) level=%d capacity=%d inCatchment=%s by=%s deliveredPerYear=%d byCargo=%s distanceToStations=%s",
             ul.PREFIX, e as integer, id, b.x, b.y, b.level, b.capacity, nearby and "yes" or "no",
             nearby and table.concat((function() : {string } local t : {string} = {}; for _, st in ipairs(nearby) do t[#t + 1] = tostring(st) end; return t end)(), ",") or "-",
-            delivered, #per > 0 and table.concat(per, ",") or "none", table.concat(far, " ")))
+            delivered, #per > 0 and table.concat(per, ",") or "none", table.concat(far, " "))
         end
+      end) as ({integer : any}, integer)
+      local quiet = 0
+      for _, id in ipairs(usable) do
+        local line = lines[id]
+        if line == false then quiet = quiet + 1 elseif line ~= nil then say(line as string) end
       end
-      say(string.format("%s SHOPS town=%d %d shops outside every catchment and without deliveries (not listed)", ul.PREFIX, e as integer, quiet))
+      say(string.format("%s SHOPS town=%d %d shops outside every catchment and without deliveries (not listed); %d of %d shops skipped (no readable stock list %d, read failed %d)",
+        ul.PREFIX, e as integer, quiet, skipped + failed, shopCount, skipped, failed))
     end
+  end
+end
+
+-- Each town on its own: one that throws is logged and the next is still read.
+local function logFreight(towns : {Engine.Entity}, now : number, readings : {integer : {integer : UpgradeBuilding}})
+  for _, e in ipairs(towns) do
+    local ok, err = pcall(function() : string logTownFreight(e, now, readings); return "" end)
+    if not ok then say(string.format("%s ERROR the freight reading of town=%d failed: %s", ul.PREFIX, e as integer, tostring(err))) end
   end
 end
 
 -- ---- phases and the weekly reading ---------------------------------------------------------------------------------
 
--- Phase B switches development off for every town (and remembers which); any other phase gives those towns it back.
-local function applyPhase(s : UpgradeLogState, towns : {Engine.Entity}, phase : string)
+-- Development by phase (ul.developmentChanges): A turns it on for every town at its start, B switches it off, DONE puts
+-- each town back as it was before the test. Logs how many towns each switch touched.
+local function applyPhase(s : UpgradeLogState, towns : {Engine.Entity}, phase : string, changed : boolean)
+  local current : {integer : boolean} = {}
   for _, e in ipairs(towns) do
     local active = townOf(e).developmentActive
-    if phase == "B" and active then
-      s.switched[e as integer] = true
-      api.cmd.sendCommand(api.cmd.makeTownSetDevelopmentActiveCmd(e, false))
-    elseif phase ~= "B" and s.switched[e as integer] and not active then
-      api.cmd.sendCommand(api.cmd.makeTownSetDevelopmentActiveCmd(e, true))
-      s.switched[e as integer] = nil
-    end
+    if s.original[e as integer] == nil then s.original[e as integer] = active end
+    current[e as integer] = active
+  end
+  local wanted = ul.developmentChanges(phase, changed, current, s.original)
+  local on, off = 0, 0
+  for id, value in pairs(wanted) do
+    api.cmd.sendCommand(api.cmd.makeTownSetDevelopmentActiveCmd(id as Engine.Entity, value))
+    if value then on = on + 1 else off = off + 1 end
+  end
+  if changed or on > 0 or off > 0 then
+    local wasOn = 0
+    for _, active in pairs(current) do if active then wasOn = wasOn + 1 end end
+    say(string.format("%s DEVELOPMENT phase=%s: switched on %d, switched off %d of %d towns (%d were on before)", ul.PREFIX, phase, on, off, #towns, wasOn))
   end
 end
 
 local function step(state : GameScriptState<UpgradeLogState>, now : number)
   local s = state:get()
   if s == nil or s.startMs == nil then
-    s = { startMs = now, phase = "", nextLogMs = now, dump = true, switched = {}, buildings = {} }
+    s = { startMs = now, phase = "", nextLogMs = now, dump = true, original = {}, buildings = {} }
     state:set(s)
   end
-  local mode = readMode()
-  local phase = ul.phase(mode, now - s.startMs, api.util.getDefaultYearDuration())
+  local phase = ul.phase(now - s.startMs, api.util.getDefaultYearDuration())
   local towns = listTowns()
 
-  if phase ~= s.phase then
+  local changed = phase ~= s.phase
+  if changed then
     -- The copy that gets here first marks the change and logs it; the others then see the same phase.
-    say(string.format("%s PHASE %s -> %s at %s (game day %.0f; mode %s: 0 automatic, 1 A only, 2 B only) build=%s commit=%s",
-      ul.PREFIX, s.phase == "" and "start" or s.phase, phase, dateOf(now), now / api.util.getDefaultDayDuration(), tostring(mode), ul.BUILD, COMMIT))
+    say(string.format("%s PHASE %s -> %s at %s (game day %.0f) build=%s commit=%s",
+      ul.PREFIX, s.phase == "" and "start" or s.phase, phase, dateOf(now), now / api.util.getDefaultDayDuration(), ul.BUILD, COMMIT))
     s.phase = phase
     s.dump = true
     s.nextLogMs = now
     state:set(s)
   end
 
-  applyPhase(s, towns, phase)
+  applyPhase(s, towns, phase, changed)
   if phase == "DONE" or now < s.nextLogMs then
     state:set(s)
     return

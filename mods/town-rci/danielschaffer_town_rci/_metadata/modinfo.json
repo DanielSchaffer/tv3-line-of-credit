@@ -5,7 +5,7 @@
             "role": "CREATOR"
         }
     ],
-    "description": "TEST BUILD (upgrade log), not for normal play. Shows residential, commercial and industrial demand bars under each town's label, and logs town buildings (TUPG lines) to answer how towns upgrade and where freight is delivered. Phase B switches town development off for a year; in automatic mode it is given back at the end. IMPORTANT: set the phase option to \"Phase A only\", and load and save the game once, BEFORE removing this mod, so no town is left with development off.",
+    "description": "TEST BUILD (upgrade log), not for normal play. Shows residential, commercial and industrial demand bars under each town's label, and logs town buildings (TUPG lines) to answer how towns upgrade and where freight is delivered. Use it on a copy of a save. It runs by itself: a game year with town development on (phase A), a year with it off (phase B), then each town is put back as it was. IMPORTANT: do not remove this mod before the log says -> DONE in a TUPG PHASE line, or towns may be left with development off.",
     "name": "Town RCI Display",
     "summary": "RCI demand bars on town labels",
     "tags": [
