@@ -26,6 +26,30 @@ local function say(text : string)
   print(PREFIX .. " " .. text)
 end
 
+local registeredLogged = false
+
+-- Is each construction known to the game, and in which menus is it listed? Tells "not loaded" from "loaded but not shown".
+local function logRegistration()
+  if registeredLogged then return end
+  registeredLogged = true
+  for _, name in ipairs({ "depot", "market" }) do
+    local fileName = MOD_ID .. "::/depot_test/" .. name .. ".con"
+    local id = api.res.constructionRep.find(fileName)
+    if id < 0 then
+      say(string.format("REGISTERED %s NO (%s not found)", name, fileName))
+    else
+      local desc = api.res.constructionRep.get(id)
+      local menus : {string} = {}
+      for _, c in ipairs(desc.menuCategory.categories) do
+        menus[#menus + 1] = string.format("%s/%s@%d", c.category, table.concat(c.filterCategories or {}, "+"), c.order)
+      end
+      say(string.format("REGISTERED %s yes menus=[%s] years=%s-%s isIndustry=%s placementTag=%s templates=%d",
+        name, table.concat(menus, ","), tostring(desc.availability.yearFrom), tostring(desc.availability.yearTo),
+        tostring(desc.isIndustry), tostring(desc.placementTag), #desc.constructionTemplates))
+    end
+  end
+end
+
 local subscribed = false
 
 local function gameTimeMs() : number
@@ -157,6 +181,7 @@ local function runStep(state : GameScriptState<DepotTestState>)
   local doSwitch = now >= s.nextSwitchMs
   if doSwitch then s.nextSwitchMs = now + SWITCH_DAYS * dayMs() end
   state:set(s)   -- claim the step before reading anything, so a second copy skips it
+  logRegistration()
 
   local cargoId = api.res.cargoTypeRep.find(CARGO_NAME)
   if cargoId < 0 then say("PROBLEM cargo type not found: " .. CARGO_NAME) return end

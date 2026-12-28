@@ -18,7 +18,10 @@ function data()
 		availability = {},
 		metadata = { appearanceYears = { 1900, }, },
 		order = 1900,
-		menuCategory = { categories = { { category = "industries", order = 1900 }, } },
+		menuCategory = { categories = {
+			{ category = "industries", order = 1900 },   -- only shown in sandbox mode and the map editor
+			{ category = "road_buildings", filterCategories = { "cargo" }, order = 6000 },   -- beside the truck stations
+		} },
 		placementTag = "depot",
 	}
 
