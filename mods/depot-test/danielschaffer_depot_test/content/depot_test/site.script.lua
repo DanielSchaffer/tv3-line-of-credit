@@ -1,40 +1,56 @@
--- Shared by the depot and the market: the base game's industry builder (industryutil) with a plain box and one
--- model of the game's own. No terminals: a station of the player's has to reach the building (test 1).
--- industryutil builds a station subconstruction from the terminal list even when it is empty, and the engine asserts
--- that a station has a terminal (create_proposal_data.cpp:872, seen in game); params.disableStation skips it.
+-- Shared by the depot and the market: the base game's industry builder (industryutil) with a plain box, one model of
+-- the game's own, a street connection and one cargo terminal, laid out the way the base industries do it
+-- (coal_mine.script.lua, forest.script.lua; read from files):
+--   * static.curves.street + street_cross_01/_02: a stub from the box edge to a cross street that joins the road
+--     network, so the building sits at a road like a base industry;
+--   * lanes.curves: the loop a truck drives inside the box, from the stub's entry lane to its exit lane;
+--   * lane_terminal_<name>: the bay (_01 and _02 meet at the stop point) with a siding off the loop, as a base
+--     industry's terminal, so lines can stop at the building itself.
 local industryutil = require "::/industries/industryutil.lua"
 
 local identity = { 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1 }
 
-local function makeData(model)
-	local h = 15
-	local points = {}
-	for _, z in ipairs({ 0, 20 }) do
-		for _, x in ipairs({ -h, h }) do
-			for _, y in ipairs({ -h, h }) do
-				points[#points + 1] = { x, y, z }
-			end
-		end
-	end
-	return {
-		static = { curves = { collider = { points } } },
-		level1 = { models = { [model] = { identity } } },
-	}
+local X, Y = 25, 30 -- half size of the box
+
+local function box(z)
+	return { { X, Y, z }, { X, -Y, z }, { -X, -Y, z }, { -X, Y, z } }
 end
 
-local function withoutStation(updateFn)
-	return function(captureParams, params)
-		local copy = {}
-		for k, v in pairs(params) do copy[k] = v end
-		copy.disableStation = true
-		return updateFn(captureParams, copy)
-	end
+local function makeData(model, terminal)
+	local collider = box(20)
+	for _, p in ipairs(box(-2)) do collider[#collider + 1] = p end
+
+	local data = {
+		lanes = { curves = {
+			-- in at x=2, along the box to the far end, back at x=-2 to the exit; the stub is at x=0
+			lane_01 = { { { 2, -Y, 0 }, { 2, -26, 0 }, { 2, -24, 0 }, { 2, -20, 0 } } },
+			lane_02 = { { { 2, -20, 0 }, { 2, -7, 0 }, { 2, 7, 0 }, { 2, 20, 0 } } },
+			lane_03 = { { { 2, 20, 0 }, { 2, 26, 0 }, { -2, 26, 0 }, { -2, 20, 0 } } },
+			lane_04 = { { { -2, 20, 0 }, { -2, 5, 0 }, { -2, -15, 0 }, { -2, -Y, 0 } } },
+		} },
+		static = { curves = {
+			collider = { collider },
+			ground_face = { box(0) },
+			street = { { { 0, -40, 0 }, { 0, -Y, 0 } } },
+			street_cross_01 = { { { 0, -40, 0 }, { 60, -40, 0 } } },
+			street_cross_02 = { { { 0, -40, 0 }, { -60, -40, 0 } } },
+		} },
+		level1 = { models = { [model] = { identity } } },
+	}
+	local name = "lane_terminal_" .. terminal
+	-- a siding off the loop at (2,-20), the stop at (15,0), back onto the loop at (2,20)
+	data[name] = { curves = {
+		[name .. "_01"] = { { { 2, -20, 0 }, { 2, -12, 0 }, { 15, -8, 0 }, { 15, 0, 0 } } },
+		[name .. "_02"] = { { { 15, 0, 0 }, { 15, 8, 0 }, { 2, 12, 0 }, { 2, 20, 0 } } },
+		[name .. "_person"] = { { { 17, -3, 0 }, { 17, -1, 0 }, { 17, 1, 0 }, { 17, 3, 0 } } },
+	} }
+	return data
 end
 
 function data()
 	return {
-		updateFn = withoutStation(industryutil.makeIndustryUpdateFn(makeData("::/assets/industries/tanks/tank_gasoline.mdl"))),
-		marketUpdateFn = withoutStation(industryutil.makeIndustryUpdateFn(makeData("::/assets/industries/msc/msc_barrack.mdl"))),
+		updateFn = industryutil.makeIndustryUpdateFn(makeData("::/assets/industries/tanks/tank_gasoline.mdl", "output")),
+		marketUpdateFn = industryutil.makeIndustryUpdateFn(makeData("::/assets/industries/msc/msc_barrack.mdl", "input")),
 		preProcessFn = industryutil.makeIndustryPreprocessFn(),
 		createTemplateFn = function() return {} end,
 	}
