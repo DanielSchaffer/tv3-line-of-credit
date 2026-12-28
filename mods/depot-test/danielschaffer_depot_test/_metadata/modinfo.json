@@ -1,0 +1,15 @@
+{
+    "authors": [
+        {
+            "name": "Daniel Schaffer",
+            "role": "CREATOR"
+        }
+    ],
+    "description": "Throwaway test build. Adds a depot (an industry that makes one test cargo), a market (accepts it) and a log of what the game does. Not for real games.",
+    "name": "Depot Test (throwaway)",
+    "summary": "Test only: depot, market, test cargo",
+    "tags": [
+        "Script Mod"
+    ],
+    "url": ""
+}
