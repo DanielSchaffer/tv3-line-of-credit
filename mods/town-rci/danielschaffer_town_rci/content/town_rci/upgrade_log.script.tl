@@ -17,7 +17,7 @@ local LOG_DAYS <const> = 7
 local STATION_RADIUS <const> = 1200
 local BAND_METRES <const> = 100
 local BANDS <const> = 8
-local COMMIT <const> = "unstamped"   -- the commit of the code, set by the stamp commit on top of it
+local COMMIT <const> = "4fc3060"   -- the commit of the code (this line is the only change in the stamp commit on top of it)
 
 local nextStepMs : number = 0
 local typeByConstruction : {string : integer} = {}   -- cache only: a construction's land use does not change
