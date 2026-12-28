@@ -314,3 +314,45 @@ test("wiring: a town builds less often next to an overcrowded stop than next to 
   ok(full < none, "full stop " .. full .. ", none " .. none)
   ok(full > 0.1, "not ruled out: " .. full)
 end)
+
+-- The wiring to the engine: building types arrive as 0/1/2 (PERSON_CAPACITY.type) and the steering works on 1/2/3, and the
+-- town's buildings are turned into sites. Homes, shops and industry stand apart, three segments each lie next to one of
+-- them, and only shops are short: every call must go to the segment whose nearest building is a shop.
+test("wiring: with only shops short, every call goes to the segment next to a shop", function()
+  local w = setup({ optionOn = true, towns = { [1] = false }, saved = { version = 1, usageMs = 1e9, towns = { [1] = entry({
+    lastMs = 0, lastLogMs = 1e9, landUse = { 5, 10, 5 }, initial = { 5, 10, 5 },
+  }) } } })
+  withStopApi(w)
+  local edges = { [201] = { x = 300, y = 0 }, [202] = { x = -300, y = 0 }, [203] = { x = 0, y = 300 } }
+  -- building id -> position and engine type (0 homes, 1 shops, 2 industry), each next to one segment
+  local buildings = { [301] = { x = 290, y = 0, type = 0 }, [302] = { x = -290, y = 0, type = 1 }, [303] = { x = 0, y = 290, type = 2 } }
+  w.positions = { [1] = { x = 0, y = 0 }, [301] = buildings[301], [302] = buildings[302], [303] = buildings[303] }
+  local COMP = _G.api.type.ComponentType
+  COMP.BASE_EDGE, COMP.BASE_EDGE_STREET, COMP.TRANSPORT_NETWORK, COMP.TOWN_BUILDING, COMP.PERSON_CAPACITY = "BE", "BES", "NET", "TB", "PC"
+  local realGet = _G.api.engine.getComponent
+  _G.api.engine.getComponent = function(e, kind)
+    if kind == "BE" then
+      local p = edges[e]
+      return { node0 = e, node1 = e, roadDevelopmentLocked = false, position0 = { x = p.x, y = p.y }, position1 = { x = p.x, y = p.y } }
+    end
+    if kind == "BES" then return {} end
+    if kind == "NET" then return { edges = {} } end
+    if kind == "TB" then return { personCapacity = e + 1000 } end
+    if kind == "PC" then return { type = buildings[e - 1000].type } end
+    return realGet(e, kind)
+  end
+  _G.api.engine.util.octree.findEntitiesInCircle = function(_, _, kind) if kind == "BE" then return { 201, 202, 203 } end return {} end
+  _G.api.engine.util.town.computeActualTownBuildingCapacityPerType = function() return { { 5 }, { 5 }, { 5 } } end
+  _G.api.res.getBaseConfig = function() return { economy = { townDevelopment = { townGrowthMinDistrictFraction = 0 } } } end
+  _G.api.engine.system.townBuildingSystem.getTown2BuildingMap = function() return { [1] = { 301, 302, 303 } } end
+  _G.api.type["enum"] = { TransportMode = { CAR = 1 } }
+  local at = {}
+  _G.api.cmd.makeTownDevelopAtCmd = function(p) return { kind = "develop", e = 1, x = p.x, y = p.y } end
+  local realSend = _G.api.cmd.sendCommand
+  _G.api.cmd.sendCommand = function(cmd) if cmd.kind == "develop" then at[#at + 1] = cmd else realSend(cmd) end end
+  math.randomseed(5)
+  for _ = 1, 100 do w.step() end
+  w.restore()
+  ok(#at >= 10, "it kept building: " .. #at)
+  for _, c in ipairs(at) do eq(c.x, -300, "the call went next to the shop") end
+end)
