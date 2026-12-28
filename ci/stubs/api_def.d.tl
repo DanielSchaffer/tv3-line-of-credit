@@ -30,6 +30,9 @@ global record EdgeId
 	index : integer
 end
 
+global type CargoTypeId = integer
+global type StockId = integer
+
 global record Engine
 	type Entity = integer
 
@@ -81,8 +84,32 @@ global record Engine
 			edges : {Edge}
 		end
 
+		record StockList
+			record Stock
+				type : integer
+				cargoType : CargoTypeId
+			end
+			record StockData
+				consumeFrequency : number
+			end
+			record Rule
+				input : {{integer}}
+				capacity : integer
+				consumptionFactor : number
+			end
+			record RuleData
+				applyHistory : {any}
+			end
+			stocks : {Stock}
+			stockDatas : {StockData}
+			rules : {Rule}
+			ruleDatas : {RuleData}
+			thrownAwayCargo : integer
+		end
+
 		record TownBuilding
 			town : Engine.Entity
+			stockList : Engine.Entity
 			personCapacity : Engine.Entity
 			parcels : {Engine.Entity}
 			level : integer
@@ -113,6 +140,8 @@ global record ApiTypeComponentType
 	BASE_EDGE : integer
 	BASE_EDGE_STREET : integer
 	TOWN_BUILDING : integer
+	STOCK_LIST : integer
+	INDUSTRY : integer
 	PERSON_CAPACITY : integer
 	SIM_CARGO : integer
 	SIM_PERSON : integer
@@ -131,11 +160,25 @@ global record ApiTypeDateFormat
 	SHORT : integer
 end
 
+global record ApiTypeLandUseType
+	RESIDENTIAL : integer
+	COMMERCIAL : integer
+	INDUSTRIAL : integer
+end
+
+global record ApiTypeStockListType
+	InputStock : integer
+	OutputStock : integer
+	StorageStock : integer
+end
+
 global record ApiTypeEnum
 	TransportMode : table
 	LineProblem : table
 	MoveMode : ApiTypeMoveMode
 	DateFormat : ApiTypeDateFormat
+	LandUseType : ApiTypeLandUseType
+	StockListType : ApiTypeStockListType
 end
 
 global record ApiTypeVec2f
@@ -155,6 +198,8 @@ global record ApiTownUtil
 	computeUnweightedTargetTownBuildingCapacityPerType : function(Engine.Entity) : {{integer}}
 	getTownLineUsage : function(Engine.Entity) : number
 	isNeighbourTown : function(Engine.Entity, Engine.Entity) : boolean
+	getTownDeliveriesStats : function(Engine.Entity, integer, boolean, boolean) : {Engine.Entity : {CargoTypeId : {integer, integer}}}
+	getTownStockCargo : function(Engine.Entity) : {CargoTypeId : {integer, integer}}
 end
 
 global record ApiOctree
@@ -197,9 +242,17 @@ end
 
 global record ApiUtilCargo
 	getCargoQualityDataAtStation : function(Engine.Entity, integer) : ApiUtilCargoData
+	getCargoQualityDataForStock : function(Engine.Entity, StockId, ?CargoTypeId) : ApiUtilCargoData
+end
+
+global record ApiUtilStock
+	getCargoDeliveredPerYear : function(Engine.Entity) : integer
+	getCargoTypeDeliveredPerYear : function(Engine.Entity, CargoTypeId) : integer
+	getCargoConsumedPerYear : function(Engine.Entity, CargoTypeId) : integer
 end
 
 global record ApiEngineUtil
+	stock : ApiUtilStock
 	vehicle : ApiUtilVehicle
 	station : ApiUtilStation
 	line : ApiUtilLine
@@ -213,6 +266,7 @@ end
 
 global record ApiTownBuildingSystem
 	getTown2BuildingMap : function() : {Engine.Entity : {Engine.Entity}}
+	getCargoSupplyAndLimit : function(Engine.Entity, ?integer) : {CargoTypeId : {number, number, integer}}
 end
 
 global record ApiStreetSystem
@@ -225,6 +279,7 @@ end
 
 global record ApiCatchmentAreaSystem
 	getStation2edgesMap : function() : {Engine.Entity : {{any}}}
+	getStationCatchables : function(Engine.Entity, boolean) : {Engine.Entity}
 end
 
 global record ApiLineSystem
@@ -237,7 +292,12 @@ global record ApiTransportVehicleSystem
 	getNoPathVehicles : function() : {Engine.Entity}
 end
 
+global record ApiSimEntityAtStockSystem
+	getStockCount : function(Engine.Entity, StockId) : integer
+end
+
 global record ApiEngineSystem
+	simEntityAtStockSystem : ApiSimEntityAtStockSystem
 	lineSystem : ApiLineSystem
 	transportVehicleSystem : ApiTransportVehicleSystem
 	catchmentAreaSystem : ApiCatchmentAreaSystem
@@ -271,6 +331,7 @@ end
 global record ApiUtil
 	formatDate : function(any, integer) : string
 	getDefaultDayDuration : function() : number
+	getDefaultYearDuration : function() : number
 end
 
 global record ApiResCargoCategory
@@ -282,6 +343,7 @@ global record ApiResEconomy
 end
 
 global record ApiResCargoType
+	name : string
 	category : string
 end
 
