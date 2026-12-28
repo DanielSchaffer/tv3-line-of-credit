@@ -26,17 +26,16 @@ Teal is a typed dialect of Lua. Facts are tagged **game** (tested in a running g
 From the repository root, with the game installed:
 
 ```bash
-tools/setup-tl.sh        # once: installs tl 0.24.1 into ./.luarocks (needs luarocks and Lua 5.1-5.4; tl does not run on 5.5)
+tools/setup.sh           # or `just setup`: installs Lua 5.2, just and tl 0.24.1 (see README, "Running the tests")
 tools/typecheck.sh       # type-checks every .tl file against the game's declarations
 ```
 
 - `tlconfig.lua` finds the game through `$TF3_DIR`, then the default Steam folders on macOS, Linux and Windows. It reads the declarations in place and copies nothing into the repository.
 - `tl` 0.24.1 type-checks the game's own `.tl` files and declarations without errors. tl 0.15.3 fails to parse the declarations (`balloon_util.d.tl`). **files**
 - `TL_STUBS=1 tools/typecheck.sh` checks against the small stand-ins in `ci/stubs/` (written for this repository) and needs no game. It checks syntax and the mods' own types only; it cannot catch a wrong engine function name, argument or return type. CI runs this mode.
-- If luarocks cannot find a Lua interpreter, set `LUA_DIR` (for example `LUA_DIR=/opt/homebrew/opt/lua@5.4 tools/setup-tl.sh`).
 
 ## Tests
 
-- Specs stay Lua. `tools/test.sh [lua5.2]` generates Lua from the `.tl` files into `.build/` (`tools/build-lua.sh`, `gen_target = "5.1"`, no compat53) and runs both mods' specs.
+- Specs stay Lua. `tools/test.sh` generates Lua from the `.tl` files into `.build/` (`tools/build-lua.sh`, `gen_target = "5.1"`, no compat53) and runs both mods' specs.
 - Modules load in the specs through `tools/game_require.lua`, which follows the game's resolution rules (extension required, file must exist in the mod, no dotted names, no base-game paths), so a load the game could not resolve fails in the tests.
 - The specs run the generated Lua, not the code the game compiles. They cannot show how the game's `tl` compiles a file or whether a type error stops it.
