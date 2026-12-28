@@ -6,9 +6,10 @@ local function shop(id, inCatchment, dist, values)
   return { id = id, listInfo = tostring(id), x = 0, y = 0, level = 1, capacity = 3, inCatchment = inCatchment, stationDist = dist, values = values }
 end
 
-test("delivery probe: keys follow CANDIDATES, each followed by its @list variant", function()
+test("delivery probe: keys are every candidate in order, each followed by its @list variant when read", function()
   local keys = probe.keys({ shop(1, true, 10, { stored = 0, events = 1, ["stored@list"] = 2 }) })
-  eq(table.concat(keys, ","), "events,stored,stored@list")
+  eq(table.concat(keys, ",", 1, 4), "events,stored,stored@list,consumeFreq")
+  eq(#keys, #probe.CANDIDATES + 1)
 end)
 
 test("delivery probe: tally counts non-zero and read shops, in and outside the catchments", function()
@@ -23,7 +24,8 @@ end)
 test("delivery probe: the result line names the non-zero candidates and the ones always zero", function()
   local line = probe.resultLine(7, { shop(1, true, 10, { events = 3, stored = 0 }), shop(2, false, 50, { events = 1, stored = 0 }) })
   ok(line:find("non%-zero: events%(2 shops%)"), line)
-  ok(line:find("always zero: stored$"), line)
+  ok(line:find("always zero: stored; "), line)
+  ok(line:find("never readable: consumeFreq "), line)
 end)
 
 test("delivery probe: the distance line bands shops by distance, the last band taking the rest", function()

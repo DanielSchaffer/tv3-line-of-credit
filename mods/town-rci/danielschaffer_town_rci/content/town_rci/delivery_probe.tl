@@ -12,7 +12,7 @@ M.CANDIDATES = {
   "qualityCount", "ruleApplies", "thrownAway",
 }
 
--- The keys present in any shop, candidates first in CANDIDATES order, each followed by its "@list" variant.
+-- Every candidate in CANDIDATES order (read or not), each followed by its "@list" variant when any shop has it.
 function M.keys(shops : {DeliveryProbeShop}) : {string}
   local seen : {string : boolean} = {}
   for _, s in ipairs(shops) do
@@ -20,7 +20,7 @@ function M.keys(shops : {DeliveryProbeShop}) : {string}
   end
   local out : {string} = {}
   for _, name in ipairs(M.CANDIDATES) do
-    if seen[name] then out[#out + 1] = name end
+    out[#out + 1] = name
     if seen[name .. "@list"] then out[#out + 1] = name .. "@list" end
   end
   return out
@@ -66,17 +66,23 @@ function M.tallyLines(town : integer, shops : {DeliveryProbeShop}) : {string}
   return lines
 end
 
--- One line: which keys were non-zero for any shop, and which stayed zero (or unread) for all of them.
+-- One line: which keys were non-zero for any shop, which were read but always zero, and which no shop could read.
 function M.resultLine(town : integer, shops : {DeliveryProbeShop}) : string
   local tallies = M.tally(shops)
-  local nonzero, zero = {}, {}
+  local nonzero, zero, unread = {}, {}, {}
   for _, key in ipairs(M.keys(shops)) do
     local t = tallies[key]
     local n = t.inNonZero + t.outNonZero
-    if n > 0 then nonzero[#nonzero + 1] = string.format("%s(%d shops)", key, n) else zero[#zero + 1] = key end
+    if n > 0 then
+      nonzero[#nonzero + 1] = string.format("%s(%d shops)", key, n)
+    elseif t.inRead + t.outRead > 0 then
+      zero[#zero + 1] = key
+    else
+      unread[#unread + 1] = key
+    end
   end
-  return string.format("%s RESULT town=%d non-zero: %s; always zero: %s", M.PREFIX, town,
-    #nonzero > 0 and table.concat(nonzero, " ") or "none", #zero > 0 and table.concat(zero, " ") or "none")
+  local function list(t : {string}) : string return #t > 0 and table.concat(t, " ") or "none" end
+  return string.format("%s RESULT town=%d non-zero: %s; always zero: %s; never readable: %s", M.PREFIX, town, list(nonzero), list(zero), list(unread))
 end
 
 -- For one key, shops by distance to the nearest station that catches shops of the town, in bands of `bandMetres`

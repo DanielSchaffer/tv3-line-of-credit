@@ -2,7 +2,7 @@
 
 Finds which reading, if any, shows cargo delivered to one shop. It logs every candidate from [`../api/cargo-industry-stocks.md`](../api/cargo-industry-stocks.md) ("Per-shop delivery readings") side by side, with the prefix `TDLV`.
 
-**Read only.** The script sends no command. `town_growth.gs.lua` is not in this build, so the growth control does not run, whatever its option says; its modules and specs stay. The bars on the town labels work as usual. Files: `delivery_probe.gs.lua`, `delivery_probe.script.tl` (engine) and `delivery_probe.tl` (pure, `delivery_probe_spec.lua`).
+**Read only.** The script sends no command. `town_growth.gs.lua` is not in this build, so the growth control does not run, whatever its option says; its modules and specs stay. The bars on the town labels work as usual. Files: `delivery_probe.gs.lua`, `delivery_probe.script.tl` (engine, run against a fake API by `delivery_probe_wiring_spec.lua`) and `delivery_probe.tl` (pure, `delivery_probe_spec.lua`).
 
 **What it does.**
 - At its first step it picks one town: the highest summed commercial supply (`getCargoSupplyAndLimit`) among towns with a station within 1500 m of the centre whose cargo catchment (`getStationCatchables(station, true)`) holds one of its shops, matched by the building or its `TOWN_BUILDING.stockList`.
@@ -32,7 +32,8 @@ Finds which reading, if any, shows cargo delivered to one shop. It logs every ca
 - `TDLV CANDIDATE town= key= nonzero: in catchment a/b (sum), outside c/d (sum)`: over every shop of the town.
 - `TDLV DISTANCE town= key=events|consumeFreq|stored`: the same counts in 100 m bands of `stationDist` (the last band is 500 m and farther).
 - `TDLV EVENTS since start: batches= items= toTownBuildings= toIndustries= toOther= noStockList=`, and `TDLV EVENTTOWN town= name= items=` for every town with deliveries to its buildings.
+- `TDLV READERRORS since load`: per candidate, how many reads threw. Each candidate is read on its own, so one that throws shows as `-` and the others still count.
 - `TDLV READ town= n shops read, n failed, in ms`; `TDLV ERROR ...` for a shop or reading that threw (at most three shop errors per reading).
-- At the last reading: `TDLV RESULT town= non-zero: <key>(<shops>) ...; always zero: ...`, then `TDLV DONE`.
+- At the last reading: `TDLV RESULT town= non-zero: <key>(<shops>) ...; always zero: ...; never readable: ...`, then `TDLV DONE`.
 
 **Not covered.** Whether `handleEvent` runs in more than one copy of the script, which would count each item more than once (compare `items` with the town's deliveries in `TOWNDELIVERIES`). Homes and industry buildings are not read.

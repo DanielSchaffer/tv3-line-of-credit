@@ -107,46 +107,65 @@ local function pickTown() : integer
   return -1
 end
 
--- Every stock-list candidate read from one entity, keys suffixed with `suffix`.
+-- Engine errors per candidate key since the script was loaded; logged with each reading. Cache only.
+local readErrors : {string : integer} = {}
+
+-- Every stock-list candidate read from one entity, keys suffixed with `suffix`. Each candidate is read on its own, so
+-- one that throws is left out (logged as `-`) and the others still count.
 local function readStock(e : Engine.Entity, suffix : string, values : {string : number})
   local stock = api.engine.util.stock
   local list = api.engine.getComponent(e, api.type.ComponentType.STOCK_LIST) as Engine.Component.StockList
   local input = api.type.enum.StockListType.InputStock
-  local stored, freq, quality, maxConsume = 0, 0.0, 0, 0.0
-  local cargos : {CargoTypeId : boolean} = {}
-  for i, s in ipairs(list.stocks) do
-    if s.type == input then
-      stored = stored + api.engine.system.simEntityAtStockSystem.getStockCount(e, (i - 1) as StockId)
-      freq = freq + list.stockDatas[i].consumeFrequency
-      quality = quality + api.engine.util.cargo.getCargoQualityDataForStock(e, (i - 1) as StockId).countTotal
-      cargos[s.cargoType] = true
+  local inputs : {integer} = {}          -- 1-based indices of the input stocks
+  local cargos : {CargoTypeId} = {}
+  for i, st in ipairs(list.stocks) do
+    if st.type == input then inputs[#inputs + 1] = i; cargos[#cargos + 1] = st.cargoType end
+  end
+  local function put(key : string, fn : function() : number)
+    local ok, v = pcall(fn)
+    if ok then
+      values[key .. suffix] = v as number
+    else
+      readErrors[key] = (readErrors[key] or 0) + 1
     end
   end
+  local function overInputs(fn : function(i : integer) : number) : function() : number
+    return function() : number
+      local sum = 0.0
+      for _, i in ipairs(inputs) do sum = sum + fn(i) end
+      return sum
+    end
+  end
+  local function overCargo(fn : function(c : CargoTypeId) : number) : function() : number
+    return function() : number
+      local sum = 0.0
+      for _, c in ipairs(cargos) do sum = sum + fn(c) end
+      return sum
+    end
+  end
+  local consumeFreq = overInputs(function(i : integer) : number return list.stockDatas[i].consumeFrequency end)
+  put("stored", overInputs(function(i : integer) : number return api.engine.system.simEntityAtStockSystem.getStockCount(e, (i - 1) as StockId) end))
+  put("consumeFreq", consumeFreq)
   -- The shop window's "Consumption Rating": consumeFrequency over the rules' capacity x factor x input amount.
-  for _, rule in ipairs(list.rules) do
-    local first = rule.input[1]
-    if first ~= nil then
-      for j, amount in ipairs(first) do
-        if amount > 0 and list.stocks[j].type == input then maxConsume = maxConsume + rule.capacity * rule.consumptionFactor * amount end
+  put("consumeRating", function() : number
+    local max = 0.0
+    for _, rule in ipairs(list.rules) do
+      for j, amount in ipairs(rule.input[1] or {}) do
+        if amount > 0 and list.stocks[j].type == input then max = max + rule.capacity * rule.consumptionFactor * amount end
       end
     end
-  end
-  local consumed, typeDelivered = 0, 0
-  for cargo, _ in pairs(cargos) do
-    consumed = consumed + stock.getCargoConsumedPerYear(e, cargo)
-    typeDelivered = typeDelivered + stock.getCargoTypeDeliveredPerYear(e, cargo)
-  end
-  local applies = 0
-  for _, rd in ipairs(list.ruleDatas) do applies = applies + #rd.applyHistory end
-  values["stored" .. suffix] = stored
-  values["consumeFreq" .. suffix] = freq
-  values["consumeRating" .. suffix] = maxConsume > 0 and freq / maxConsume or 0
-  values["consumedPerYear" .. suffix] = consumed
-  values["deliveredPerYear" .. suffix] = stock.getCargoDeliveredPerYear(e)
-  values["typeDeliveredPerYear" .. suffix] = typeDelivered
-  values["qualityCount" .. suffix] = quality
-  values["ruleApplies" .. suffix] = applies
-  values["thrownAway" .. suffix] = list.thrownAwayCargo
+    return max > 0 and consumeFreq() / max or 0
+  end)
+  put("consumedPerYear", overCargo(function(c : CargoTypeId) : number return stock.getCargoConsumedPerYear(e, c) end))
+  put("deliveredPerYear", function() : number return stock.getCargoDeliveredPerYear(e) end)
+  put("typeDeliveredPerYear", overCargo(function(c : CargoTypeId) : number return stock.getCargoTypeDeliveredPerYear(e, c) end))
+  put("qualityCount", overInputs(function(i : integer) : number return api.engine.util.cargo.getCargoQualityDataForStock(e, (i - 1) as StockId).countTotal end))
+  put("ruleApplies", function() : number
+    local n = 0
+    for _, rd in ipairs(list.ruleDatas) do n = n + #rd.applyHistory end
+    return n
+  end)
+  put("thrownAway", function() : number return list.thrownAwayCargo end)
 end
 
 local function distance(ax : number, ay : number, b : Engine.Entity) : integer
@@ -246,6 +265,11 @@ local function reading(s : DeliveryProbeState, now : number, final : boolean) : 
   for _, line in ipairs(probe.tallyLines(s.town, readings)) do say(line) end
   for _, key in ipairs({ "events", "consumeFreq", "stored" }) do say(probe.distanceLine(s.town, key, readings, BAND_METRES, BANDS)) end
   logEvents(s)
+  local errs : {string} = {}
+  for _, key in ipairs(probe.CANDIDATES) do
+    if readErrors[key] then errs[#errs + 1] = string.format("%s=%d", key, readErrors[key]) end
+  end
+  if #errs > 0 then say(string.format("%s READERRORS since load (candidate=reads that threw): %s", probe.PREFIX, table.concat(errs, " "))) end
   if final then say(probe.resultLine(s.town, readings)) end
   say(string.format("%s READ town=%d %d shops read, %d failed, in %.0f ms", probe.PREFIX, s.town, #readings, failed, (clock() - started) * 1000))
   return ""
