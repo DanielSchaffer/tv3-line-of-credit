@@ -67,6 +67,7 @@ global record TownControlConfig
 	NO_ROOM_FACTOR : number
 	OVERCROWD_DIVISOR : number
 	ROAD_BONUS : number
+	ROAD_SENSITIVITY_CAP : number
 	FREE_FLOW_RATIO : number
 	USAGE_SAMPLE_MS : number
 	USAGE_SKIP_MS : number
@@ -300,6 +301,7 @@ global record TownSiteScore
 	stopScore : function(share : number, room : number, noRoomFloor : number) : number
 	bestStop : function(x : number, y : number, stops : {TownStopRecord}, range : number, noRoomFloor : number) : number
 	roadValue : function(lowestRatio : number | nil, freeAt : number) : number
+	roadBonus : function(base : number, sensitivity : number, cap : number) : number
 	odds : function(closeness : number, stopScore : number, roadValue : number, stopBonus : number, roadBonus : number, overcrowdDivisor : number) : number
 	pick : function(weights : {number}, count : integer, rand : function() : number) : {integer}
 end

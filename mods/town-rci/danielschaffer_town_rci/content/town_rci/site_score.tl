@@ -37,6 +37,12 @@ function M.roadValue(lowestRatio : number | nil, freeAt : number) : number
   return math.max(0, math.min(1, lowestRatio / freeAt))
 end
 
+-- The road bonus for a town's Traffic Sensitivity setting (a multiplier: 0 for Off, 1 for Normal, 3 for Extreme): the base
+-- bonus times the setting, but never above `cap` times the base, so roads never outweigh stops and no site is ruled out.
+function M.roadBonus(base : number, sensitivity : number, cap : number) : number
+  return base * math.max(0, math.min(sensitivity, cap))
+end
+
 -- A positive stop score adds `stopBonus` x score to the bonuses. A negative one divides the whole odds, roads included, by
 -- up to `overcrowdDivisor` (at -1), evenly in between.
 function M.odds(closeness : number, stopScore : number, roadValue : number, stopBonus : number, roadBonus : number, overcrowdDivisor : number) : number

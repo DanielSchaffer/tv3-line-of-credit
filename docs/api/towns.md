@@ -64,6 +64,14 @@ All **files** (the `town.gs` script `towns.script.tl`, `town_growth_metadata.tl`
 - A construction can give its closest town a bonus through `metadata.town_growth = { xpIncrease, trafficRatingIncrease, reputationRecoveryBoost }`. The town script sums them over the constructions that carry the metadata and refreshes the sums every 20 updates (`towns.script.tl`, `UpdateIntervalCheckConstructionBoni`).
 - The base `TownUtil.getTownCapacityUsages` wraps the `getTownCapacityUsage` call (table above) per land use as `residential`, `commercial`, `industrial`.
 
+## Player settings for impact on towns
+
+Evidence tags as above. All **files** (`base/mod.json`, `base/difficulty_util.tl`, `game_mechanics/towns/town_util.tl`, and the declarations in `base/tealdef/game_mechanics/towns/town_util.d.tl`); nothing here was run in a game.
+
+- Noise, Pollution, Traffic, Happiness and Delivery Sensitivity each have seven steps, Off, Very Low, Low, Normal, High, Very High, Extreme, which act as multipliers. Off is 0, which the game treats as no penalty. Traffic: 0, 0.5, 0.75, 1, 1.5, 2, 3. Noise: 0, 1/4, 1/2, 1, 1.4, 1.8, 3.5. Pollution: 0, 1/4, 1/2, 1, 1.7, 3, 5.
+- A town can override the map-wide choice. `town_util.getRatingSensitivity(townState, ratingName)` gives the value in effect for that town (`townState` from `town_util.externalGetTownState(town)`; `ratingName` a `TownRatingKey`: `"urban_care"`, `"traffic_congestion"`, `"people_happiness"`, `"cargo_delivery"`, `"noise"`, `"pollution"`). That it returns the multiplier above, and that a running save keeps the settings, is inferred, not seen.
+- The separate Traffic Congestion slider (0 to 200 %) appears to do nothing at present.
+
 ## Town growth, experience and development commands
 
 Evidence tags as above. The base script is `game_mechanics/towns/town_growth.script.tl` (game script `town_cargo.gs`), read from the installed `game_mechanics.zip`.

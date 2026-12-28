@@ -39,6 +39,9 @@ local M : TownControlConfig = {
   -- an empty street reads about 0.67 (measured in play). The bonus is smaller than STOP_BONUS.
   ROAD_BONUS = 1,
   FREE_FLOW_RATIO = 0.67,
+  -- The Traffic Sensitivity setting (a multiplier, 0 Off to 3 Extreme, 1 Normal) scales ROAD_BONUS for the town, but at
+  -- most to ROAD_SENSITIVITY_CAP times, so the road bonus stays below STOP_BONUS.
+  ROAD_SENSITIVITY_CAP = 1.5,
 
   -- Stop usage: one sample of every counted stop each USAGE_SAMPLE_MS of play time (by one copy of the script; at most
   -- USAGE_READS_PER_SAMPLE stops per sample, the longest unread first), nothing in the first USAGE_SKIP_MS after a load.

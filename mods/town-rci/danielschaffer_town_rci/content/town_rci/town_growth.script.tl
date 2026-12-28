@@ -336,13 +336,14 @@ local lastChooseMs : number = 0
 local pendingSites : {Engine.Entity : {PendingSite}} = {}
 
 -- Which of the candidate segments to build on: `wanted` of them, drawn by odds (site_score.tl): closeness to the town
--- centre, raised by the best counted stop nearby (lowered when it is overcrowded) and by free-flowing roads. Every segment keeps some chance.
+-- centre, raised by the best counted stop nearby (lowered when it is overcrowded) and by free-flowing roads (scaled by the town's Traffic Sensitivity). Every segment keeps some chance.
 local function chooseSites(s : TownControlState, e : Engine.Entity, candidates : {integer}, wanted : integer) : {integer}
   local started = clock()
   local centre = entity_util.getPosition(e)
   local stops : {TownStopRecord} = {}
   local stopIds : {integer} = {}
   for id, rec in pairs(s.stops) do stops[#stops + 1] = rec; stopIds[#stops] = id end
+  local roadBonus = score.roadBonus(config.ROAD_BONUS, town_util.getRatingSensitivity(town_util.externalGetTownState(e), "traffic_congestion"), config.ROAD_SENSITIVITY_CAP)
   local weights : {number} = {}
   local total : number = 0
   lastSites = {}
@@ -352,7 +353,7 @@ local function chooseSites(s : TownControlState, e : Engine.Entity, candidates :
     local stopScore = score.bestStop(at.x, at.y, stops, config.STOP_RANGE_METRES, config.NO_ROOM_FACTOR)
     local low, fast, mean = reader.roadLanes(id as Engine.Entity)
     local roadValue = score.roadValue(low, config.FREE_FLOW_RATIO)
-    weights[i] = score.odds(score.closeness(distance, config.CLOSENESS_HALF_METRES), stopScore, roadValue, config.STOP_BONUS, config.ROAD_BONUS, config.OVERCROWD_DIVISOR)
+    weights[i] = score.odds(score.closeness(distance, config.CLOSENESS_HALF_METRES), stopScore, roadValue, config.STOP_BONUS, roadBonus, config.OVERCROWD_DIVISOR)
     total = total + weights[i]
     -- The best stop in range, as bestStop chose it, for the log.
     local bestId, bestShare : integer, number = 0, -1

@@ -57,6 +57,18 @@ test("score: road value is the lowest ratio over the free-flow ratio, from 0 to 
   eq(score.roadValue(0.9, 0.67), 1)
 end)
 
+test("score: the Traffic Sensitivity scales the road bonus, Off removes it, and the scale is capped", function()
+  local cap = config.ROAD_SENSITIVITY_CAP
+  eq(score.roadBonus(1, 0, cap), 0, "Off: roads make no difference")
+  near(score.roadBonus(1, 0.5, cap), 0.5)
+  eq(score.roadBonus(1, 1, cap), 1, "Normal is as before")
+  eq(score.roadBonus(1, 3, cap), cap, "Extreme is capped")
+  ok(score.roadBonus(1, 3, cap) < config.STOP_BONUS, "roads stay below stops")
+  local c = score.closeness(300, 300)
+  eq(score.odds(c, 0, 1, config.STOP_BONUS, score.roadBonus(1, 0, cap), config.OVERCROWD_DIVISOR), c, "Off: a free road adds nothing")
+  ok(score.odds(c, 0, 0, config.STOP_BONUS, score.roadBonus(1, 3, cap), config.OVERCROWD_DIVISOR) > 0, "no site is ruled out")
+end)
+
 test("score: stops and free roads only raise the odds, and the stop bonus is the bigger", function()
   local c = score.closeness(300, 300)
   local base = score.odds(c, 0, 0, config.STOP_BONUS, config.ROAD_BONUS, config.OVERCROWD_DIVISOR)
@@ -205,6 +217,7 @@ local function fake(world)
     engine = {
       entityExists = function(id) return world.stops[id] ~= nil or world.lines[id] ~= nil end,
       getComponent = function(e, kind)
+        if kind == "STATION" then return world.stops[e] and not world.stops[e].noStation and {} or nil end
         if kind == "LINE" then
           local l = world.lines[e]
           return { stops = (function() local t = {}; for i = 1, l.stops do t[i] = i end; return t end)(), vehicleInfo = { transportModes = l.modes } }
@@ -337,6 +350,30 @@ test("reader: the best room among a stop's lines counts, and a stop that is gone
   reader.sample(s, 20000, { 1 }, { 1 })
   restore()
   eq(s.stops[11], nil); ok(s.stops[10])
+end)
+
+test("reader: a stop that exists but has lost its station component is dropped and never asked for its usage", function()
+  local w = newWorld()
+  w.stops[10] = { x = 0, y = 0, lines = { 100 }, overflow = 0, capacity = 100 }
+  w.stops[11] = { x = 0, y = 0, lines = { 100 }, overflow = 0, capacity = 100 }
+  w.lines[100] = { modes = BUS, stops = 2, vehicles = { 901 }, used = 0, capacity = 10 }
+  w.found = { 10, 11 }
+  local reader, restore = fake(w)
+  local s = state()
+  reader.sample(s, 0, { 1 }, { 1 })
+  w.stops[11].noStation = true
+  w.found = {}   -- the search only finds stops that have the component
+  local usageCalls = 0
+  local real = _G.api.engine.util.station.calculateStationUsage
+  _G.api.engine.util.station.calculateStationUsage = function(id)
+    usageCalls = usageCalls + 1
+    if w.stops[id].noStation then error("assertion: missing component") end
+    return real(id)
+  end
+  reader.sample(s, 600000, { 1 }, { 1 })
+  restore()
+  eq(s.stops[11], nil); ok(s.stops[10])
+  ok(usageCalls >= 1)
 end)
 
 test("reader: stops are searched around the controlled towns in turn", function()
