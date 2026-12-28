@@ -17,6 +17,10 @@ local LOG_STEPS <const> = 5          -- the OUTPUT, SITE and NEEDS lines are wri
 -- The state is shared by all copies of the script module (docs/api/game-script-lifecycle.md), so it also says which copy
 -- is due: whoever finds the time reached sets the next time first, and the others skip.
 local record DepotTestState
+  record Feed
+    had : integer
+    want : integer
+  end
   nextStepMs : number
   steps : integer                       -- steps run, for LOG_STEPS
   needs : {string : string}
@@ -26,6 +30,7 @@ local record DepotTestState
   depots : {string : DepotRule.Depot}   -- delivery counts per depot entity
   nextDepotMs : number
   owned : {string : string}
+  feeds : {string : DepotTestState.Feed}  -- trigger changes sent, to read their result on the next step
 end
 
 local function say(text : string)
@@ -106,25 +111,13 @@ local function stockIndex(stockList : Engine.Component.StockList, cargoId : inte
   return nil
 end
 
--- A trigger stock to set: sent after the loop over the industries, because sendCommand with a callback is refused inside
--- forEachEntityWithComponent ("Callbacks are currently disallowed").
-local record Feed
-  entity : Engine.Entity
-  index : integer
-  had : integer
-  want : integer
-end
-
--- Sets the depot's trigger stock to `want` (0 or 1) with the debug command the debug panel uses, and logs whether the game
--- took it. This is the one thing known only from files: that the command works in a normal game.
-local function sendFeed(f : Feed)
-  local e = f.entity
-  say(string.format("FEED depot e=%d trigger stock %d: %d -> %d, sending", e, f.index, f.had, f.want))
-  local cmd = api.cmd.debug.makeStockSetCargoAmountCmd(e, f.index, f.want, TRIGGER_NAME)
-  api.cmd.sendCommand(cmd, function(_data : StockSetCargoAmountCommandDataDEBUG, success : boolean, _entities : {{Engine.Entity, Engine.Revision}})
-    say(string.format("FEED depot e=%d command done success=%s trigger now=%s", e, tostring(success),
-      tostring(api.engine.system.simEntityAtStockSystem.getStockCount(e, f.index))))
-  end)
+-- Sets the depot's trigger stock to `want` (0 or 1) with the debug command the debug panel uses. No callback: the game refuses
+-- callbacks in this script context ("Callbacks are currently disallowed", docs/api/game-script-lifecycle.md), so the result
+-- is read from the stock on the next step (FEED ... result). That the command works in a normal game is still only known from files.
+local function sendFeed(s : DepotTestState, e : Engine.Entity, index : integer, had : integer, want : integer)
+  say(string.format("FEED depot e=%d trigger stock %d: %d -> %d, sending", e, index, had, want))
+  api.cmd.sendCommand(api.cmd.debug.makeStockSetCargoAmountCmd(e, index, want, TRIGGER_NAME))
+  s.feeds[tostring(e)] = { had = had, want = want }
 end
 
 -- Where the markets are and what they hold (the depots are in the OUTPUT lines).
@@ -163,7 +156,6 @@ end
 -- stock its rule consumes (1 while the window shows a delivery, else 0). Depots in the state that no longer exist are
 -- left there.
 local function stepDepots(s : DepotTestState, cargoId : integer, triggerId : integer, now : number, logIt : boolean)
-  local feeds : {Feed} = {}
   api.engine.forEachEntityWithComponent(function(e : Engine.Entity)
     local stockList = api.engine.getComponent(e, api.type.ComponentType.STOCK_LIST) as Engine.Component.StockList
     if not (stockList and kindOf(stockList, cargoId) == "depot") then return end
@@ -184,7 +176,13 @@ local function stepDepots(s : DepotTestState, cargoId : integer, triggerId : int
     if not trigIndex then return end   -- a depot built before the trigger stock: rebuild it
     local trigger = api.engine.system.simEntityAtStockSystem.getStockCount(e, trigIndex)
     local wantTrigger = rule.triggerWanted(sum)
-    if trigger ~= wantTrigger then feeds[#feeds + 1] = { entity = e, index = trigIndex, had = trigger, want = wantTrigger } end
+    local sent = s.feeds[key]
+    if sent then
+      say(string.format("FEED depot e=%d result: was %d, wanted %d, now %d%s", e, sent.had, sent.want, trigger,
+        trigger == sent.want and " (took)" or " (the rule may have used it, or the command did nothing)"))
+      s.feeds[key] = nil
+    end
+    if trigger ~= wantTrigger then sendFeed(s, e, trigIndex, trigger, wantTrigger) end
     if math.abs(value - before) > 0.001 then
       local modifiers = api.type.StockList.Modifiers.new()
       modifiers.productivity = value
@@ -204,7 +202,6 @@ local function stepDepots(s : DepotTestState, cargoId : integer, triggerId : int
       api.engine.system.simEntityAtStockSystem.getStockCount(e, outIndex), api.engine.util.stock.getCargoProducedPerYear(e, cargoId),
       table.concat(produced, ";")))
   end, api.type.ComponentType.INDUSTRY)
-  for _, f in ipairs(feeds) do sendFeed(f) end
 end
 
 -- The level the base town script keeps for a town (same lookup as town-rci's town_growth.script.tl).
@@ -278,9 +275,10 @@ local function runStep(state : GameScriptState<DepotTestState>)
   local s = state:get()
   local now = gameTimeMs()
   if s == nil or s.needs == nil then
-    s = { nextStepMs = 0, steps = 0, needs = {}, lastEvent = "", ticketLines = 0, depotPositions = {}, nextDepotMs = 0, owned = {}, depots = {} }
+    s = { nextStepMs = 0, steps = 0, needs = {}, lastEvent = "", ticketLines = 0, depotPositions = {}, nextDepotMs = 0, owned = {}, depots = {}, feeds = {} }
     say("START mod " .. MOD_ID)
   end
+  s.feeds = s.feeds or {}
   if s.depots == nil then   -- state from the build before the rule: positions in the old shape, no counts
     s.depots = {}
     s.depotPositions = {}

@@ -80,6 +80,10 @@ api.engine.getComponent(entity, api.type.ComponentType.GAME_SCRIPT)
 
 `town_growth.gs.lua` (town-rci) sets `updateScript` and `handleEventScript` like the base `town_cargo.gs.lua`, and calls `state:subscribeToEvent(name)` for `OnCalcTicketPrice`, `OnToArriveAtDestination` and `addExperiencePercentage` from `update`. That a mod's game script resource in `content/` is found and updated every step: **game** (the growth experiment's `growth_test.gs.lua` logged each cycle). That its `handleEvent` receives those events by name, and whether subscribing from `update` is enough, is **LIVE**; the summary line's `xp=` shows it, because experience only rises when events arrive.
 
-## Callbacks inside entity loops
+## Command callbacks
 
-`api.cmd.sendCommand(cmd, callback)` called from inside the function given to `api.engine.forEachEntityWithComponent` throws "Callbacks are currently disallowed" (scope `forEachEntityWithComponent`); the exception ends the whole step. **game** (depot-test, 2026-12-28). `sendCommand` without a callback inside such a loop worked in the same mod (productivity and owner commands). Collect what to send in the loop and send it, with callbacks, after the loop returns.
+`api.cmd.sendCommand(cmd, callback)` called from the game script's `update` throws "Callbacks are currently disallowed". **game** (depot-test, 2026-12-28), seen twice: inside the function given to `forEachEntityWithComponent` (error scope `forEachEntityWithComponent`), and again after the loop, still in `update`. Being outside the entity loop is not enough.
+
+- `sendCommand` without a callback worked in `update`, inside and outside such a loop (productivity and owner commands in depot-test). **game**
+- Where callbacks are allowed is only **files**: the base game scripts send commands with a callback from `handleEvent` (`finance/loan.script.tl`) and from `postUpdate` (`industries/industries.script.tl`, `upgradeIndustryAppearance`, fed by what `update` returns), never from `update` itself. Not tried in a mod.
+- Without a callback, read the result on a later step from the entity's state.
