@@ -36,7 +36,6 @@ function data()
 			output = { },
 			capacity = 20,
 		} },
-		industrialCapacity = 20,
 	}
 
 	local terminalConfig = { terminals = { }, }

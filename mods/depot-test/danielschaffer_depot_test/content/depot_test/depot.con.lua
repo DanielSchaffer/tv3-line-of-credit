@@ -44,7 +44,6 @@ function data()
 			capacity = 800,             -- the wait shrinks as capacity grows: 796 / 800 days at productivity 1 (depot_rule.tl,
 			                            -- WAIT_DAYS_AT_CAPACITY_1)
 		} },
-		industrialCapacity = 20,
 	}
 
 	local terminalConfig = { terminals = { }, }

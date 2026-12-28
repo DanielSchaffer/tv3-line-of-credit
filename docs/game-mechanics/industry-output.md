@@ -15,3 +15,12 @@ How an industry's stock-list rule runs. Tags as in [README.md](README.md): **gam
 - `rules[].input` is a list of alternatives, each a list of amounts per input stock (steel mill: `{ { 6, 6 } }` for iron ore and coal, the input stocks listed first; the market of the test mod: `{ { 8 } }`). With no input stock the rule is `{ { } }` and always runs. **files**
 - That a rule with an empty input stock makes no batch and so starts no wait is **inferred** from how every base industry stops without input. That it does not freeze the rule afterwards is what the test depot's `DEPOTTEST FEED` and `OUTPUT` lines show (not yet tested in game).
 - The construction param `inputEnabled` (Off) replaces the rule's input with `{ { } }` when the construction is built (`industryutil.lua`), so an industry's rule can change only by rebuilding it. **files**
+
+## Workers (`personCapacity`)
+
+- `industryutil` gives an industry a `PERSON_CAPACITY` component of type INDUSTRIAL only when `stockListConfig.industrialCapacity` (or the param) is set; without it the entity has none. **files**
+- Everything in the base game that reads it checks for it first: the industry window (`personCapacity and capacity > 0` decides whether the workplaces row and the worker boost are shown), the industry statistics, `industry_util` (boost fraction), `isPersonCapacityBoosted`, and the "Transport Workers" subsidy (`deliver_workers.script.tl` lists only industries that have `PERSON_CAPACITY`). **files**
+- The base workers script (`industries/industry_workers.script.tl`) only touches industries that have `PERSON_CAPACITY` (it drops others from its state) and sets productivity to 1 or to the boost (above 1) from the number of visitors. An industry without workers is never boosted and the script never sets its productivity. **files**
+- Industry production itself (stocks, rules, productivity) does not read `PERSON_CAPACITY`. **files** (no read in the industry scripts; the stock list is the engine's).
+- A construction's `personCapacity` is set when it is built, so an existing building keeps its workers until it is rebuilt. **inferred**
+- The test depot and market have no workers (`industrialCapacity` removed); that nothing breaks without them is **files** only, not yet seen in game.

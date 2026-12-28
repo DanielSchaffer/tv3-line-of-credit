@@ -1,6 +1,6 @@
 # Cargo types, vehicles, warehouses, industries and stocks
 
-What the shipped files show about adding cargo and about stock-based constructions. Tags: **files** (read from `base/content/*.zip`, `api/tealdef/`) **inferred**, or **game** (run in game; each says so). Town-side behaviour is in [../game-mechanics/cargo.md](../game-mechanics/cargo.md).
+What the shipped files show about adding cargo and about stock-based constructions. Tags: **files** (read from `base/content/*.zip`, `api/tealdef/`), **inferred**, or **game** (run in game; each says so). Town-side behaviour is in [../game-mechanics/cargo.md](../game-mechanics/cargo.md).
 
 ## Cargo types
 
@@ -27,6 +27,7 @@ What the shipped files show about adding cargo and about stock-based constructio
 - `makeStockListDiscardCargoCmd(stockList, stockIds, remainingTimeToDelivery)` is what the warehouse window's discard button sends (`remainingTimeToDelivery` 1.0, all of the stock's cargo); it takes stock ids, no amount, so it cannot remove part of a stock. That it works on an industry's output stock is **unknown**; the files only use it for warehouses. **files**
 - `makeStockListSetModifiersCmd` sets `productivity` (the only modifier). The wait before the next batch is fixed when a batch is made ([../game-mechanics/industry-output.md](../game-mechanics/industry-output.md)), so productivity 0 freezes a rule for good.
 - Stocks: a rule's `input` amounts are listed per input stock; list input stocks before output stocks as the base industries do. `StockList` also has `thrownAwayCargo`, `rules[].booster`, `consumptionFactor`, `priority` (no use found for a depot). **files**
+- Workers: omit `industrialCapacity` (and `commercialCapacity`) and the industry has no `PERSON_CAPACITY`; see [../game-mechanics/industry-output.md](../game-mechanics/industry-output.md). **files**
 - Reading a stock: `getStockCount(stockList, stockId)` and `getStockCountForCargoType(stockList, stockId, cargoType)` (declared on `SimEntityAtStockSystem` in `engine/system.d.tl`); yearly flows via `api.engine.util.stock.getCargoDeliveredPerYear`, `getCargoProducedPerYear`, `getCargoConsumedPerYear` per cargo type. **files**
 - Industry level development is automatic by default (productivity and level follow how well the stocks are served) and is the engine's. Industries in the base game are spawned by `industries.script.tl` through `makeIndustrySpawnCmd(placementTags)`. Whether a player can place a construction that has `isIndustry` from the build menu in a normal game is **unclear**: the field only appears in the declarations and the build-menu code.
 
