@@ -30,7 +30,7 @@ global record DepotRule
 	STEP_DAYS : integer
 	WINDOW_STEPS : integer
 	WINDOW_DAYS : integer
-	DAYS_PER_CAPACITY : number
+	WAIT_DAYS_AT_CAPACITY_1 : number
 	MAX_WAIT_DAYS : number
 
 	newDepot : function() : Depot

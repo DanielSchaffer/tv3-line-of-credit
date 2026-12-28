@@ -13,10 +13,13 @@ M.TWO_INPUT_BONUS = 0.25      -- extra output when two or more input groups were
 M.STEP_DAYS = 1               -- how often the counts are closed and productivity set
 M.WINDOW_STEPS = 60           -- steps the deliveries are averaged over
 M.WINDOW_DAYS = M.STEP_DAYS * M.WINDOW_STEPS   -- 60 days
--- The engine waits capacity * DAYS_PER_CAPACITY / productivity days between two batches of a rule, and fixes that wait
--- when a batch is made, from the productivity at that moment (later changes don't shorten it; at productivity 0 it is
--- endless). Seen in game (depot-output run): capacity 20 at productivity 1 waited 159200 ms, at 4000 ms a day.
-M.DAYS_PER_CAPACITY = 159200 / 20 / 4000
+-- The engine waits WAIT_DAYS_AT_CAPACITY_1 / (capacity * productivity) days between two batches of a rule, whatever
+-- the batch size, and fixes that wait when a batch is made, from the productivity at that moment (later changes don't
+-- shorten it; at productivity 0 it is endless, 2147483647 ms). The first batch is made when the depot is built, at
+-- productivity 1. Seen in game, at 4000 ms a day: capacity 20 (16-item batch) waited 159200 ms at productivity 1,
+-- capacity 1 (1-item batch) 3184007 ms; some depots wait up to 10 % less, by a factor of their own that stays the same
+-- for every batch (143675 and then 574702 ms at productivity 0.25 for one depot, 2946879 ms for another).
+M.WAIT_DAYS_AT_CAPACITY_1 = 3184000 / 4000   -- 796 days
 -- The longest wait between batches: productivity never goes below what gives it, so a depot reacts to new deliveries
 -- within a step plus this, and an idle depot makes one batch per MAX_WAIT_DAYS.
 M.MAX_WAIT_DAYS = 9
@@ -83,15 +86,15 @@ end
 
 -- Days the engine waits between two batches of a rule with this capacity at this productivity.
 function M.waitDays(productivity : number, capacity : integer) : number
-  return capacity * M.DAYS_PER_CAPACITY / productivity
+  return M.WAIT_DAYS_AT_CAPACITY_1 / (capacity * productivity)
 end
 
--- The productivity that makes the depot's rule (`batch` items per batch, `capacity` its duration) produce output()
+-- The productivity that makes the depot's rule (`batch` items per batch, `capacity` from its rule) produce output()
 -- per WINDOW_DAYS, but at least the one whose wait is MAX_WAIT_DAYS.
 function M.productivity(totals : {string : integer}, batch : integer, capacity : integer) : number
   local perDay = M.output(totals) / M.WINDOW_DAYS
-  local wanted = perDay * capacity * M.DAYS_PER_CAPACITY / batch
-  return math.max(wanted, capacity * M.DAYS_PER_CAPACITY / M.MAX_WAIT_DAYS)
+  local wanted = perDay * M.WAIT_DAYS_AT_CAPACITY_1 / (batch * capacity)
+  return math.max(wanted, M.WAIT_DAYS_AT_CAPACITY_1 / (capacity * M.MAX_WAIT_DAYS))
 end
 
 -- The nearest site within `radius` of (x, y): its entity and distance, or nil.

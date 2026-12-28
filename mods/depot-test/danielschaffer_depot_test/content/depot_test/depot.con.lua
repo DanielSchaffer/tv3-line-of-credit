@@ -34,7 +34,8 @@ function data()
 		rules = { {
 			input = { { } },
 			output = { [CARGO] = 1 },   -- one item per batch, so a batch is small and the wait between batches short
-			capacity = 1,               -- the wait: about 2 days at productivity 1 (depot_rule.tl, DAYS_PER_CAPACITY)
+			capacity = 800,             -- the wait shrinks as capacity grows: 796 / 800 days at productivity 1, so the batch made
+			                            -- at build is followed by another within a day (depot_rule.tl, WAIT_DAYS_AT_CAPACITY_1)
 		} },
 		industrialCapacity = 20,
 	}

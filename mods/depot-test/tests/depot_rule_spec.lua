@@ -48,31 +48,60 @@ test("depot_rule: two different inputs add the bonus; bricks and cement are one 
   eq(groups, 3)
 end)
 
-test("depot_rule: the wait between batches is capacity * DAYS_PER_CAPACITY / productivity", function()
-  near(rule.DAYS_PER_CAPACITY, 1.99, "159200 ms for capacity 20 at 4000 ms a day")
-  near(rule.waitDays(1, 20), 39.8, "the old depot's 16 items every 40 days")
-  near(rule.waitDays(0.5, 1), 3.98)
+-- Every lastInterval in the DEPOTTEST OUTPUT lines of the two runs (4000 ms a day), with the rule's capacity and the
+-- productivity in effect when the batch was made. 06af2cc: capacity 20, 16-item batch; 31cb10b: capacity 1, 1-item batch.
+local DAY_MS = 4000
+local MEASURED = {
+  { run = "06af2cc", depot = 235238, capacity = 20, productivity = 1, ms = 159200, note = "batch at build" },
+  { run = "06af2cc", depot = 86983, capacity = 20, productivity = 1, ms = 143675, note = "batch at build" },
+  { run = "06af2cc", depot = 86983, capacity = 20, productivity = 0.25, ms = 574702, note = "second batch, day 22316" },
+  { run = "31cb10b", depot = 248217, capacity = 1, productivity = 1, ms = 3184007, note = "batch at build" },
+  { run = "31cb10b", depot = 107375, capacity = 1, productivity = 1, ms = 2946879, note = "batch at build" },
+}
+
+test("depot_rule: the wait is WAIT_DAYS_AT_CAPACITY_1 / (capacity * productivity), as measured in both runs", function()
+  near(rule.WAIT_DAYS_AT_CAPACITY_1, 796, "3184000 ms at 4000 ms a day")
+  local factor = {}
+  for _, m in ipairs(MEASURED) do
+    local predicted = rule.waitDays(m.productivity, m.capacity) * DAY_MS
+    local f = predicted / m.ms   -- the depot's own factor: 1 to 1.11 seen
+    local label = string.format("%s depot %d %s: predicted %.0f, measured %d", m.run, m.depot, m.note, predicted, m.ms)
+    ok(f >= 0.999 and f <= 1.11, label)
+    if factor[m.depot] then
+      ok(math.abs(f - factor[m.depot]) / f < 1e-4, label .. ": same factor as the depot's first batch, " .. factor[m.depot])
+    end
+    factor[m.depot] = factor[m.depot] or f
+  end
+  ok(factor[86983] > 1.1, "depot 86983 waited 1/1.108 of the formula, at both batches")
+  eq(rule.waitDays(0, 1), math.huge, "productivity 0 at a batch: endless (2147483647 ms seen)")
+end)
+
+test("depot_rule: the depot's rule waits under a day after the batch made at build", function()
+  ok(rule.waitDays(1, 800) < 1, "capacity 800 at the default productivity 1")
+  near(rule.waitDays(1, 1), 796, "31cb10b's capacity 1: the 796-day first wait")
 end)
 
 test("depot_rule: productivity makes the window's output over WINDOW_DAYS with the depot's batch and capacity", function()
   -- 71 bricks in 60 days (seen in game): 35.5 items, one item every 60 / 35.5 days
-  local p = rule.productivity({ [BRICKS] = 71 }, 1, 1)
-  near(p, 35.5 / 60 * 1.99)
-  near(rule.waitDays(p, 1), 60 / 35.5, "batch of 1: the wait is the time per item")
-  -- the same rate with 2 items a batch and capacity 4 needs twice the productivity
-  near(rule.productivity({ [BRICKS] = 71 }, 2, 4), p * 2)
+  local p = rule.productivity({ [BRICKS] = 71 }, 1, 800)
+  near(p, 35.5 / 60 * 796 / 800)
+  near(rule.waitDays(p, 800), 60 / 35.5, "batch of 1: the wait is the time per item")
+  near(60 / rule.waitDays(p, 800) * 1, rule.output({ [BRICKS] = 71 }), "items over the window")
+  -- the same rate with 2 items a batch needs half the productivity, with twice the capacity half again
+  near(rule.productivity({ [BRICKS] = 71 }, 2, 800), p / 2)
+  near(rule.productivity({ [BRICKS] = 71 }, 1, 1600), p / 2)
   -- above 1 when the rate needs it (the script sets it again every step after the workers script resets it)
-  ok(rule.productivity({ [BRICKS] = 89 }, 1, 1) > 1, "89 bricks in 60 days")
+  ok(rule.productivity({ [BRICKS] = 130 }, 1, 800) > 1, "130 bricks in 60 days")
 end)
 
 test("depot_rule: with no or few deliveries, productivity stays at the one that waits MAX_WAIT_DAYS", function()
-  local floor = 1.99 / rule.MAX_WAIT_DAYS
-  near(rule.productivity({}, 1, 1), floor, "idle")
-  near(rule.productivity({ [FUEL] = 50 }, 1, 1), floor, "other cargo")
-  near(rule.waitDays(rule.productivity({}, 1, 1), 1), rule.MAX_WAIT_DAYS, "an idle depot makes one item per MAX_WAIT_DAYS")
-  near(rule.productivity({ [PLANKS] = 2 }, 1, 1), floor, "1 item in 60 days is below the floor")
-  near(rule.productivity({}, 16, 20), 20 * floor, "the floor follows the capacity")
-  ok(rule.productivity({ [PLANKS] = 14 }, 1, 1) > floor, "7 items in 60 days are above it")
+  local floor = 796 / 800 / rule.MAX_WAIT_DAYS
+  near(rule.productivity({}, 1, 800), floor, "idle")
+  near(rule.productivity({ [FUEL] = 50 }, 1, 800), floor, "other cargo")
+  near(rule.waitDays(rule.productivity({}, 1, 800), 800), rule.MAX_WAIT_DAYS, "an idle depot makes one item per MAX_WAIT_DAYS")
+  near(rule.productivity({ [PLANKS] = 2 }, 1, 800), floor, "1 item in 60 days is below the floor")
+  near(rule.productivity({}, 16, 20), 796 / 20 / rule.MAX_WAIT_DAYS, "the floor follows the capacity, not the batch")
+  ok(rule.productivity({ [PLANKS] = 14 }, 1, 800) > floor, "7 items in 60 days are above it")
 end)
 
 test("depot_rule: closeStep keeps WINDOW_STEPS buckets, so output drops to 0 once deliveries stop", function()
