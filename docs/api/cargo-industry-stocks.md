@@ -30,8 +30,25 @@ What the shipped files show about adding cargo and about stock-based constructio
 ## Town building stocks
 
 - Town buildings are `TOWN_BUILDING` entities with `stockList`, `level`, `construction`, `personCapacity` (type 0/1/2 = homes/shops/industry). Their `INPUT_STOCK` and consuming rule per cargo come from the town's needs ([cargo.md](../game-mechanics/cargo.md)). **files**
-- A town building's `stockList` can be missing or invalid, and the building entity itself has no `STOCK_LIST` component. `api.engine.util.stock.getCargoDeliveredPerYear(entity)` on such an entity throws `std::exception` (assertion `GetComponentDataIndex`, component type index 10 missing; **game**: a level-2 shop of Bedale, entity 80750, after a fallback from `stockList` to the building id). Check `getComponent(stockList, STOCK_LIST) ~= nil` first; the stock calls are not safe on any entity. In the 2026-12-28 run, 21 of 1359 shops in the ten towns with stations had no readable stock list.
-- `getCargoDeliveredPerYear(stockList)` returned 0 for every shop in every reading (78,027 shop readings, 104 weekly readings over two years, 739 to 753 shops inside station catchments), in six towns whose `getCargoSupplyAndLimit` supply for their first shop cargo was above 0 the whole time (**game**). It did not register any delivery in that run, so it does not tell reached from unreached shops. Whether it needs another argument or counts something else is **unclear**. A shop's current stock level is not readable (`StockList` has no levels; **files**).
+- The shop window (`gui/entity_window/town_building/town_building.tl`) reads `STOCK_LIST` and `PERSON_CAPACITY` on the town building entity itself, not on `TOWN_BUILDING.stockList` (**files**). For one shop the building had no `STOCK_LIST`: `api.engine.util.stock.getCargoDeliveredPerYear(entity)` on it threw `std::exception` (assertion `GetComponentDataIndex`, component type index 10 missing; **game**: a level-2 shop of Bedale, entity 80750). The stock calls throw on an entity without the component, so check `getComponent(e, STOCK_LIST) ~= nil` first. In the 2026-12-28 run, 21 of 1359 shops in the ten towns with stations had no `STOCK_LIST` on `TOWN_BUILDING.stockList`. Whether `stockList` and the building are the same entity is **unclear**.
+- `getCargoDeliveredPerYear(TOWN_BUILDING.stockList)` and `getCargoTypeDeliveredPerYear` for the town's shop cargo returned 0 for every shop in every reading (78,027 shop readings, 104 weekly readings over two years, 739 to 753 shops inside station catchments), in six towns whose `getCargoSupplyAndLimit` supply for their first shop cargo was above 0 the whole time (**game**). So they show no delivery to a shop. The base game uses `getCargoDeliveredPerYear` only to tell whether an industry is connected (`industry_util.isIndustryConnected`), and `getCargoTypeDeliveredPerYear` for the stock "tendency" of any stock list (`cargo_util.calculateStockConfigs`). Why they stay 0 for shops is **unclear**: the files do not show whether they count only some deliveries, or need the building entity instead of `stockList`.
+
+### Per-shop delivery readings (files, not yet tested in game)
+
+What a script can read for one shop. None of these has been seen to give a non-zero value for a shop.
+
+| Reading | Where the base game uses it | What it should show |
+|---|---|---|
+| `OnCalcTicketPrice` (`TransportVehicleSystem`), one entry per delivered item, `stockListEntity` = the receiving stock list | `town_growth.script.tl` reads `TOWN_BUILDING` on `stockListEntity` to credit the town | every item delivered to that building, counted by the script itself |
+| `STOCK_LIST.stockDatas[i].consumeFrequency` of each `InputStock` | the shop window's "Consumption Rating": the sum for one cargo over `rule.capacity x rule.consumptionFactor x input amount` of the rules that consume it | the building's current consumption rate; a shop can only consume what reached it |
+| `api.engine.system.simEntityAtStockSystem.getStockCount(e, stockId)` (and `getStockCountForCargoType`), `stockId` 0-based | the stock card of the entity windows (`cargo_util.calculateStockConfigs`), emissions | items in the stock now |
+| `api.engine.util.cargo.getCargoQualityDataForStock(e, stockId).countTotal` | stock cards with quality | items in the stock now |
+| `api.engine.util.stock.getCargoConsumedPerYear(e, cargo)`, `getCargoMaxConsumptionPerYear` | input rows of `cargo_react_util.makeCargoInputOutputDataForStocklist` | consumption per year |
+| `STOCK_LIST.ruleDatas[i].applyHistory` (`time`, `interval`, `consumedCargo`) | none | when the consuming rule last ran |
+| `STOCK_LIST.thrownAwayCargo` | none | items discarded |
+
+Town-wide only: `api.engine.util.town.getTownDeliveriesStats(town, intervalMs, perLine, perCargoType)` gives `{late, total}` deliveries per line and per cargo type, keyed `-1` for "all" (the delivery-time rating reads `[-1][-1]` over half a year), and `getTownStockCargo(town)` gives `{stock, capacity}` per cargo type (the debug panel). Neither names a building. `getCargoSupplyAndLimit` returns a third integer per cargo type besides supply and limit, whose meaning the files do not show.
+
 - Finding buildings near a point: `api.engine.util.octree.findEntitiesInCircle(Vec2f, radius, componentType)` ([towns.md](towns.md)).
 
 ## Removing a mod from a save

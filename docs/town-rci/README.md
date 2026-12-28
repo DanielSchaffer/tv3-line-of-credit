@@ -23,6 +23,8 @@ Adds a small bar graph under each town's floating label: three bars side by side
 
 `content/town_rci/`: `config.tl`, `demand.tl`, `bars.tl` and `label_layout.tl` are pure (no engine globals and no `require`, checked by `purity_spec.lua`, which also checks that every module load uses a `.lua`/`.tl` path to a file that exists); `town_label.script.tl` is the only engine-facing script. `town_label.res.lua` (the resource) and `town_label.css.lua` (the styles) stay Lua: the game reads those as `data()` files. Types are in `mods/town-rci/tealdef/town_rci_def.d.tl`. `tools/test.sh lua5.2` runs the specs (also `lua5.1`, `luajit`); `tools/typecheck.sh` type-checks. See [../api/teal.md](../api/teal.md).
 
+Test builds: [the delivery probe](delivery-probe-build.md) (which per-shop reading shows deliveries).
+
 ## Limits
 
 - Only one mod can replace `TownHudIcon`; the last by `order` wins.
