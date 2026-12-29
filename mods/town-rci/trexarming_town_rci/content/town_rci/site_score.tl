@@ -1,6 +1,5 @@
--- PURE: the odds that a town is asked to build at a street segment (a "site"). No engine globals and no module loads.
--- odds = closeness x (1 + STOP_BONUS x stop score + ROAD_BONUS x road value), divided by up to OVERCROWD_DIVISOR when
--- the best stop nearby is overcrowded. Closeness is always above 0, so no site is ever ruled out. How many buildings a town gets is not decided here.
+-- PURE: the readings behind the odds that a town is asked to build at a street segment (a "site"): closeness to the centre,
+-- stop score and road value. site_needs.tl turns them into odds per sub-type. No engine globals and no module loads.
 local M : TownSiteScore = {}
 
 -- 1 at the town centre, falling with distance (half at `scale` metres).
@@ -41,13 +40,6 @@ end
 -- bonus times the setting, but never above `cap` times the base, so roads never outweigh stops and no site is ruled out.
 function M.roadBonus(base : number, sensitivity : number, cap : number) : number
   return base * math.max(0, math.min(sensitivity, cap))
-end
-
--- A positive stop score adds `stopBonus` x score to the bonuses. A negative one divides the whole odds, roads included, by
--- up to `overcrowdDivisor` (at -1), evenly in between.
-function M.odds(closeness : number, stopScore : number, roadValue : number, stopBonus : number, roadBonus : number, overcrowdDivisor : number) : number
-  if stopScore >= 0 then return closeness * (1 + stopBonus * stopScore + roadBonus * roadValue) end
-  return closeness * (1 + roadBonus * roadValue) * (1 + stopScore * (1 - 1 / overcrowdDivisor))
 end
 
 -- `count` different indices drawn by weight (`rand()` gives 0 up to but not including 1). Fewer when there are fewer.

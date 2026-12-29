@@ -10,6 +10,7 @@ local xp = ug_require "trexarming_town_rci::/town_rci/xp.tl" as TownXp
 local pace = ug_require "trexarming_town_rci::/town_rci/pace.tl" as TownPace
 local roads = ug_require "trexarming_town_rci::/town_rci/roads.tl" as TownRoads
 local score = ug_require "trexarming_town_rci::/town_rci/site_score.tl" as TownSiteScore
+local needs = ug_require "trexarming_town_rci::/town_rci/site_needs.tl" as TownSiteNeeds
 local steering = ug_require "trexarming_town_rci::/town_rci/type_steering.tl" as TownTypeSteering
 local reader = ug_require "trexarming_town_rci::/town_rci/transport_reader.tl" as TownTransportReader
 local gstate = ug_require "trexarming_town_rci::/town_rci/growth_state.tl" as TownControlStateLogic
@@ -32,7 +33,14 @@ local tierByCargo : {integer : integer} = {}
 local reported : {string : boolean} = {}
 local ticks = 0
 local buildingSites : {integer : TownBuildingSite} = {}   -- position and type per building, read once (neither changes)
+local supplyRead : {integer : SupplyRead} = {}   -- per town: what was read about its industry, refreshed once a game week
 local usageFromMs : number = nil   -- no stop readings before this game time (a minute after the first step of this copy)
+
+local record SupplyRead
+  readMs : number
+  needed : {integer : boolean}      -- cargo types the town's industry needs
+  supplied : {integer : boolean}    -- per industry building: it is consuming (consumeFrequency above 0)
+end
 
 local function say(text : string)
   print(text)
@@ -258,30 +266,152 @@ local function edgeMidpoint(id : integer) : Vec2f
   return api.type.Vec2f.new((base.position0.x + base.position1.x) / 2, (base.position0.y + base.position1.y) / 2)
 end
 
--- Which of the candidate segments to build on: `wanted` of them, drawn by odds (site_score.tl): closeness to the town
--- centre, raised by the best counted stop nearby (lowered when it is overcrowded) and by free-flowing roads (scaled by the town's Traffic Sensitivity). Every segment keeps some chance.
--- The type is steered first (type_steering.tl): for each call a type is drawn by how far it is below its target, and only segments whose
--- nearest building of the town is of that type are drawn from. Returns the chosen indices and, per index, whether it was steered.
-local function chooseSites(s : TownControlState, e : Engine.Entity, candidates : {integer}, wanted : integer, buildings : {Engine.Entity}, shortfall : {number}) : {integer}, {boolean}
+-- What the town's industry needs and which of its industry buildings is being supplied (consuming), read once per game
+-- week per town. Industry consumes only in the cargo catchment of a station with a working freight line, so a building
+-- that consumes shows that freight reaches it.
+local function readSupply(ctx : StepContext, e : Engine.Entity, buildings : {Engine.Entity}) : SupplyRead
+  local known = supplyRead[e as integer]
+  if known ~= nil and ctx.now - known.readMs < config.SUPPLY_REFRESH_DAYS * dayMs() then return known end
+  local read : SupplyRead = { readMs = ctx.now, needed = {}, supplied = {} }
+  for _, d in ipairs(town_util.getCargoSupplyDemands(e).industrial) do
+    if d.demand > 0 then read.needed[d.cargoTypeId as integer] = true end
+  end
+  local input = api.type.enum.StockListType.InputStock
+  for _, b in ipairs(buildings) do
+    local site = siteOfBuilding(b)
+    if site ~= nil and site.type == 3 then
+      local list = api.engine.getComponent(b, api.type.ComponentType.STOCK_LIST) as Engine.Component.StockList
+      local frequency : number = 0
+      if list ~= nil then
+        for i, stock in ipairs(list.stocks) do
+          if stock.type == input then frequency = frequency + list.stockDatas[i].consumeFrequency end
+        end
+      end
+      read.supplied[b as integer] = frequency > 0
+    end
+  end
+  supplyRead[e as integer] = read
+  return read
+end
+
+-- Average noise (power; the rank is all that is used) at a point, as the game's noise overlay and building window show it.
+local function noiseAt(at : Vec2f) : number
+  return api.engine.system.emissionGridSystem.getInterpolatedEmission(at, true, api.type.EmissionGrid.Type.Noise)
+end
+
+-- Which of the candidate segments to build on: `wanted` of them. For each call a type is drawn by how far it is below its
+-- target (type_steering.tl) and then a sub-type of it by share (growth_config.tl, SUB_TYPES); only segments whose nearest building
+-- of the town is of that type are drawn from, by the odds the sub-type gives them (site_needs.tl): closeness to the town centre, a
+-- stop with room, free-flowing roads (scaled by the town's Traffic Sensitivity) and what the sub-type wants besides. Every segment keeps some
+-- chance. What a want needs is read for the candidates only when a sub-type with that want is drawn, and once per request.
+-- Returns the picks (index into `candidates`, type, whether it was aimed at a type).
+local function chooseSites(ctx : StepContext, s : TownControlState, e : Engine.Entity, candidates : {integer}, wanted : integer, buildings : {Engine.Entity}, shortfall : {number}) : {TownPick}
   local centre = entity_util.getPosition(e)
   local stops : {TownStopRecord} = {}
   for _, rec in pairs(s.stops) do stops[#stops + 1] = rec end
-  local roadBonus = score.roadBonus(config.ROAD_BONUS, town_util.getRatingSensitivity(town_util.externalGetTownState(e), "traffic_congestion"), config.ROAD_SENSITIVITY_CAP)
-  local weights : {number} = {}
+  local townState = town_util.externalGetTownState(e)
+  local params : TownNeedsParams = {
+    roadBonus = score.roadBonus(config.ROAD_BONUS, town_util.getRatingSensitivity(townState, "traffic_congestion"), config.ROAD_SENSITIVITY_CAP),
+    shopsFull = config.NEAR_SHOPS_FULL, homesFull = config.NEAR_HOMES_FULL,
+    noiseSensitivity = town_util.getRatingSensitivity(townState, "noise"), noiseCap = config.NOISE_CAP,
+  }
   local points : {Vec2f} = {}
+  local base : {TownSiteValues} = {}
   for i, id in ipairs(candidates) do
     local at = edgeMidpoint(id)
     points[i] = at
     local distance = math.sqrt((at.x - centre.x) ^ 2 + (at.y - centre.y) ^ 2)
-    local stopScore = score.bestStop(at.x, at.y, stops, config.STOP_RANGE_METRES, config.NO_ROOM_FACTOR)
-    local roadValue = score.roadValue(reader.roadRatio(id as Engine.Entity), config.FREE_FLOW_RATIO)
-    weights[i] = score.odds(score.closeness(distance, config.CLOSENESS_HALF_METRES), stopScore, roadValue, config.STOP_BONUS, roadBonus, config.OVERCROWD_DIVISOR)
+    local ratio, speed = reader.roadRatio(id as Engine.Entity)
+    base[i] = {
+      closeness = score.closeness(distance, config.CLOSENESS_HALF_METRES),
+      stop = score.bestStop(at.x, at.y, stops, config.STOP_RANGE_METRES, config.NO_ROOM_FACTOR),
+      road = score.roadValue(ratio, config.FREE_FLOW_RATIO),
+      fastRoad = score.roadValue(speed, config.FREE_FLOW_RATIO * config.FAST_ROAD_LIMIT),
+    }
   end
   local sites : {TownBuildingSite} = {}
+  local siteBuildings : {Engine.Entity} = {}   -- the building of each entry of `sites`
   if shortfall[1] > 0 or shortfall[2] > 0 or shortfall[3] > 0 then
-    for _, b in ipairs(buildings) do sites[#sites + 1] = siteOfBuilding(b) end
+    for _, b in ipairs(buildings) do
+      local site = siteOfBuilding(b)
+      if site ~= nil then sites[#sites + 1] = site; siteBuildings[#sites] = b end
+    end
   end
-  return steering.choose(weights, steering.nearestTypes(points, sites), shortfall, wanted, math.random)
+
+  -- Readings that wait for a sub-type that wants them, each kept for the rest of the request.
+  local noise : {integer : number} = {}
+  local near : {integer : {number}} = {}      -- per candidate: homes, shops within NEAR_METRES
+  local supplyValue : {integer : number} = {}
+  local freightStops : {TownStopRecord} = nil
+  local function nearbyCounts(i : integer) : {number}
+    if near[i] == nil then
+      local homes, shops = 0, 0
+      local limit = config.NEAR_METRES ^ 2
+      for _, b in ipairs(sites) do
+        if (b.x - points[i].x) ^ 2 + (b.y - points[i].y) ^ 2 <= limit then
+          if b.type == 1 then homes = homes + 1 elseif b.type == 2 then shops = shops + 1 end
+        end
+      end
+      near[i] = { homes, shops }
+    end
+    return near[i]
+  end
+  -- 1 when the industry nearest to the site is being supplied or a freight station in reach carries what the town's industry needs.
+  local function supplied(i : integer) : number
+    if supplyValue[i] == nil then
+      local read = readSupply(ctx, e, buildings)
+      if freightStops == nil then
+        freightStops = {}
+        for _, rec in ipairs(stops) do
+          for cargo, _ in pairs(rec.carries or {}) do
+            if read.needed[cargo] then freightStops[#freightStops + 1] = rec; break end
+          end
+        end
+      end
+      local value = 0
+      for _, rec in ipairs(freightStops) do
+        if (rec.x - points[i].x) ^ 2 + (rec.y - points[i].y) ^ 2 <= config.FREIGHT_RANGE_METRES ^ 2 then value = 1; break end
+      end
+      if value == 0 then
+        local best : number = math.huge
+        for k, b in ipairs(sites) do
+          local d = (b.x - points[i].x) ^ 2 + (b.y - points[i].y) ^ 2
+          if b.type == 3 and d < best then best = d; value = read.supplied[siteBuildings[k] as integer] and 1 or 0 end
+        end
+      end
+      supplyValue[i] = value
+    end
+    return supplyValue[i]
+  end
+
+  local function weigh(kind : integer, pool : {integer}) : function(integer) : number
+    local sub = config.FALLBACK_SUB_TYPE
+    if kind > 0 then sub = needs.drawSubType(config.SUB_TYPES, kind, #sites, config.TOWN_SMALL_BUILDINGS, config.TOWN_LARGE_BUILDINGS, math.random) end
+    local wants = sub.wants
+    local ranks : {integer : number} = {}
+    if wants.quiet then
+      -- Ranked among all candidates, not only the pool: "quieter than the town's other sites".
+      local all : {integer} = {}
+      for i = 1, #points do
+        all[i] = i
+        if noise[i] == nil then noise[i] = noiseAt(points[i]) end
+      end
+      ranks = needs.ranks(noise, all)
+    end
+    local values : {integer : TownSiteValues} = {}
+    for _, i in ipairs(pool) do
+      local v : TownSiteValues = { closeness = base[i].closeness, stop = base[i].stop, road = base[i].road, fastRoad = base[i].fastRoad }
+      if wants.quiet then v.noiseRank = ranks[i] end
+      if wants.shops or wants.homesNotShops then
+        local counts = nearbyCounts(i)
+        v.homes, v.shops = counts[1], counts[2]
+      end
+      if wants.supply then v.supply = supplied(i) end
+      values[i] = v
+    end
+    return function(i : integer) : number return needs.odds(sub, values[i], params) end
+  end
+  return steering.choose(steering.nearestTypes(points, sites), shortfall, wanted, math.random, weigh)
 end
 
 -- ---- experience ------------------------------------------------------------------------------------------------
@@ -372,11 +502,11 @@ local function visit(s : TownControlState, ctx : StepContext, e : Engine.Entity,
 
   local candidates = candidateEdges(ctx, e, entry)
   local made = 0
-  local chosen, steered = chooseSites(s, e, candidates, wanted, buildingList, steering.shortfalls(entry.landUse, built as {number}))
-  for k, index in ipairs(chosen) do
-    local at = edgeMidpoint(candidates[index])
+  local picks = chooseSites(ctx, s, e, candidates, wanted, buildingList, steering.shortfalls(entry.landUse, built as {number}))
+  for _, pick in ipairs(picks) do
+    local at = edgeMidpoint(candidates[pick.site])
     if at ~= nil then
-      if steered[k] then entry.steered = entry.steered + 1 else entry.unsteered = entry.unsteered + 1 end
+      if pick.steered then entry.steered = entry.steered + 1 else entry.unsteered = entry.unsteered + 1 end
       api.cmd.sendCommand(api.cmd.makeTownDevelopAtCmd(at, config.DEVELOP_STREETS, config.UPGRADE_BUILDINGS))
       restoreInitial(e, entry.landUse, town.sizeFactors as {number})   -- each call resets the initial to what is built
       made = made + 1
@@ -460,11 +590,14 @@ local function runStep(state : GameScriptState<TownControlState>, now : number)
   for _, e in ipairs(gone) do s.towns[e] = nil end
 
   -- New towns, and towns not yet taken over (this includes a controlled town whose development someone switched back
-  -- on: it is taken again). A town whose development is off and that is not in the list is left alone.
+  -- on: it is taken again). A town already switched off is taken too: if the list was lost, nothing else would ever
+  -- switch the towns the mod froze back on.
   -- The state is saved before the commands go out, so a failure later can still give these towns back.
   local taken : {Engine.Entity} = {}
+  local wereOff = 0
   for e, town in pairs(towns) do
-    if s.towns[e] == nil and town.developmentActive then
+    if s.towns[e] == nil then
+      if not town.developmentActive then wereOff = wereOff + 1 end
       s.towns[e] = {
         initial = copyNumbers(town.initialLandUseCapacities as {number}), landUse = currentLandUse(town), takenAtMs = now, confirmedOff = false,
         xpPending = 0, xpCarry = 0, xpMisses = 0, seedCursor = 0, pendingCalls = 0, buildingsAtCall = 0,
@@ -476,6 +609,7 @@ local function runStep(state : GameScriptState<TownControlState>, now : number)
   if #taken > 0 then
     state:set(s)
     for _, e in ipairs(taken) do sendDevelopment(e, false) end
+    if wereOff > 0 then say(string.format("%s took over %d towns whose development was already off", glog.PREFIX, wereOff)) end
   end
 
   -- Stop usage, sampled by whichever copy of the script finds it due (the gate is in the saved state).

@@ -31,7 +31,7 @@ LoC docs: [`docs/line-of-credit/`](docs/line-of-credit/README.md). Engine findin
 
 ### Town RCI Display (`mods/town-rci/`)
 
-A script mod that shows residential, commercial and industrial demand (target capacity minus built capacity) as a small bar graph under each town's floating label (green, blue and orange bars growing up or down from a middle line; read-only), and has an optional town growth control: with the mod option "Control town growth" on, towns keep growing but only along the roads that exist and add none. The option is saved with each save and must be turned off before the mod is removed. Settings are constants in `config.tl` (bars) and `growth_config.tl` (growth). Docs: [`docs/town-rci/`](docs/town-rci/README.md).
+A script mod that shows residential, commercial and industrial demand (target capacity minus built capacity) as a small bar graph under each town's floating label (green, blue and orange bars growing up or down from a middle line; read-only), and has an optional town growth control: with the mod option "Control town growth" on, towns keep growing but only along the roads that exist and add none, and where a call builds follows what each kind of building wants (stops with room, shops or homes nearby, quiet, freight for industry). The option is saved with each save and must be turned off before the mod is removed. Settings are constants in `config.tl` (bars) and `growth_config.tl` (growth). Docs: [`docs/town-rci/`](docs/town-rci/README.md).
 
 ## Repository layout
 

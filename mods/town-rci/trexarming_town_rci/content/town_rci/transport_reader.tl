@@ -14,6 +14,8 @@ local record LineContext
   fatal : {integer : boolean}
   allTowns : {Engine.Entity}
   rooms : {integer : number}             -- per line: its room, or -1 when it does not count
+  runs : {integer : boolean}             -- per line: it works (two stops, a vehicle the player has not stopped, no fatal problem)
+  cargos : {integer : {integer}}         -- per line: the cargo types (not passengers) it carries, when it works
 end
 
 local paxId : integer = nil   -- cargo type ids are 0-based, the line usage table is keyed from 1
@@ -29,9 +31,25 @@ local function fatalLines() : {integer : boolean}
   return fatal
 end
 
+-- Whether a line works: two stops, a vehicle the player has not stopped, no fatal problem.
+local function lineRuns(line : Engine.Entity, ctx : LineContext) : boolean
+  local cached = ctx.runs[line as integer]
+  if cached ~= nil then return cached end
+  local result = false
+  local comp = api.engine.getComponent(line, api.type.ComponentType.LINE) as Engine.Component.Line
+  if #comp.stops >= 2 and not ctx.fatal[line as integer] then
+    for _, v in ipairs(api.engine.system.transportVehicleSystem.getLineVehicles(line)) do
+      local tv = api.engine.getComponent(v, api.type.ComponentType.TRANSPORT_VEHICLE) as Engine.Component.TransportVehicle
+      if not tv.userStopped then result = true; break end
+    end
+  end
+  ctx.runs[line as integer] = result
+  return result
+end
+
 -- A line's room for passengers (0 to 1) when it counts for a stop, else nil. It counts when it carries passengers (a
--- passenger capacity above 0), works (two stops, a vehicle the player has not stopped, no fatal problem) and is local:
--- buses and trams (light rail reads as tram) always, trains only when one town is all it serves.
+-- passenger capacity above 0), works and is local: buses and trams (light rail reads as tram) always, trains only when
+-- one town is all it serves.
 local function lineRoom(line : Engine.Entity, ctx : LineContext) : number | nil
   local cached = ctx.rooms[line as integer]
   if cached ~= nil then return cached >= 0 and cached or nil end
@@ -41,21 +59,16 @@ local function lineRoom(line : Engine.Entity, ctx : LineContext) : number | nil
   local mode = api.type["enum"].TransportMode
   local road = modes[mode.BUS] or modes[mode.TRAM] or modes[mode.ELECTRIC_TRAM]
   local rail = modes[mode.TRAIN] or modes[mode.ELECTRIC_TRAIN]
-  if #comp.stops >= 2 and not ctx.fatal[line as integer] and (road or rail) then
-    local running = false
-    for _, v in ipairs(api.engine.system.transportVehicleSystem.getLineVehicles(line)) do
-      local tv = api.engine.getComponent(v, api.type.ComponentType.TRANSPORT_VEHICLE) as Engine.Component.TransportVehicle
-      if not tv.userStopped then running = true; break end
-    end
+  if (road or rail) and lineRuns(line, ctx) then
     local local_ = road
-    if running and not local_ then
+    if not local_ then
       local served = 0
       for _, t in ipairs(ctx.allTowns) do
         if api.engine.util.town.isLineStoppingInTown(line, t) then served = served + 1 end
       end
       local_ = served == 1
     end
-    if running and local_ then
+    if local_ then
       local u = api.engine.util.line.getLineCapacityUsages(line, false)[paxId + 1]
       if u ~= nil and u.capacity > 0 then result = math.max(0, math.min(1, 1 - u.used / u.capacity)) end
     end
@@ -64,22 +77,41 @@ local function lineRoom(line : Engine.Entity, ctx : LineContext) : number | nil
   return result >= 0 and result or nil
 end
 
--- Whether any counted line serves the stop, and the most room among them. A stop with no passenger terminal capacity
--- (cargo only) does not count.
-local function classify(station : Engine.Entity, ctx : LineContext) : boolean, number
+-- The cargo types (not passengers) a working line has capacity for, by cargo type id; rail and truck alike.
+local function lineCargos(line : Engine.Entity, ctx : LineContext) : {integer}
+  local cached = ctx.cargos[line as integer]
+  if cached ~= nil then return cached end
+  local out : {integer} = {}
+  if lineRuns(line, ctx) then
+    for key, u in pairs(api.engine.util.line.getLineCapacityUsages(line, false)) do
+      local cargo = (key as integer) - 1   -- the table is keyed from 1, cargo type ids from 0
+      if cargo ~= paxId and u.capacity > 0 then out[#out + 1] = cargo end
+    end
+  end
+  ctx.cargos[line as integer] = out
+  return out
+end
+
+-- Whether any counted line serves the stop, the most room among them, and the cargo types its working lines carry. A stop
+-- with no passenger terminal capacity (cargo only) never counts for passengers.
+local function classify(station : Engine.Entity, ctx : LineContext) : boolean, number, {integer : boolean}
   local working = false
   local room : number = 0
-  if api.engine.util.station.calculateStationUsage(station).terminalCapacity <= 0 then return false, 0 end
+  local carries : {integer : boolean} = {}
+  local passengers = api.engine.util.station.calculateStationUsage(station).terminalCapacity > 0
   local seen : {integer : boolean} = {}
   for _, ls in ipairs(api.engine.system.lineSystem.getLineStopsForStation(station)) do
     local line = ls[1] as Engine.Entity
     if not seen[line as integer] then
       seen[line as integer] = true
-      local r = lineRoom(line, ctx)
-      if r ~= nil then working = true; room = math.max(room, r as number) end
+      if passengers then
+        local r = lineRoom(line, ctx)
+        if r ~= nil then working = true; room = math.max(room, r as number) end
+      end
+      for _, cargo in ipairs(lineCargos(line, ctx)) do carries[cargo] = true end
     end
   end
-  return working, room
+  return working, room, carries
 end
 
 -- One sample: the caller has already decided that it is time (game time `now`). `controlled` are the towns the mod
@@ -111,10 +143,10 @@ function M.sample(s : TownControlState, now : number, controlled : {Engine.Entit
   -- Which stops have a counted line, a few per sample.
   local looking = usage.pickClassify(s.stops, now, config.LINES_RECHECK_MS, config.LINES_PER_SAMPLE)
   if #looking > 0 then
-    local ctx : LineContext = { fatal = fatalLines(), allTowns = allTowns, rooms = {} }
+    local ctx : LineContext = { fatal = fatalLines(), allTowns = allTowns, rooms = {}, runs = {}, cargos = {} }
     for _, id in ipairs(looking) do
-      local working, room = classify(id as Engine.Entity, ctx)
-      usage.classified(s.stops[id], now, working, room)
+      local working, room, carries = classify(id as Engine.Entity, ctx)
+      usage.classified(s.stops[id], now, working, room, carries)
     end
   end
 
@@ -126,21 +158,23 @@ function M.sample(s : TownControlState, now : number, controlled : {Engine.Entit
 end
 
 -- The lowest speed ratio over the car lanes of a street segment: current speed over min(limit, curve limit). About 0.67 on an
--- empty street, near 0 in a jam. nil when no car lane was read.
-function M.roadRatio(edge : Engine.Entity) : number | nil
+-- empty street, near 0 in a jam. nil when no car lane was read. Also the lowest current speed itself (metres per second).
+function M.roadRatio(edge : Engine.Entity) : number | nil, number | nil
   local network = api.engine.getComponent(edge, api.type.ComponentType.TRANSPORT_NETWORK) as Engine.Component.TransportNetwork
   local car = api.type["enum"].TransportMode.CAR
   local lowest : number | nil = nil
+  local slowest : number | nil = nil
   for _, lane in ipairs(network.edges) do
     if lane.transportModes[car] then
       local limit = math.min(lane.speedLimit, lane.curveSpeedLimit)
       if limit > 0 then
         local ratio = lane.curSpeed / limit
         if lowest == nil or ratio < lowest then lowest = ratio end
+        if slowest == nil or lane.curSpeed < slowest then slowest = lane.curSpeed end
       end
     end
   end
-  return lowest
+  return lowest, slowest
 end
 
 return M
