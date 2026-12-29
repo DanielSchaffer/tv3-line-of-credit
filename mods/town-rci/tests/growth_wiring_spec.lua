@@ -21,8 +21,8 @@ local function setup(opts)
     if not (opts.noBase and opts.noBase[e]) then scriptState.townState[e] = { experience = 0 } end
   end
   _G.api = {
-    type = { ComponentType = { TOWN = TOWN, GAME_TIME = TIME, GAME_SCRIPT = SCRIPTC } },
-    util = { getDefaultDayDuration = function() return 1000 end },
+    type = { ComponentType = { TOWN = TOWN, GAME_TIME = TIME, GAME_SCRIPT = SCRIPTC }, EmissionGrid = { Type = { Noise = 1 } }, Vec2f = { new = function(x, y) return { x = x, y = y } end } },
+    util = { getDefaultDayDuration = function() return 1000 end, powerToDecibel = function(v) return v end },
     res = {},
     engine = {
       config = { getModParams = function() return { danielschaffer_town_rci = { [KEY] = world.optionOn and 1 or 0 } } end },
@@ -38,6 +38,7 @@ local function setup(opts)
       entityExists = function(e) return world.towns[e] ~= nil end,
       forEachEntityWithComponent = function(fn) for e in pairs(world.towns) do fn(e) end end,
       system = {
+        emissionGridSystem = { getInterpolatedEmission = function() return 1 end },
         gameScriptSystem = { getEntityForGameScript = function() return 99 end },
         streetSystem = { getNode2StreetEdgeMap = function() return {} end },
         townBuildingSystem = { getTown2BuildingMap = function() return {} end },
@@ -284,7 +285,7 @@ local function visits(stops)
   _G.api.engine.util.town.computeActualTownBuildingCapacityPerType = function() return { { 5 }, { 5 }, { 5 } } end
   _G.api.res.getBaseConfig = function() return { economy = { townDevelopment = { townGrowthMinDistrictFraction = 0 } } } end
   _G.api.engine.system.townBuildingSystem.getTown2BuildingMap = function() return { [1] = {} } end
-  _G.api.type["enum"] = { TransportMode = { CAR = 1 } }
+  _G.api.type["enum"] = { TransportMode = { CAR = 1 }, StockListType = { InputStock = 0 } }
   local at = {}
   _G.api.cmd.makeTownDevelopAtCmd = function(p) return { kind = "develop", e = 1, x = p.x, y = p.y } end
   local realSend = _G.api.cmd.sendCommand
@@ -346,7 +347,7 @@ test("wiring: with only shops short, every call goes to the segment next to a sh
   _G.api.engine.util.town.computeActualTownBuildingCapacityPerType = function() return { { 5 }, { 5 }, { 5 } } end
   _G.api.res.getBaseConfig = function() return { economy = { townDevelopment = { townGrowthMinDistrictFraction = 0 } } } end
   _G.api.engine.system.townBuildingSystem.getTown2BuildingMap = function() return { [1] = { 301, 302, 303 } } end
-  _G.api.type["enum"] = { TransportMode = { CAR = 1 } }
+  _G.api.type["enum"] = { TransportMode = { CAR = 1 }, StockListType = { InputStock = 0 } }
   local at = {}
   _G.api.cmd.makeTownDevelopAtCmd = function(p) return { kind = "develop", e = 1, x = p.x, y = p.y } end
   local realSend = _G.api.cmd.sendCommand

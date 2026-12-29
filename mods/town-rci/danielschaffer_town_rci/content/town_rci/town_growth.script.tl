@@ -266,6 +266,31 @@ local function edgeMidpoint(id : integer) : Vec2f
   return api.type.Vec2f.new((base.position0.x + base.position1.x) / 2, (base.position0.y + base.position1.y) / 2)
 end
 
+-- ---- TEST BUILD (location-needs-test): TLOC log lines. Not in the PR. ----
+-- The noise sensitivity the scoring uses is overridden here, so the noise effect shows whatever the save's setting is.
+local TEST_NOISE_SENSITIVITY <const> = 1
+local clock : function() : number = (os ~= nil and os.clock) or function() : number return 0 end
+local requestNo : integer = 0
+local record Pending
+  no : integer
+  kind : integer
+  sub : string
+  x : number
+  y : number
+end
+local record Trace
+  no : integer
+  kind : integer
+  sub : string
+  pool : integer
+  lines : {string}
+  readMs : number
+end
+local lastVisit : {integer : {Pending}} = {}          -- per town: the requests of its last visit
+local knownBuildings : {integer : {integer : boolean}} = {}
+
+local function f(v : number) : string return string.format("%.3f", v or 0) end
+
 -- What the town's industry needs and which of its industry buildings is being supplied (consuming), read once per game
 -- week per town. Industry consumes only in the cargo catchment of a station with a working freight line, so a building
 -- that consumes shows that freight reaches it.
@@ -306,6 +331,10 @@ end
 -- chance. What a want needs is read for the candidates only when a sub-type with that want is drawn, and once per request.
 -- Returns the picks (index into `candidates`, type, whether it was aimed at a type).
 local function chooseSites(ctx : StepContext, s : TownControlState, e : Engine.Entity, candidates : {integer}, wanted : integer, buildings : {Engine.Entity}, shortfall : {number}) : {TownPick}
+  local started = clock()
+  say(string.format("TLOC visit town=%d candidates=%d wanted=%d buildings=%d shortfall=%s,%s,%s noiseSensitivity=%s (overridden; the save has %s)",
+    e as integer, #candidates, wanted, #buildings, f(shortfall[1]), f(shortfall[2]), f(shortfall[3]),
+    f(TEST_NOISE_SENSITIVITY), f(town_util.getRatingSensitivity(town_util.externalGetTownState(e), "noise"))))
   local centre = entity_util.getPosition(e)
   local stops : {TownStopRecord} = {}
   for _, rec in pairs(s.stops) do stops[#stops + 1] = rec end
@@ -313,7 +342,7 @@ local function chooseSites(ctx : StepContext, s : TownControlState, e : Engine.E
   local params : TownNeedsParams = {
     roadBonus = score.roadBonus(config.ROAD_BONUS, town_util.getRatingSensitivity(townState, "traffic_congestion"), config.ROAD_SENSITIVITY_CAP),
     shopsFull = config.NEAR_SHOPS_FULL, homesFull = config.NEAR_HOMES_FULL,
-    noiseSensitivity = town_util.getRatingSensitivity(townState, "noise"), noiseCap = config.NOISE_CAP,
+    noiseSensitivity = TEST_NOISE_SENSITIVITY, noiseCap = config.NOISE_CAP,
   }
   local points : {Vec2f} = {}
   local base : {TownSiteValues} = {}
@@ -382,6 +411,7 @@ local function chooseSites(ctx : StepContext, s : TownControlState, e : Engine.E
     return supplyValue[i]
   end
 
+  local traces : {Trace} = {}
   local function weigh(kind : integer, pool : {integer}) : function(integer) : number
     local sub = config.FALLBACK_SUB_TYPE
     if kind > 0 then sub = needs.drawSubType(config.SUB_TYPES, kind, #sites, config.TOWN_SMALL_BUILDINGS, config.TOWN_LARGE_BUILDINGS, math.random) end
@@ -404,9 +434,43 @@ local function chooseSites(ctx : StepContext, s : TownControlState, e : Engine.E
       if wants.supply then v.supply = supplied(i) end
       values[i] = v
     end
+    -- TEST: read everything for every candidate of the pool, for the log, whatever the sub-type wants.
+    local t0 = clock()
+    requestNo = requestNo + 1
+    local rec : {string} = {}
+    local rankAll : {integer : number} = {}
+    for _, i in ipairs(pool) do if noise[i] == nil then noise[i] = noiseAt(points[i]) end end
+    rankAll = needs.ranks(noise, pool)
+    for _, i in ipairs(pool) do
+      local counts = nearbyCounts(i)
+      local sup = supplied(i)
+      local full : TownSiteValues = { closeness = base[i].closeness, stop = base[i].stop, road = base[i].road,
+        noiseRank = rankAll[i], homes = counts[1], shops = counts[2], supply = sup }
+      local fa = needs.factors(sub, full, params)
+      local db = api.util.powerToDecibel(noise[i] > 0 and noise[i] or 0)
+      local dist = math.sqrt((points[i].x - centre.x) ^ 2 + (points[i].y - centre.y) ^ 2)
+      rec[#rec + 1] = string.format("TLOC cand req=%d i=%d x=%.0f y=%.0f dist=%.0f noise=%s noiseDb=%s noiseRank=%s stop=%s road=%s shops=%d homes=%d supply=%d | pull=%s stopF=%s roadF=%s shopsF=%s homesF=%s quietF=%s supplyF=%s odds=%s",
+        requestNo, i, points[i].x, points[i].y, dist, string.format("%.3g", noise[i]), f(db), f(rankAll[i]), f(base[i].stop), f(base[i].road), counts[2], counts[1], sup,
+        f(fa.pull), f(fa.stop), f(fa.road), f(fa.shops), f(fa.homes), f(fa.quiet), f(fa.supply), f(needs.odds(sub, values[i], params)))
+    end
+    traces[#traces + 1] = { no = requestNo, kind = kind, sub = sub.name, pool = #pool, lines = rec, readMs = (clock() - t0) * 1000 }
     return function(i : integer) : number return needs.odds(sub, values[i], params) end
   end
-  return steering.choose(steering.nearestTypes(points, sites), shortfall, wanted, math.random, weigh)
+  local picks = steering.choose(steering.nearestTypes(points, sites), shortfall, wanted, math.random, weigh)
+  local requests : {Pending} = {}
+  for k, pick in ipairs(picks) do
+    local t = traces[k]
+    say(string.format("TLOC request req=%d type=%d sub=%s steered=%s pool=%d chosen=%d x=%.0f y=%.0f (reading the candidates for this log took %.1f ms)",
+      t.no, pick.type, t.sub, tostring(pick.steered), t.pool, pick.site, points[pick.site].x, points[pick.site].y, t.readMs))
+    for _, line in ipairs(t.lines) do
+      local mark = line:find(" i=" .. pick.site .. " ", 1, true) and " CHOSEN" or ""
+      say(line .. mark)
+    end
+    requests[#requests + 1] = { no = t.no, kind = pick.type, sub = t.sub, x = points[pick.site].x, y = points[pick.site].y }
+  end
+  lastVisit[e as integer] = requests
+  say(string.format("TLOC visit-done town=%d requests=%d took %.1f ms", e as integer, #picks, (clock() - started) * 1000))
+  return picks
 end
 
 -- ---- experience ------------------------------------------------------------------------------------------------
@@ -457,6 +521,40 @@ local function visit(s : TownControlState, ctx : StepContext, e : Engine.Entity,
 
   local buildingList = ctx.buildings[e] or {}
   local buildingsNow = #buildingList
+
+  -- TEST: which buildings are new since the last visit, matched to the requests of that visit by nearest point.
+  do
+    local known = knownBuildings[e as integer]
+    local now : {integer : boolean} = {}
+    local fresh : {Engine.Entity} = {}
+    for _, b in ipairs(buildingList) do
+      now[b as integer] = true
+      if known ~= nil and not known[b as integer] then fresh[#fresh + 1] = b end
+    end
+    local asked = lastVisit[e as integer]
+    if known ~= nil and asked ~= nil then
+      say(string.format("TLOC result town=%d requests=%d newBuildings=%d", e as integer, #asked, #fresh))
+      local used : {integer : boolean} = {}
+      for _, b in ipairs(fresh) do
+        local site = siteOfBuilding(b)
+        if site ~= nil then
+          local best, bestD = nil as Pending, math.huge
+          for _, r in ipairs(asked) do
+            local d = math.sqrt((r.x - site.x) ^ 2 + (r.y - site.y) ^ 2)
+            if not used[r.no] and d < bestD then best, bestD = r, d end
+          end
+          if best ~= nil then used[best.no] = true end
+          say(string.format("TLOC built building=%d type=%d x=%.0f y=%.0f nearestRequest=%s (asked type %s, sub %s) %.0f m away",
+            b as integer, site.type, site.x, site.y, best and tostring(best.no) or "none", best and tostring(best.kind) or "-", best and best.sub or "-", bestD == math.huge and -1 or bestD))
+        end
+      end
+      for _, r in ipairs(asked) do
+        if not used[r.no] then say(string.format("TLOC nobuilding req=%d type=%d sub=%s x=%.0f y=%.0f", r.no, r.kind, r.sub, r.x, r.y)) end
+      end
+    end
+    knownBuildings[e as integer] = now
+    lastVisit[e as integer] = nil
+  end
 
   -- Did the last calls add buildings?
   if (entry.pendingCalls or 0) > 0 then

@@ -303,6 +303,7 @@ end
 global record ApiUtil
 	formatDate : function(any, integer) : string
 	getDefaultDayDuration : function() : number
+	powerToDecibel : function(number) : number
 end
 
 global record ApiResCargoCategory
