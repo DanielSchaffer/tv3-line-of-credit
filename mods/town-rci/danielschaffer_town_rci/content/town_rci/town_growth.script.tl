@@ -618,6 +618,10 @@ local function visit(s : TownControlState, ctx : StepContext, e : Engine.Entity,
     config.SPEED_MULTIPLIER, config.MAX_CALLS_PER_VISIT)
   -- The game's own target (and the town label) follow the mod's target, not what was built last.
   restoreInitial(e, entry.landUse, town.sizeFactors as {number})
+  if not reported["tloc-first"] then
+    reported["tloc-first"] = true
+    say(string.format("TLOC first-visit town=%d wanted=%d buildings=%d", e as integer, wanted, buildingsNow))
+  end
   if wanted <= 0 then return end
 
   local candidates = candidateEdges(ctx, e, entry)
@@ -716,9 +720,9 @@ local function runStep(state : GameScriptState<TownControlState>, now : number)
   local count, leftOff = 0, 0
   for e, town in pairs(towns) do
     count = count + 1
-    if s.towns[e] == nil and not town.developmentActive then
-      leftOff = leftOff + 1
-    elseif s.towns[e] == nil then
+    if s.towns[e] == nil and not town.developmentActive then leftOff = leftOff + 1 end
+    -- TEST BUILD: towns that are off and not in the list are taken too. The test save lost the list (see docs/town-rci).
+    if s.towns[e] == nil then
       s.towns[e] = {
         initial = copyNumbers(town.initialLandUseCapacities as {number}), landUse = currentLandUse(town), takenAtMs = now, confirmedOff = false,
         xpPending = 0, xpCarry = 0, xpMisses = 0, seedCursor = 0, pendingCalls = 0, buildingsAtCall = 0,
@@ -727,9 +731,9 @@ local function runStep(state : GameScriptState<TownControlState>, now : number)
       taken[#taken + 1] = e
     end
   end
-  -- Said out loud: with every town left off the mod builds nothing, and nothing else would show why.
-  if leftOff > 0 then
-    problem("left-off", string.format("%d of %d towns have development switched off and are not in this mod's list: they are left alone and nothing is built in them", leftOff, count))
+  if not reported["tloc-start"] then
+    reported["tloc-start"] = true
+    say(string.format("TLOC start towns=%d off-not-listed=%d (this test build takes those over) taken=%d", count, leftOff, #taken))
   end
   if #taken > 0 then
     state:set(s)

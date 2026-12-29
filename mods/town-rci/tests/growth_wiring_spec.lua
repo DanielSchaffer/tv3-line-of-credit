@@ -403,20 +403,18 @@ test("wiring: a town with no freight still builds industry, next to its industry
 end)
 
 -- Seen in game: a save kept development off in every town while the script state listing those towns was gone (the
--- save had been played with a build without this script). Nothing was built and nothing said why.
-test("wiring: towns that are off and not in the list are left alone, and the log says so", function()
-  local w = setup({ optionOn = true, towns = { [1] = false, [2] = false, [3] = true } })
+-- save had been played with a build without this script). This TEST BUILD takes those towns over; the PR leaves them
+-- alone and logs it.
+test("wiring: the test build takes over towns that are off and not in the list, and visits them", function()
+  local w = setup({ optionOn = true, towns = { [1] = false, [2] = false } })
   w.step()
-  local said = 0
+  w.step()
+  ok(w.state().towns[1] and w.state().towns[2], "both taken")
+  local start, first = 0, 0
   for _, line in ipairs(w.log) do
-    if line:find("2 of 3 towns have development switched off", 1, true) then said = said + 1 end
+    if line:find("TLOC start towns=2 off-not-listed=2", 1, true) then start = start + 1 end
+    if line:find("TLOC first-visit", 1, true) then first = first + 1 end
   end
-  eq(said, 1)
-  eq(w.count("dev", 1), 0); eq(w.count("dev", 2), 0)
-  eq(w.state().towns[1], nil); eq(w.state().towns[2], nil)
-  w.step()
-  local again = 0
-  for _, line in ipairs(w.log) do if line:find("switched off", 1, true) then again = again + 1 end end
-  eq(again, 1, "once per session")
+  eq(start, 1); eq(first, 1)
   w.restore()
 end)
