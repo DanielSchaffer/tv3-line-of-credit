@@ -349,8 +349,8 @@ end
 -- Returns the picks (index into `candidates`, type, whether it was aimed at a type).
 local function chooseSites(ctx : StepContext, s : TownControlState, e : Engine.Entity, candidates : {integer}, wanted : integer, buildings : {Engine.Entity}, shortfall : {number}) : {TownPick}
   local started = clock()
-  say(string.format("TLOC visit town=%d candidates=%d wanted=%d buildings=%d shortfall=%s,%s,%s noiseSensitivity=%s (overridden; the save has %s)",
-    e as integer, #candidates, wanted, #buildings, f(shortfall[1]), f(shortfall[2]), f(shortfall[3]),
+  say(string.format("TLOC visit town=%d name=%s candidates=%d wanted=%d buildings=%d shortfall=%s,%s,%s noiseSensitivity=%s (overridden; the save has %s)",
+    e as integer, api.engine.util.getEntityName(e), #candidates, wanted, #buildings, f(shortfall[1]), f(shortfall[2]), f(shortfall[3]),
     f(TEST_NOISE_SENSITIVITY), f(town_util.getRatingSensitivity(town_util.externalGetTownState(e), "noise"))))
   local centre = entity_util.getPosition(e)
   local stops : {TownStopRecord} = {}

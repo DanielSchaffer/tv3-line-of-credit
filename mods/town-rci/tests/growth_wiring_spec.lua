@@ -28,6 +28,7 @@ local function setup(opts)
       config = { getModParams = function() return { danielschaffer_town_rci = { [KEY] = world.optionOn and 1 or 0 } } end },
       util = {
         getWorld = function() return 0 end,
+        getEntityName = function(e) return "town " .. tostring(e) end,
         town = { computeActualTownBuildingCapacityPerType = function() return { { 5 }, { 5 }, { 5 } } end },
       },
       getComponent = function(e, kind)
