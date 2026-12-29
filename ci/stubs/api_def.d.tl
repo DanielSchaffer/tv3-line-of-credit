@@ -103,6 +103,7 @@ global record Engine
 			position1 : Vec3f
 			roadDevelopmentLocked : boolean
 			roadTemplate : string
+			type : BaseEdgeType
 			distance : number
 		end
 
@@ -266,7 +267,18 @@ global record ApiTypeNodeId
 	new : function(Engine.Entity, integer) : NodeId
 end
 
+global record BaseEdgeType
+	NORMAL : BaseEdgeType
+	BRIDGE : BaseEdgeType
+	TUNNEL : BaseEdgeType
+end
+
+global record ApiParcelSystem
+	getParcelData : function(Engine.Entity) : any
+end
+
 global record ApiTypeEnum
+	BaseEdgeType : BaseEdgeType
 	Carrier : ApiTypeCarrier
 	StockListType : ApiTypeStockListType
 	TransportMode : ApiTypeTransportMode
@@ -412,6 +424,7 @@ global record ApiEngineSystem
 	catchmentAreaSystem : ApiCatchmentAreaSystem
 	townBuildingSystem : ApiTownBuildingSystem
 	streetSystem : ApiStreetSystem
+	parcelSystem : ApiParcelSystem
 	gameScriptSystem : ApiGameScriptSystem
 end
 

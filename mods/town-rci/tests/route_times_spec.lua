@@ -57,7 +57,10 @@ local function fakeApi(world)
     end,
     BASE_EDGE = function(e)
       local s = segments[e]
-      return s and { node0 = s[1], node1 = s[2], position0 = { x = e % 500, y = 0 }, position1 = { x = e % 500, y = 10 } }
+      -- one segment in ten is a tunnel and one a bridge
+      return s and { node0 = s[1], node1 = s[2], position0 = { x = e % 500, y = 0, z = 0 },
+        position1 = { x = e % 500, y = 10, z = 0 }, type = ({ "TUNNEL", "BRIDGE" })[e % 10] or "NORMAL",
+        roadTemplate = "street" }
     end,
     BASE_EDGE_STREET = function() return {} end,
     BASE_NODE = function(e) return e <= NODES and {} or nil end,
@@ -80,7 +83,7 @@ local function fakeApi(world)
   return {
     type = {
       ComponentType = types,
-      enum = { TransportMode = { TRUCK = "TRUCK" } },
+      enum = { TransportMode = { TRUCK = "TRUCK" }, BaseEdgeType = { NORMAL = "NORMAL", BRIDGE = "BRIDGE", TUNNEL = "TUNNEL" } },
       NodeId = { new = function(e, i) return { entity = e, index = i } end },
       Vec2f = { new = function(x, y) return { x = x, y = y } end },
     },
@@ -116,6 +119,10 @@ local function fakeApi(world)
           getNode2StreetEdgeMap = function() return nodeSegments end,
           getNodeStreetSegments = function(n) return nodeSegments[n] end,
         },
+        -- and one has no parcels
+        parcelSystem = { getParcelData = function(e)
+          return { leftEntities = e % 10 == 3 and {} or { 1, 2 }, rightParcels = {} }
+        end },
         townBuildingSystem = { getTown2BuildingMap = function() return buildings end },
         lineSystem = { getLines = function() return { 1, 2, 3, 4, 5 } end },
         transportVehicleSystem = { getLineVehicles = function() return { 1 } end },
@@ -180,9 +187,22 @@ test("route times: on a graph as large as the logged one the run is short, witho
   local graphLine
   for _, line in ipairs(lines) do graphLine = graphLine or line.text:match("graph streetsAndNodes=.*") end
   eq(graphLine, "graph streetsAndNodes=37583 truckLanes=68273")
+  -- tunnels, bridges and segments without parcels are logged but are no candidates
+  local sites = 0
+  for _, line in ipairs(lines) do
+    local beside, used, noTruck, tunnel, bridge, noParcels = line.text:match(
+      "sites %w+: segments=%d+ besideIndustry=(%d+) candidates=(%d+) leftOut: noTruckLane=(%d+) tunnel=(%d+) bridge=(%d+) noParcels=(%d+)")
+    if beside then
+      sites = sites + 1
+      ok(tonumber(used) > 0 and tonumber(tunnel) > 0 and tonumber(bridge) > 0 and tonumber(noParcels) > 0, line.text)
+      eq(used + noTruck + tunnel + bridge + noParcels, tonumber(beside))
+    end
+    ok(not line.text:find("seg .* type=tunnel .* use=candidate"), line.text)
+  end
+  eq(sites, 3)
   if os.getenv("TROUTE_SHOW") then
     for _, line in ipairs(lines) do
-      if not line.text:find("TROUTE cand", 1, true) then realPrint(line.update, line.text) end
+      if not line.text:find("TROUTE cand", 1, true) and not line.text:find("TROUTE seg", 1, true) then realPrint(line.update, line.text) end
     end
     realPrint("updates", world.updates, "longest", longest, "first", first.spread, first.check, first.movepath)
   end

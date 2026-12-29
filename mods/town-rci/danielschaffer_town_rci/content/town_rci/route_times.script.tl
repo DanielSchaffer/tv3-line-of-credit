@@ -1,4 +1,4 @@
--- TEST BUILD ONLY (branch route-times-run3): logs truck route times, lines starting "TROUTE". It sends no command, so
+-- TEST BUILD ONLY (branch route-times-sites): logs truck route times, lines starting "TROUTE". It sends no command, so
 -- it changes nothing in the game. town_growth.gs.lua runs this instead of the growth control.
 -- Game scripts run in several Lua states. The work (a graph of every street's truck lanes, then searches over it) is
 -- module data of one copy, the owner named in the script state; another copy starts over if the owner stops running.
@@ -45,6 +45,12 @@ local record Value
   time : number   -- round trip, driving alone
   cost : number   -- round trip with junction delays
   len : number
+end
+
+-- What `parcelSystem.getParcelData` returns; the game's declarations give it as `any`.
+local record ParcelData
+  leftEntities : {Engine.Entity}
+  rightParcels : {Engine.Entity}
 end
 
 local record Candidate
@@ -256,8 +262,52 @@ local function graphStep() : Step
   end }
 end
 
--- One town's industry candidates, as the growth control looks for them: street segments near its industry and centre
--- and those connected to them, the ones whose nearest building is industry.
+local parcelsUnread = false
+
+-- Parcels along both sides of a segment, the places where town buildings can stand; nil when they cannot be read.
+local function parcelsOf(e : Engine.Entity) : integer
+  local ok, count = pcall(function() : integer
+    local data = api.engine.system.parcelSystem.getParcelData(e) as ParcelData
+    if data == nil then return 0 end
+    return #data.leftEntities + #data.rightParcels
+  end)
+  if ok then return count end
+  if not parcelsUnread then
+    parcelsUnread = true
+    say("ERROR parcels not read, so not used to leave segments out: " .. tostring(count))
+  end
+  return nil
+end
+
+local MODES <const> : {string} = { "PERSON", "CAR", "BUS", "TRUCK", "TRAM", "ELECTRIC_TRAM", "TRAM_TRACK",
+  "ELECTRIC_TRAM_TRACK", "TRAIN", "AIRCRAFT", "SMALL_AIRCRAFT" }
+
+-- The transport modes any lane of the segment allows.
+local function modesOf(lanes : {Edge}) : string
+  local byName = api.type["enum"].TransportMode as {string : TransportMode}
+  local out : {string} = {}
+  for _, name in ipairs(MODES) do
+    local m = byName[name]
+    for _, lane in ipairs(lanes) do
+      if m ~= nil and lane.transportModes[m] then
+        out[#out + 1] = name
+        break
+      end
+    end
+  end
+  return table.concat(out, ",")
+end
+
+local function edgeTypeName(base : Engine.Component.BaseEdge) : string
+  local types = api.type["enum"].BaseEdgeType
+  if base.type == types.TUNNEL then return "tunnel" end
+  if base.type == types.BRIDGE then return "bridge" end
+  return "normal"
+end
+
+-- One town's industry candidates: street segments near its industry and centre and those connected to them, as the
+-- growth control looks for them; of those whose nearest building is industry, the ones on the ground that trucks can
+-- use and that have parcels. Every one of them gets a `seg` line, left out or not.
 local function candidatesStep(site : Site) : Step
   local town = site.town
   local buildings : {{number}} = {}   -- x, y, 1 when industry
@@ -266,6 +316,8 @@ local function candidatesStep(site : Site) : Step
   local ids : {Engine.Entity} = nil
   local found : {integer} = nil
   local b, f = 1, 1
+  local beside = 0
+  local leftOut : {string : integer} = {}
   local node2edges : {Engine.Entity : {Engine.Entity}} = nil
   local function near(x : number, y : number, radius : number)
     for _, e in ipairs(api.engine.util.octree.findEntitiesInCircle(api.type.Vec2f.new(x, y), radius, api.type.ComponentType.BASE_EDGE)) do
@@ -301,7 +353,8 @@ local function candidatesStep(site : Site) : Step
     if industry ~= 1 then return end
     local c : Candidate = { edge = id, x = x, y = y, lanes = {}, ends = {}, parts = {}, ways = {} }
     local truck = truckMode()
-    for _, lane in ipairs(network(e).edges) do
+    local lanes = network(e).edges
+    for _, lane in ipairs(lanes) do
       if lane.transportModes[truck] then
         local len, speed = lane.geometry.length, speedOf(lane)
         c.lanes[#c.lanes + 1] = { from = key(lane.conns[1]), to = key(lane.conns[2]), len = len, speed = speed }
@@ -312,7 +365,17 @@ local function candidatesStep(site : Site) : Step
         end
       end
     end
-    site.candidates[#site.candidates + 1] = c
+    local kind, parcels = edgeTypeName(base), parcelsOf(e)
+    local use = #c.lanes == 0 and "noTruckLane" or kind ~= "normal" and kind or parcels == 0 and "noParcels" or "candidate"
+    beside = beside + 1
+    say(string.format("seg %s x=%.0f y=%.0f z=%.1f type=%s parcels=%s use=%s modes=%s template=%s", town.name, x, y,
+      (base.position0.z + base.position1.z) / 2, kind, parcels and tostring(parcels) or "?", use, modesOf(lanes),
+      tostring(base.roadTemplate)))
+    if use == "candidate" then
+      site.candidates[#site.candidates + 1] = c
+    else
+      leftOut[use] = (leftOut[use] or 0) + 1
+    end
   end
   return { name = "candidates " .. town.name, run = function() : boolean
     if ids == nil then
@@ -344,7 +407,9 @@ local function candidatesStep(site : Site) : Step
     for i = f, math.min(f + 19, #found) do classify(found[i]) end
     f = f + 20
     if f <= #found then return false end
-    say(string.format("sites %s: segments=%d industry=%d", town.name, #found, #site.candidates))
+    say(string.format("sites %s: segments=%d besideIndustry=%d candidates=%d leftOut: noTruckLane=%d tunnel=%d bridge=%d noParcels=%d",
+      town.name, #found, beside, #site.candidates, leftOut["noTruckLane"] or 0, leftOut["tunnel"] or 0,
+      leftOut["bridge"] or 0, leftOut["noParcels"] or 0))
     return true
   end }
 end
