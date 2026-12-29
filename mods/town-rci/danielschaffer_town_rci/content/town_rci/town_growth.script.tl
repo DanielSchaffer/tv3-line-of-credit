@@ -319,6 +319,23 @@ local function readSupply(ctx : StepContext, e : Engine.Entity, buildings : {Eng
   return read
 end
 
+-- TEST: a segment's car lanes, for the log: the highest posted limit, the lowest curve limit, the lowest current speed
+-- (all metres per second) and the lowest flow (current speed over min of the two limits).
+local function roadReading(edge : Engine.Entity) : string
+  local network = api.engine.getComponent(edge, api.type.ComponentType.TRANSPORT_NETWORK) as Engine.Component.TransportNetwork
+  local car = api.type["enum"].TransportMode.CAR
+  local posted, curve, speed, flow = 0.0, math.huge, math.huge, math.huge
+  for _, lane in ipairs(network.edges) do
+    local limit = math.min(lane.speedLimit, lane.curveSpeedLimit)
+    if lane.transportModes[car] and limit > 0 then
+      posted, curve = math.max(posted, lane.speedLimit), math.min(curve, lane.curveSpeedLimit)
+      speed, flow = math.min(speed, lane.curSpeed), math.min(flow, lane.curSpeed / limit)
+    end
+  end
+  if posted == 0 then return "limit=- curveLimit=- speed=- flow=-" end
+  return string.format("limit=%.2f curveLimit=%.2f speed=%.2f flow=%.2f", posted, curve, speed, flow)
+end
+
 -- Average noise (power; the rank is all that is used) at a point, as the game's noise overlay and building window show it.
 local function noiseAt(at : Vec2f) : number
   return api.engine.system.emissionGridSystem.getInterpolatedEmission(at, true, api.type.EmissionGrid.Type.Noise)
@@ -444,18 +461,22 @@ local function chooseSites(ctx : StepContext, s : TownControlState, e : Engine.E
     requestNo = requestNo + 1
     local rec : {string} = {}
     local rankAll : {integer : number} = {}
-    for _, i in ipairs(pool) do if noise[i] == nil then noise[i] = noiseAt(points[i]) end end
-    rankAll = needs.ranks(noise, pool)
+    local every : {integer} = {}
+    for i = 1, #points do
+      every[i] = i
+      if noise[i] == nil then noise[i] = noiseAt(points[i]) end
+    end
+    rankAll = needs.ranks(noise, every)
     for _, i in ipairs(pool) do
       local counts = nearbyCounts(i)
       local sup = supplied(i)
       local full : TownSiteValues = { closeness = base[i].closeness, stop = base[i].stop, road = base[i].road,
-        noiseRank = rankAll[i], homes = counts[1], shops = counts[2], supply = sup }
+        fastRoad = base[i].fastRoad, noiseRank = rankAll[i], homes = counts[1], shops = counts[2], supply = sup }
       local fa = needs.factors(sub, full, params)
       local db = api.util.powerToDecibel(noise[i] > 0 and noise[i] or 0)
       local dist = math.sqrt((points[i].x - centre.x) ^ 2 + (points[i].y - centre.y) ^ 2)
-      rec[#rec + 1] = string.format("TLOC cand req=%d i=%d x=%.0f y=%.0f dist=%.0f noise=%s noiseDb=%s noiseRank=%s stop=%s road=%s shops=%d homes=%d supply=%d | pull=%s stopF=%s roadF=%s shopsF=%s homesF=%s quietF=%s supplyF=%s odds=%s",
-        requestNo, i, points[i].x, points[i].y, dist, string.format("%.3g", noise[i]), f(db), f(rankAll[i]), f(base[i].stop), f(base[i].road), counts[2], counts[1], sup,
+      rec[#rec + 1] = string.format("TLOC cand req=%d i=%d x=%.0f y=%.0f dist=%.0f noise=%s noiseDb=%s noiseRank=%s stop=%s road=%s fastRoad=%s %s shops=%d homes=%d supply=%d | pull=%s stopF=%s roadF=%s shopsF=%s homesF=%s quietF=%s supplyF=%s odds=%s",
+        requestNo, i, points[i].x, points[i].y, dist, string.format("%.3g", noise[i]), f(db), f(rankAll[i]), f(base[i].stop), f(base[i].road), f(base[i].fastRoad), roadReading(candidates[i] as Engine.Entity), counts[2], counts[1], sup,
         f(fa.pull), f(fa.stop), f(fa.road), f(fa.shops), f(fa.homes), f(fa.quiet), f(fa.supply), f(needs.odds(sub, values[i], params)))
     end
     traces[#traces + 1] = { no = requestNo, kind = kind, sub = sub.name, pool = #pool, lines = rec, readMs = (clock() - t0) * 1000 }
@@ -539,6 +560,7 @@ local function visit(s : TownControlState, ctx : StepContext, e : Engine.Entity,
     local asked = lastVisit[e as integer]
     if known ~= nil and asked ~= nil then
       say(string.format("TLOC result town=%d requests=%d newBuildings=%d", e as integer, #asked, #fresh))
+      local centre = entity_util.getPosition(e)
       local used : {integer : boolean} = {}
       for _, b in ipairs(fresh) do
         local site = siteOfBuilding(b)
@@ -549,8 +571,8 @@ local function visit(s : TownControlState, ctx : StepContext, e : Engine.Entity,
             if not used[r.no] and d < bestD then best, bestD = r, d end
           end
           if best ~= nil then used[best.no] = true end
-          say(string.format("TLOC built building=%d type=%d x=%.0f y=%.0f nearestRequest=%s (asked type %s, sub %s) %.0f m away",
-            b as integer, site.type, site.x, site.y, best and tostring(best.no) or "none", best and tostring(best.kind) or "-", best and best.sub or "-", bestD == math.huge and -1 or bestD))
+          say(string.format("TLOC built building=%d type=%d x=%.0f y=%.0f nearestRequest=%s (asked type %s, sub %s) %.0f m away, %.0f m from the centre",
+            b as integer, site.type, site.x, site.y, best and tostring(best.no) or "none", best and tostring(best.kind) or "-", best and best.sub or "-", bestD == math.huge and -1 or bestD, math.sqrt((site.x - centre.x) ^ 2 + (site.y - centre.y) ^ 2)))
         end
       end
       for _, r in ipairs(asked) do
