@@ -90,6 +90,17 @@ global record TownControlConfig
 	UPGRADE_BUILDINGS : boolean
 	LOG_DAYS : number
 	TOP_UP_MISS_LIMIT : integer
+	ROUTE_DESTINATIONS : integer
+	ROUTE_TIME_FACTOR : number
+	ROUTE_STOP_SECONDS : number
+	ROUTE_POWER : number
+	ROUTE_CAP : number
+	ROUTE_SITE_RADIUS : number
+	ROUTE_START_MS : number
+	ROUTE_REFRESH_MS : number
+	ROUTE_BUDGET_MS : number
+	ROUTE_BEAT_MS : number
+	ROUTE_TAKEOVER_MS : number
 end
 
 global record TownControlOption
@@ -202,6 +213,7 @@ global record TownControlState
 	usageMs : number        -- game time of the last stop sample (the gate for the one copy that samples)
 	searchCursor : integer  -- which controlled town the next sample searches around
 	topUpBroken : boolean
+	routes : TownRouteState  -- nil until the first search of industry routes
 end
 
 global record TownControlStateLogic
@@ -223,6 +235,9 @@ global record TownSiteScore
 	roadValue : function(lowestRatio : number | nil, freeAt : number) : number
 	roadBonus : function(base : number, sensitivity : number, cap : number) : number
 	pick : function(weights : {number}, count : integer, rand : function() : number) : {integer}
+	tripRate : function(straight : number, there : number, back : number, factor : number, stops : number) : number
+	median : function(values : {number}) : number
+	tripFactor : function(score : number | nil, median : number, power : number, cap : number) : number
 end
 
 global record TownBuildingSite
@@ -240,6 +255,7 @@ global record TownSubType
 		quiet : number           -- noise: this times the odds for the quietest site, divided by it for the loudest (at Normal sensitivity)
 		supply : number          -- freight supply: up to 1 + this
 		fastRoads : boolean      -- the road factor uses fastRoad instead of road
+		trip : boolean           -- truck routes to the towns that want cargo (industry)
 	end
 
 	name : string
@@ -261,6 +277,7 @@ global record TownSiteValues
 	homes : number
 	noiseRank : number       -- 0 the quietest of the pool, 1 the loudest
 	supply : number          -- 1 when supplied, else 0
+	trip : number            -- the factor from the site's truck route score, 1 when it has none
 end
 
 global record TownNeedsParams
@@ -269,6 +286,7 @@ global record TownNeedsParams
 	homesFull : number
 	noiseSensitivity : number
 	noiseCap : number
+	routes : boolean         -- the town has route scores, so fastRoads counts free flow only
 end
 
 global record TownSiteFactors
@@ -279,6 +297,7 @@ global record TownSiteFactors
 	homes : number
 	quiet : number
 	supply : number
+	trip : number
 end
 
 global record TownSiteNeeds
@@ -312,4 +331,63 @@ end
 global record TownTransportReader
 	sample : function(s : TownControlState, now : number, controlled : {Engine.Entity}, allTowns : {Engine.Entity})
 	roadRatio : function(edge : Engine.Entity) : number | nil, number | nil
+end
+
+-- Truck route search (route_graph.tl). A node is a lane end, "entity:index".
+global record TownRouteGraph
+	record Arc
+		to : string
+		len : number
+		speed : number          -- m/s
+	end
+	record Lane
+		from : string
+		to : string
+		len : number
+		speed : number
+	end
+	record Search
+		arcs : {string : {Arc}}
+		top : number            -- the truck's top speed
+		time : {string : number}
+		heap : {any}
+	end
+
+	start : function(arcs : {string : {Arc}}, starts : {string}, top : number) : Search
+	advance : function(search : Search, count : integer) : boolean
+	add : function(arcs : {string : {Arc}}, back : {string : {Arc}}, from : string, arc : Arc)
+	trip : function(search : Search, lanes : {Lane}, reversed : boolean) : number | nil
+end
+
+-- A place industry may send cargo to.
+global record TownMarket
+	id : integer
+	name : string
+	x : number
+	y : number
+	weight : number          -- unmet demand
+	unmet : {number}         -- per land use (R, C, I)
+end
+
+global record TownDestinations
+	unmet : function(demands : {{CargoTypeSupplyDemand}}) : {number}
+	choose : function(markets : {TownMarket}, limit : integer) : {TownMarket}
+end
+
+-- The industry route search, saved in the growth script state.
+global record TownRouteState
+	owner : string           -- the copy of the script searching now; nil between rounds
+	beatMs : number          -- when it last said so
+	doneMs : number          -- when the last round ended
+	scores : {integer : {integer : number}}   -- per town, per street segment
+end
+
+global record TownRouteHooks
+	isOn : function() : boolean
+	siteOf : function(Engine.Entity) : TownBuildingSite
+end
+
+-- Engine side of the industry route search.
+global record TownRouteReader
+	update : function(state : GameScriptState<TownControlState>, now : number, hooks : TownRouteHooks)
 end

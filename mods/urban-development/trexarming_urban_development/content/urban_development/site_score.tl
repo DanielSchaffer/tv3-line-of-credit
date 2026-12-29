@@ -62,4 +62,26 @@ function M.pick(weights : {number}, count : integer, rand : function() : number)
   return out
 end
 
+-- What a truck is paid for, per second: straight distance over the round trip's driving time (`there` + `back`, seconds,
+-- from lane lengths and speeds; `factor` brings them to real driving) plus the time at the two stops.
+function M.tripRate(straight : number, there : number, back : number, factor : number, stops : number) : number
+  return straight / (factor * (there + back) + stops)
+end
+
+function M.median(values : {number}) : number
+  local sorted : {number} = {}
+  for i, v in ipairs(values) do sorted[i] = v end
+  table.sort(sorted)
+  local n = #sorted
+  if n == 0 then return 0 end
+  return (sorted[math.floor((n + 1) / 2)] + sorted[math.floor(n / 2) + 1]) / 2
+end
+
+-- The odds factor of an industry site from its score against the town's median score: (score / median) ^ power, kept
+-- between 1 / cap and cap, so it is a preference and rules nothing out. 1 for a site with no score.
+function M.tripFactor(score : number | nil, median : number, power : number, cap : number) : number
+  if score == nil or median <= 0 then return 1 end
+  return math.max(1 / cap, math.min(cap, (score as number / median) ^ power))
+end
+
 return M

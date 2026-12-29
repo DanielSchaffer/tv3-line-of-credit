@@ -143,3 +143,8 @@ Towns differ in what they ask for, and the differences are small at the lowest l
 - `minTier` is missing in the level-0 commercial entry; the script compares against it, so the engine must default it to 0 (**inferred**).
 
 **Smallest in-game test.** Log each town's level together with its `cargoNeeds` (read via `api.engine.getComponent(town, api.type.ComponentType.TOWN).cargoNeeds`) on a new map: once right after it loads, once after each town's first cargo delivery and again after each of its level-ups. That confirms the needs exist from the start, shows the first pick, and shows what happens at levels 7 and 11, including whether a town without cargo deliveries gets nothing.
+
+## What a delivery pays
+
+- Pay per item is `3.8 x straight-line distance x the cargo income setting x the company rank multiplier`, where the distance also adds 8 m per metre of height gained. Time, speed, waiting, demand and the vehicle are not inputs; every base freight cargo has the same rate (**files**: `cargo_income.script.lua`, `cargotype.script.lua`). That the price follows the straight line to the receiving building, with the factor 3.8, fits logged ticket prices (**game**).
+- Town industry buildings consume cargo and make none: every rule of their stock lists has `output = {}`; cargo is made by the map's industries (**files**: `townbuildingutil.lua`).

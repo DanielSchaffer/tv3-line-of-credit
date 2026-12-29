@@ -13,6 +13,7 @@ local score = ug_require "trexarming_urban_development::/urban_development/site_
 local needs = ug_require "trexarming_urban_development::/urban_development/site_needs.tl" as TownSiteNeeds
 local steering = ug_require "trexarming_urban_development::/urban_development/type_steering.tl" as TownTypeSteering
 local reader = ug_require "trexarming_urban_development::/urban_development/transport_reader.tl" as TownTransportReader
+local routes = ug_require "trexarming_urban_development::/urban_development/route_reader.tl" as TownRouteReader
 local gstate = ug_require "trexarming_urban_development::/urban_development/growth_state.tl" as TownControlStateLogic
 local glog = ug_require "trexarming_urban_development::/urban_development/growth_log.tl" as TownControlLog
 local demand = ug_require "trexarming_urban_development::/urban_development/demand.tl" as TownRciDemand
@@ -310,7 +311,13 @@ local function chooseSites(ctx : StepContext, s : TownControlState, e : Engine.E
   local stops : {TownStopRecord} = {}
   for _, rec in pairs(s.stops) do stops[#stops + 1] = rec end
   local townState = town_util.externalGetTownState(e)
+  -- Truck route scores of the segments beside industry (route_reader.tl); nil until a search has finished.
+  local tripScores : {integer : number} = s.routes and s.routes.scores and s.routes.scores[e as integer]
+  local tripValues : {number} = {}
+  for _, value in pairs(tripScores or {}) do tripValues[#tripValues + 1] = value end
+  local tripMedian = score.median(tripValues)
   local params : TownNeedsParams = {
+    routes = tripScores ~= nil,
     roadBonus = score.roadBonus(config.ROAD_BONUS, town_util.getRatingSensitivity(townState, "traffic_congestion"), config.ROAD_SENSITIVITY_CAP),
     shopsFull = config.NEAR_SHOPS_FULL, homesFull = config.NEAR_HOMES_FULL,
     noiseSensitivity = town_util.getRatingSensitivity(townState, "noise"), noiseCap = config.NOISE_CAP,
@@ -327,6 +334,7 @@ local function chooseSites(ctx : StepContext, s : TownControlState, e : Engine.E
       stop = score.bestStop(at.x, at.y, stops, config.STOP_RANGE_METRES, config.NO_ROOM_FACTOR),
       road = score.roadValue(ratio, config.FREE_FLOW_RATIO),
       fastRoad = score.roadValue(speed, config.FREE_FLOW_RATIO * config.FAST_ROAD_LIMIT),
+      trip = score.tripFactor(tripScores and tripScores[id], tripMedian, config.ROUTE_POWER, config.ROUTE_CAP),
     }
   end
   local sites : {TownBuildingSite} = {}
@@ -400,7 +408,7 @@ local function chooseSites(ctx : StepContext, s : TownControlState, e : Engine.E
     end
     local values : {integer : TownSiteValues} = {}
     for _, i in ipairs(pool) do
-      local v : TownSiteValues = { closeness = base[i].closeness, stop = base[i].stop, road = base[i].road, fastRoad = base[i].fastRoad }
+      local v : TownSiteValues = { closeness = base[i].closeness, stop = base[i].stop, road = base[i].road, fastRoad = base[i].fastRoad, trip = base[i].trip }
       if wants.quiet then v.noiseRank = ranks[i] end
       if wants.shops or wants.homesNotShops then
         local counts = nearbyCounts(i)
@@ -411,7 +419,18 @@ local function chooseSites(ctx : StepContext, s : TownControlState, e : Engine.E
     end
     return function(i : integer) : number return needs.odds(sub, values[i], params) end
   end
-  return steering.choose(steering.nearestTypes(points, sites), shortfall, wanted, math.random, weigh)
+  local picks = steering.choose(steering.nearestTypes(points, sites), shortfall, wanted, math.random, weigh)
+  if tripScores then
+    for _, pick in ipairs(picks) do
+      local edge = candidates[pick.site]
+      if pick.type == 3 then
+        say(string.format("%s ROUTES %s: industry call to segment %d, score %s (median %.2f), odds x%.2f", glog.PREFIX,
+          api.engine.util.getEntityName(e), edge, tripScores[edge] and string.format("%.2f", tripScores[edge]) or "none",
+          tripMedian, base[pick.site].trip))
+      end
+    end
+  end
+  return picks
 end
 
 -- ---- experience ------------------------------------------------------------------------------------------------
@@ -698,6 +717,8 @@ local function subscribe(state : GameScriptState<TownControlState>)
   state:subscribeToEvent("addExperiencePercentage")
 end
 
+local routeHooks : TownRouteHooks = { isOn = readOption, siteOf = siteOfBuilding }
+
 local ret : GameScript<TownControlState> = {
   update = function(_userParams : table, state : GameScriptState<TownControlState>, dt : number) : any
     if stopped then return end
@@ -706,6 +727,7 @@ local ret : GameScript<TownControlState> = {
     ticks = ticks + 1
     local ok, err = pcall(function() : string
       local now = gameTimeMs()
+      routes.update(state, now, routeHooks)
       if now < nextStepMs then return "" end
       nextStepMs = now + config.STEP_DAYS * dayMs()
       runStep(state, now)
