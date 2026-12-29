@@ -101,7 +101,7 @@ local M : TownControlConfig = {
   -- "Nearby" and when it counts as full: shops within NEAR_METRES of a site, at NEAR_SHOPS_FULL of them the city homes' want
   -- is at full strength; NEAR_HOMES_FULL homes count as "many" for neighbourhood shops.
   NEAR_METRES = 300,
-  NEAR_SHOPS_FULL = 6,
+  NEAR_SHOPS_FULL = 40,
   NEAR_HOMES_FULL = 30,
   -- The noise sensitivity (a multiplier, 0 Off, 1 Normal) scales the noise want, but never above NOISE_CAP times / below 1/NOISE_CAP.
   NOISE_CAP = 5,
