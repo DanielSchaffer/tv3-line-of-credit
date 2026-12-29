@@ -50,8 +50,9 @@ local M : TownControlConfig = {
   ROAD_BONUS = 1,
   FREE_FLOW_RATIO = 0.67,
   -- A sub-type that wants fast roads (industry) reads the lowest car-lane speed itself instead: full for a free-flowing street
-  -- with this speed limit (metres per second; 13.89 is 50 km/h) or faster, less for a slower or jammed one.
-  FAST_ROAD_LIMIT = 13.89,
+  -- with this speed limit (metres per second; 27.78 is 100 km/h, the slowest highway) or faster, less for a slower or jammed
+  -- one. Shipped speed limits: town streets 30 to 60 km/h, country roads 60 and 80, highways 100 and 120 (street templates).
+  FAST_ROAD_LIMIT = 27.78,
   -- The Traffic Sensitivity setting (a multiplier, 0 Off to 3 Extreme, 1 Normal) scales ROAD_BONUS for the town, but at
   -- most to ROAD_SENSITIVITY_CAP times.
   ROAD_SENSITIVITY_CAP = 1.5,
