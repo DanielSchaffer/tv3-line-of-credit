@@ -54,6 +54,15 @@ Town-wide: `api.engine.util.town.getTownDeliveriesStats(town, intervalMs, perLin
 
 - Finding buildings near a point: `api.engine.util.octree.findEntitiesInCircle(Vec2f, radius, componentType)` ([towns.md](towns.md)).
 
+### Industry readings (game: one town, one cargo, 8 weekly readings over 7 weeks)
+
+Read in Bootle (230 industry buildings, bricks the only industry cargo, a rail station and a truck station with working freight lines, bus stops). Limits: one town, one cargo, 7 weeks. What this means for supply: [cargo.md](../game-mechanics/cargo.md) ("Which industry gets cargo").
+
+- `api.engine.system.catchmentAreaSystem.getStationCatchables(station, true)` gives what is in a station's **cargo** catchment, `(station, false)` the **passenger** catchment. A building is "in a freight catchment" when a station with a working freight line lists it under `true`. **game**
+- The same readings as for shops work on industry buildings: `STOCK_LIST.stockDatas[i].consumeFrequency` (above 0 for 126 of the 128 buildings in a served catchment, and it stays above 0 for at least 7 weeks without a delivery), `getStockCount` (held stock, 99 to 108 buildings) and the `OnCalcTicketPrice` event counted per `stockListEntity` (26 buildings received an item). **game**
+- `getStationCatchables` for a bus stop lists industry too, but none of that industry (0 of 73) consumed or received anything. Being in a cargo catchment is not enough; the station needs a working line that carries the cargo. **game**
+- Cost per call (**game**): stock, catchments and lines for 512 industry buildings and shops 59.9 ms the first time and 7.5 to 22.1 ms after; 27 stations with lines and catchments 56 to 69 ms; all 6398 buildings on the map 41.5 to 66.1 ms. Keep and refresh such reads rarely (about once a game week per town).
+
 ## Removing a mod from a save
 
 - `mod.json` has `severityAdd` and `severityRemove` (`None`, `Warning`, `Critical`); when unset, removing defaults to `Warning` ([mod-packaging.md](mod-packaging.md)). **files** (wiki-sourced there).
