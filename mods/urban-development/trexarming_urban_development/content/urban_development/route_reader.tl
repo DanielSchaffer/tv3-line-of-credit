@@ -127,7 +127,8 @@ local function candidateStep(town : TownWork, siteOf : function(Engine.Entity) :
       return false
     end
     for i = at, math.min(at + 19, #buildings) do
-      local site = siteOf(buildings[i])
+      -- Gone since the list was copied: the town replaced it, or the player bulldozed it.
+      local site = api.engine.entityExists(buildings[i]) and siteOf(buildings[i]) or nil
       if site ~= nil and site.type == 3 then
         for _, e in ipairs(api.engine.util.octree.findEntitiesInCircle(api.type.Vec2f.new(site.x, site.y), config.ROUTE_SITE_RADIUS, api.type.ComponentType.BASE_EDGE)) do
           if not seen[e as integer] then
@@ -170,8 +171,11 @@ local function graphStep(work : Job) : function() : boolean
       return false
     end
     for i = at, math.min(at + 99, #list) do
-      for _, lane in ipairs(truckLanes(list[i] as Engine.Entity)) do
-        graph.add(work.arcs, work.back, lane.from, { to = lane.to, len = lane.len, speed = lane.speed })
+      local e = list[i] as Engine.Entity
+      if api.engine.entityExists(e) then
+        for _, lane in ipairs(truckLanes(e)) do
+          graph.add(work.arcs, work.back, lane.from, { to = lane.to, len = lane.len, speed = lane.speed })
+        end
       end
     end
     at = at + 100
@@ -219,7 +223,7 @@ local function newJob(now : number, controlled : {Engine.Entity}, hooks : TownRo
   local work : Job = { steps = {}, dests = {}, towns = {}, arcs = {}, back = {}, startMs = now, updates = 0, longestMs = 0 }
   work.steps[1] = function() : boolean
     work.truck = fastestTruck()
-    work.dests = destinations.choose(markets(), config.ROUTE_DESTINATIONS)
+    work.dests = destinations.choose(markets())
     if work.truck == nil or #work.dests == 0 then
       say(work.truck == nil and "no truck on sale, industry not scored" or "no town has unmet demand, industry not scored")
       work.steps = { work.steps[1] }

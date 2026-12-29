@@ -36,9 +36,10 @@ Measured times: `transportVehicleSystem.getLineCargoInfo(line, cargo)` has `sect
 
 ## The fastest truck on sale
 
-(**files**; the calls ran and found a truck in the run, **game**)
+(**files**; `forEachModelWithMetadata`, `find` and `get` ran from a game script and gave a truck, picked by the cargo types of its compartments, **game**)
 
 - `api.res.modelRep.forEachModelWithMetadata("transportVehicle", fn(name))`, then `modelRep.get(modelRep.find(name)).metadata`: `transportVehicle.carrier` (`ROAD`), `landVehicle.topSpeed` (m/s), `availability.yearFrom` / `yearTo` (0 or less: no limit).
+- Road freight vehicle: `transportVehicle.transportModes` holds `TransportMode.TRUCK` (a bus has `BUS`). The files set it by name (`base/model_metadata_util.lua`) and the game's scripts read it back as enum values (**files**, not tested).
 - Cargo: `cargoTypeRep.hasCargoType(loadConfig.cargoEntry.cargoTypeSet, cargo)` over `transportVehicle.compartments[].loadConfigs[]`.
 - The vehicle store hides a model before `yearFrom` and from `yearTo` on (GUI code, so a game script needs its own test).
 

@@ -35,11 +35,11 @@ test("routes: a segment is reached at a lane's near end and left from its far en
   eq(graph.trip(run(graph.start(street, { "d" }, 10)), { { from = "x", to = "y", len = 1, speed = 1 } }, false), nil)
 end)
 
-test("routes: destinations are the towns with the most unmet demand; a town with none is left out", function()
+test("routes: destinations are all towns with unmet demand, the most first", function()
   local unmet = destinations.unmet({ { { demand = 10, supply = 4 } }, {}, { { demand = 3, supply = 5 }, { demand = 2, supply = 0 } } })
   eq(unmet[1], 6); eq(unmet[2], 0); eq(unmet[3], 2)
-  local chosen = destinations.choose({ { id = 1, weight = 5 }, { id = 2, weight = 0 }, { id = 3, weight = 9 }, { id = 4, weight = 1 } }, 2)
-  eq(#chosen, 2); eq(chosen[1].id, 3); eq(chosen[2].id, 1)
+  local chosen = destinations.choose({ { id = 1, weight = 5 }, { id = 2, weight = 0 }, { id = 3, weight = 9 }, { id = 4, weight = 1 } })
+  eq(#chosen, 3); eq(chosen[1].id, 3); eq(chosen[2].id, 1); eq(chosen[3].id, 4)
 end)
 
 test("routes: score is straight distance over round trip time with stops; the factor is relative to the median and capped", function()
@@ -64,7 +64,7 @@ end)
 
 -- A road of five lane nodes from town 1's industry (segment 10) to town 2, with a second segment (11) further from it.
 local function world()
-  local w = { log = {}, on = true, clock = 0 }
+  local w = { log = {}, on = true, clock = 0, removed = {} }
   local TRUCK, NORMAL, ROAD = 7, 1, 2
   local function lane(from, to) return { conns = { { entity = from, index = 0 }, { entity = to, index = 0 } },
     geometry = { length = 500 }, speedLimit = 10, curveSpeedLimit = 0, forwardOnly = false, transportModes = { [TRUCK] = true } } end
@@ -83,6 +83,7 @@ local function world()
       end,
     } },
     engine = {
+      entityExists = function(e) return not w.removed[e] end,
       util = {
         getYear = function() return 2000 end,
         getEntityName = function(e) return "town" .. e end,
@@ -145,6 +146,20 @@ test("routes: a round starts after a minute, scores the industry segments and sa
   ok(w.text():find("town2 0/8/0", 1, true), w.text())
   -- segment 10: straight 2750 m; there 25 + 50 + 50 s, back the same
   near(scores[10], score.tripRate(2750, 125, 125, config.ROUTE_TIME_FACTOR, config.ROUTE_STOP_SECONDS))
+  ok(not w.text():find("failed", 1, true), w.text())
+end)
+
+test("routes: a street or building removed during a round is skipped", function()
+  local w = world()
+  w.removed[11], w.removed[50] = true, true
+  local getComponent = _G.api.engine.getComponent
+  _G.api.engine.getComponent = function(e, kind)
+    assert(not w.removed[e], "read a removed entity")
+    return getComponent(e, kind)
+  end
+  local done = runRound(w)
+  w.restore()
+  ok(done, w.text())
   ok(not w.text():find("failed", 1, true), w.text())
 end)
 

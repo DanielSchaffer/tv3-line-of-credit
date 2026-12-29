@@ -13,8 +13,8 @@ function M.unmet(demands : {{CargoTypeSupplyDemand}}) : {number}
   return out
 end
 
--- The towns with the most unmet demand, at most `limit`; a town with none is left out.
-function M.choose(markets : {TownMarket}, limit : integer) : {TownMarket}
+-- Every town with unmet demand, the most first (a town with none would weigh nothing).
+function M.choose(markets : {TownMarket}) : {TownMarket}
   local out : {TownMarket} = {}
   for _, market in ipairs(markets) do
     if market.weight > 0 then out[#out + 1] = market end
@@ -23,7 +23,6 @@ function M.choose(markets : {TownMarket}, limit : integer) : {TownMarket}
     if a.weight ~= b.weight then return a.weight > b.weight end
     return a.id < b.id
   end)
-  while #out > limit do table.remove(out) end
   return out
 end
 

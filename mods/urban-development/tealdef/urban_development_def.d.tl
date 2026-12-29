@@ -90,7 +90,6 @@ global record TownControlConfig
 	UPGRADE_BUILDINGS : boolean
 	LOG_DAYS : number
 	TOP_UP_MISS_LIMIT : integer
-	ROUTE_DESTINATIONS : integer
 	ROUTE_TIME_FACTOR : number
 	ROUTE_STOP_SECONDS : number
 	ROUTE_POWER : number
@@ -371,7 +370,7 @@ end
 
 global record TownDestinations
 	unmet : function(demands : {{CargoTypeSupplyDemand}}) : {number}
-	choose : function(markets : {TownMarket}, limit : integer) : {TownMarket}
+	choose : function(markets : {TownMarket}) : {TownMarket}
 end
 
 -- The industry route search, saved in the growth script state.

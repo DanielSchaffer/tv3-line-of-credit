@@ -58,7 +58,6 @@ local M : TownControlConfig = {
   -- ROUTE_STOP_SECONDS). The odds of an industry site are times (score / the town's median) ^ ROUTE_POWER, kept within
   -- 1 / ROUTE_CAP and ROUTE_CAP. While a town has scores, fast roads count for industry as for other buildings (free
   -- flow only), since the route already counts speed.
-  ROUTE_DESTINATIONS = 8,
   ROUTE_TIME_FACTOR = 1.43,   -- real driving over lane length / speed, measured
   ROUTE_STOP_SECONDS = 120,
   ROUTE_POWER = 4,            -- the 90th percentile site's score is 5 to 32% above the 10th's (measured in one save)
