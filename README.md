@@ -29,25 +29,25 @@ Status: the package contains the money ledger and its tests. It doesn't yet cont
 
 LoC docs: [`docs/line-of-credit/`](docs/line-of-credit/README.md). Engine findings: [`NOTES.md`](NOTES.md).
 
-### Town RCI Display (`mods/town-rci/`)
+### Urban Development (`mods/urban-development/`)
 
-A script mod that shows residential, commercial and industrial demand (target capacity minus built capacity) as a small bar graph under each town's floating label (green, blue and orange bars growing up or down from a middle line; read-only), and has an optional town growth control: with the mod option "Control town growth" on, towns keep growing but only along the roads that exist and add none, and where a call builds follows what each kind of building wants (stops with room, shops or homes nearby, quiet, freight for industry). The option is saved with each save and must be turned off before the mod is removed. Settings are constants in `config.tl` (bars) and `growth_config.tl` (growth). Docs: [`docs/town-rci/`](docs/town-rci/README.md).
+A script mod that shows residential, commercial and industrial demand (target capacity minus built capacity) as a small bar graph under each town's floating label (green, blue and orange bars growing up or down from a middle line; read-only), and has an optional town growth control: with the mod option "Control town growth" on, towns keep growing but only along the roads that exist and add none, and where a call builds follows what each kind of building wants (stops with room, shops or homes nearby, quiet, freight for industry). The option is saved with each save and must be turned off before the mod is removed. A save treats a changed mod ID as a different mod: if it had growth control on under another ID, its towns stay without growth until "Control town growth" is on in this mod. Settings are constants in `config.tl` (bars) and `growth_config.tl` (growth). Docs: [`docs/urban-development/`](docs/urban-development/README.md).
 
 ## Repository layout
 
 ```
 mods/
   line-of-credit/                      LoC package
-    danielschaffer_line_of_credit/     game mod folder (modId); copy this to staging
+    trexarming_line_of_credit/         game mod folder (modId); copy this to staging
       res/scripts/loc/
         ledger.tl                      pure: batches, draw, repay, month turns, rollover, auto-draw, ladders
         config.tl                      pure: tier table, defaults, mod-param mapping
     tests/
       run.lua                          dependency-free test runner
       *_spec.lua                       specs for the pure modules
-  town-rci/                            Town RCI Display package
-    danielschaffer_town_rci/           game mod folder (modId)
-      content/town_rci/                config.tl, demand.tl (pure); town_label.script.tl, town_label.res.lua (engine)
+  urban-development/                   Urban Development package
+    trexarming_urban_development/      game mod folder (modId)
+      content/urban_development/       config.tl, demand.tl (pure); town_label.script.tl, town_label.res.lua (engine)
     tests/                             runner and specs
   */tealdef/                           our Teal type declarations (not shipped)
 tealdef/, tlconfig.lua                 Teal global environment and configuration
@@ -55,7 +55,7 @@ ci/stubs/                              CI-only stand-ins for the game's declarat
 tools/                                 Teal setup, type check, build and test scripts
 docs/
   api/                                 shared generic TF3 API reference
-  town-rci/                            Town RCI Display engine integration
+  urban-development/                   Urban Development engine integration
   line-of-credit/                      LoC-specific engine integration and packaging
 .github/workflows/test.yml             CI: sets up the pinned tools, type check against stubs, then both mods' specs on Lua 5.2
 AGENTS.md                              guidance for coding agents and contributors
@@ -78,11 +78,11 @@ The specs run on Lua 5.2, the version the game embeds. Each prints one line per 
 
 ## Checking the game's log
 
-`just log [file]` prints our mods' (`danielschaffer_*`, `town_rci`, `line_of_credit`) problems, with stack traces, from the latest game log (`crash_dump/stdout.txt`, next to `staging_area`) or from the file you give, such as an older `crash_dump/<id>_0.txt`. It shows WARNING, ERROR and CRITICAL entries, Lua exceptions that blame our mod, and "Most likely caused by this mod" lines, and exits non-zero if it prints any. The game overwrites `stdout.txt` on every start; `TF3_LOG` also names a file. `tools/test_log.sh` checks the filter against a made-up sample.
+`just log [file]` prints our mods' (`trexarming_*`, `urban_development`, `line_of_credit`) problems, with stack traces, from the latest game log (`crash_dump/stdout.txt`, next to `staging_area`) or from the file you give, such as an older `crash_dump/<id>_0.txt`. It shows WARNING, ERROR and CRITICAL entries, Lua exceptions that blame our mod, and "Most likely caused by this mod" lines, and exits non-zero if it prints any. The game overwrites `stdout.txt` on every start; `TF3_LOG` also names a file. `tools/test_log.sh` checks the filter against a made-up sample.
 
 ## Validating a mod with the game's validator
 
-`just validate [mod]` (default `town-rci`) runs the game's own `--validate` on the mod's staging link and prints the report. It starts the game program for 3-15 s: the game window appears, sometimes with a "User Profile Creation Failed" dialog; none needs a click. The program may exit by itself within seconds; if it does not, the script stops its own process once it has a result (SIGTERM, then SIGKILL after `TF3_VALIDATE_GRACE` seconds). It refuses to run while the game is running and never stops a process it did not start. Before starting it copies `crash_dump/stdout.txt`, which every game start overwrites, to `.validate-logs/stdout-<time>.txt` (a second copy in the same second gets a `-02` suffix; git-ignored; the newest 5 are kept) and prints the path. It never passes `--and-cook`.
+`just validate [mod]` (default `urban-development`) runs the game's own `--validate` on the mod's staging link and prints the report. It starts the game program for 3-15 s: the game window appears, sometimes with a "User Profile Creation Failed" dialog; none needs a click. The program may exit by itself within seconds; if it does not, the script stops its own process once it has a result (SIGTERM, then SIGKILL after `TF3_VALIDATE_GRACE` seconds). It refuses to run while the game is running and never stops a process it did not start. Before starting it copies `crash_dump/stdout.txt`, which every game start overwrites, to `.validate-logs/stdout-<time>.txt` (a second copy in the same second gets a `-02` suffix; git-ignored; the newest 5 are kept) and prints the path. It never passes `--and-cook`.
 
 Exit codes: 0 passed (also with warnings), 1 failed (`criticalPc` or `criticalConsole` true, or "Validation Failed" in the log: a failure wins), 2 not started, 3 timeout or no result (a missing, half-written or unrecognised report counts as no result). The game folder is found from the staging area or Steam's usual folders; `TF3_DIR` overrides it. Other variables are listed at the top of `scripts/validate.sh`. `tools/test_validate.sh` (part of `tools/test.sh`) tests the script with a fake game program and never starts the game.
 
@@ -94,16 +94,16 @@ Exit codes: 0 passed (also with warnings), 1 failed (`criticalPc` or `criticalCo
 
 ## Publishing (Mod Hub / mod.io)
 
-1. Copy `mods/line-of-credit/danielschaffer_line_of_credit/` into the game's staging area. On Windows/Steam: `C:\Program Files (x86)\Steam\userdata\<SteamID>\3493540\local\staging_area\`.
+1. Copy `mods/line-of-credit/trexarming_line_of_credit/` into the game's staging area. On Windows/Steam: `C:\Program Files (x86)\Steam\userdata\<SteamID>\3493540\local\staging_area\`.
 2. In the game, open **Mod Hub › My Mods**, select the mod, and set the name, tags, cover image, gallery, visibility and changelog.
 3. Click **Upload**. The game validates the mod, may build PS5/Xbox versions, and then writes `_metadata/mod.io_fileid.txt`. Commit that file.
 4. For updates, increment `revision` in `mod.json` and add a changelog message.
 5. Upload as hidden/private first, test by subscribing from a clean profile, and then make the mod public.
 
-## Installing and testing Town RCI Display in game
+## Installing and testing Urban Development in game
 
-1. Copy `mods/town-rci/danielschaffer_town_rci/` into the game's staging area (see Publishing above).
-2. Enable **Town RCI Display** for a save and load it.
+1. Copy `mods/urban-development/trexarming_urban_development/` into the game's staging area (see Publishing above).
+2. Enable **Urban Development** for a save and load it.
 3. Check that each town label shows three bars below the name (green residential, blue commercial, orange industrial), centred and unclipped, growing up when the town wants more and down when it has more than it needs, and that they scale with zoom. Hover the bars for a tooltip with target, built and gap.
 4. In a settled town, with Debug Mode on, compare the row with the capacity table in the town's debug panel; set `TARGET_MODE` in `config.tl` to `"unweighted"` to compare.
 5. Load a map with many towns and watch the frame rate.
@@ -113,11 +113,11 @@ Exit codes: 0 passed (also with warnings), 1 failed (`criticalPc` or `criticalCo
 Instead of copying a mod into the staging area, symlink it to a branch with [`just`](https://github.com/casey/just) (`tools/setup.sh` installs it; put mise's tools on your PATH with `mise activate`, or run `mise exec -- just ...`). Run these from the main checkout or any worktree:
 
 ```fish
-just link my-branch              # town-rci (default) -> worktree with my-branch checked out
+just link my-branch              # urban-development (default) -> worktree with my-branch checked out
 just link my-branch line-of-credit
 just status                      # per link: branch, commit, uncommitted changes or missing target
 just branches                    # branches that can be linked
-just unlink town-rci
+just unlink urban-development
 ```
 
 A branch without a worktree gets one in `.worktrees/` (git-ignored); existing checkouts are never switched. Only symlinks are replaced or removed; a real folder in the way stops the recipe. The staging area is found under Steam's `userdata/<SteamID>/3493540/`; if you have several, or want another folder, `set -x TF3_STAGING_AREA "/path/to/staging_area"` (fish) or `export TF3_STAGING_AREA=...` (bash). Logic lives in `scripts/staging.sh`.

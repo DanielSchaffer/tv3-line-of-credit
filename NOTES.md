@@ -123,7 +123,7 @@ Confidence: **High** = read in the base sources or definitions. **Medium** = str
 
 - The upload validates the mod; "if it fits to the stricter console requirements … automatically approved for PS5 and Xbox Series" (wiki, publishing). The console-only rules ban custom shaders and gameplay changes that compromise performance, and "only the official scripting API" applies on every platform.
 - Script mods aren't excluded. tf3-lua-bridge "stays idle on consoles, which have no file access". **Medium** that the LoC passes.
-- Constraints: no `io`/`os` file access, and modules load only through `ug_require` and game paths (`.lua` or `.tl`; see [docs/api/teal.md](docs/api/teal.md)). The Line of Credit modules are Teal. Loading them in game is untested: the game loads Town RCI's `.tl` modules (**game**, 2026-12-27), but `ledger.tl` loads `config.tl` by a relative `ug_require` path that no run has exercised, and what the game does with a type error is **LIVE**.
+- Constraints: no `io`/`os` file access, and modules load only through `ug_require` and game paths (`.lua` or `.tl`; see [docs/api/teal.md](docs/api/teal.md)). The Line of Credit modules are Teal. Loading them in game is untested: the game loads Urban Development's `.tl` modules (**game**, 2026-12-27), but `ledger.tl` loads `config.tl` by a relative `ug_require` path that no run has exercised, and what the game does with a type error is **LIVE**.
 
 ## 8. Notifications
 

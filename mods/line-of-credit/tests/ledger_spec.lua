@@ -570,7 +570,7 @@ end)
 
 test("pure modules reference no engine globals", function()
   local here = (arg and arg[0] and arg[0]:match("^(.*[/\\])")) or "./"
-  local scriptDir = here .. "../danielschaffer_line_of_credit/res/scripts/loc/"
+  local scriptDir = here .. "../trexarming_line_of_credit/res/scripts/loc/"
   for _, name in ipairs({ "ledger", "config" }) do
     local f = assert(io.open(scriptDir .. name .. ".tl"))
     local src = f:read("*a"):gsub("%-%-[^\n]*", "")

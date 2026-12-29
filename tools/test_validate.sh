@@ -21,7 +21,7 @@ GAME="$T/Game Dir/Transport Fever 3"       # spaces on purpose
 AREA="$T/user data/local/staging_area"
 mkdir -p "$GAME" "$AREA" "$T/user data/local/crash_dump"
 cp tools/fixtures/fake-transport-fever.sh "$GAME/$NAME"
-ln -s "$ROOT/mods/town-rci/danielschaffer_town_rci" "$AREA/danielschaffer_town_rci"
+ln -s "$ROOT/mods/urban-development/trexarming_urban_development" "$AREA/trexarming_urban_development"
 LOG="$T/user data/local/crash_dump/stdout.txt"
 export TF3_BIN_NAME=$NAME TF3_DIR="$GAME" TF3_STAGING_AREA="$AREA" TF3_VALIDATE_BACKUP_DIR="$T/backups"
 export TF3_VALIDATE_POLL=0.1 TF3_VALIDATE_TIMEOUT=20 TF3_VALIDATE_GRACE=2 FAKE_LOG="$LOG" FAKE_ARGS="$T/args"
@@ -36,7 +36,7 @@ echo "previous game run" > "$LOG"
 FAKE_MODE=pass run
 expect_rc 0 pass; expect_out "VALIDATION PASSED"; expect_out "copied the current game log"
 expect_out "Do not click anything"
-grep -qx "StagingArea,danielschaffer_town_rci" "$T/args" || fail "pass: wrong --validate argument"
+grep -qx "StagingArea,trexarming_urban_development" "$T/args" || fail "pass: wrong --validate argument"
 ! grep -q -- "--and-cook" "$T/args" || fail "pass: --and-cook was passed"
 grep -qx "previous game run" "$T/backups"/stdout-*.txt || fail "pass: log was not copied"
 gone pass

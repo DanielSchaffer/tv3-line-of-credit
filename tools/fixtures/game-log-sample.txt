@@ -1,18 +1,18 @@
-[2026-01-01 10:00:00Z - MESSAGE  - Main Thread      - Main           ]  Starting; mentions danielschaffer_town_rci in passing
+[2026-01-01 10:00:00Z - MESSAGE  - Main Thread      - Main           ]  Starting; mentions trexarming_urban_development in passing
 [2026-01-01 10:00:01Z - VERBOSE  - Main Thread      - Main           ]+ Exception type: Lua error
     | Error message: module 'other_mod.config' not found:
     | triggered by mod: someone_else_mod
     + In function: CheckedCall
 [2026-01-01 10:00:02Z - VERBOSE  - Main Thread      - Main           ]+ Exception type: Lua error
-    | Error message: module 'town_rci.config' not found:
+    | Error message: module 'urban_development.config' not found:
     | Stack trace:
-    | danielschaffer_town_rci::/town_rci/demand.lua (2): chunk
+    | trexarming_urban_development::/urban_development/demand.lua (2): chunk
     + In function: CheckedCall
 [2026-01-01 10:00:03Z - WARNING  - Main Thread      - Main           ]  unrelated warning
 [2026-01-01 10:00:04Z - CRITICAL - Main Thread      - Main           ]  LineOfCredit_Draw failed
-[2026-01-01 10:00:05Z - MESSAGE  - Main Thread      - Main           ]  Most likely caused by this mod: "danielschaffer_town_rci"
+[2026-01-01 10:00:05Z - MESSAGE  - Main Thread      - Main           ]  Most likely caused by this mod: "trexarming_urban_development"
 [2026-01-01 10:00:06Z - MESSAGE  - Main Thread      - Main           ]  Normal shutdown
 [2026-01-01 10:00:07Z - VERBOSE  - Main Thread      - Main           ]+ Exception type: IO Error
     | Details: only the loaded-mods list mentions us
-    |   danielschaffer_town_rci (rev. 1) (Town RCI Display)
+    |   trexarming_urban_development (rev. 1) (Urban Development)
     + In function: Main
