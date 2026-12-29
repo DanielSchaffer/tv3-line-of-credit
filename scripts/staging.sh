@@ -119,7 +119,7 @@ cmd_status() {
         target=$(readlink "$link")
         case "$id" in
             danielschaffer_town_rci) printf '%s\n  old name: "just link" replaces it with trexarming_urban_development\n' "$id" ;;
-            danielschaffer_*) printf '%s\n  old name: "just link" replaces it with trexarming_%s\n' "$id" "${id#danielschaffer_}" ;;
+            danielschaffer_line_of_credit) printf '%s\n  old name: "just link" replaces it with trexarming_line_of_credit\n' "$id" ;;
         esac
         if [ ! -e "$target" ]; then
             printf '%s\n  -> %s\n  MISSING (target no longer exists)\n' "$id" "$target"

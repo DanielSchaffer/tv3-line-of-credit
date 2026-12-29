@@ -44,6 +44,15 @@ Mod option "Control town growth", key `town_growth_control` (`mod.json` `params`
 - Off, or any engine error (logged once as `TGROW PROBLEM ...`): every town the mod changed gets development back and the script stops until the save is reloaded. Towns added later are taken over at the next step; removed towns are forgotten.
 - The list of towns the mod switched off lives only in the script state (`growth_state.tl`). A newer or older state version is migrated with the list kept, never reset. If the state is lost altogether (the save loaded without the mod's script state, or the mod removed while on, or its ID changed, and added again later), the towns stay off until the option is on, which takes them over like any other town; turning it off then gives them the game's own growth. The loss happened in play (**game**, 2026-12-28): a save with growth control on was loaded with a test build without the growth script and saved again, leaving every town off. Taking such towns over is **not tested in game**. A taken-over town's target starts from its saved `initialLandUseCapacities x sizeFactors`, as for any town; if the game had last reset a frozen town's initial capacities to what is built (see Pace below), that target would be too high by about the size factor (inferred from **files** and the reset seen in game; not observed for a taken-over town). Turn the option off and load and save once before removing the mod.
 
+### Switching a save from Town RCI Display
+
+This mod's earlier ID is `danielschaffer_town_rci`. The game treats the new ID as a different mod, and the new mod starts with its option Off and no list of switched-off towns (the ID and the game script's resource name both differ, so no saved state carries over; inferred from **files**). Hand the towns back with the old mod first:
+
+1. With an old-ID build that runs the growth script, load the save with "Control town growth" **Off**, let the game run unpaused for a moment (the script does nothing while paused), and save. It logs `TGROW RESTORED n towns (option is off)`.
+2. Enable Urban Development in the save in place of Town RCI Display, and set its option as wanted.
+
+A save switched without step 1 keeps its towns off. Load it with Urban Development's option **On**, which takes over every town; to go back to the game's own growth, then load with it **Off**. None of this is tested in game (read from the script).
+
 ## How it works
 
 | File | Role |

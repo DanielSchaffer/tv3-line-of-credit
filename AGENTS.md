@@ -23,7 +23,7 @@ Mod scripts and pure modules are typed Teal (`.tl`); the game loads them directl
 - **Check before committing:** `tools/typecheck.sh` (needs the game installed; `TF3_DIR` if it is not in a default Steam folder) and `tools/test.sh`.
 - `just check` runs both of those (tools/check.sh) and explains what is missing; `just log [file]` shows our mods' errors, warnings and Lua exceptions, with stack traces, from the game's latest log (or the given one). `just validate [mod]` starts the game program for about 15 s to run its `--validate` ([`docs/api/mod-validator.md`](docs/api/mod-validator.md)), and the start overwrites `crash_dump/stdout.txt`. Agents must not run it, or start the game program any other way, unless asked to; its tests (`tools/test_validate.sh`) use a fake program.
 - When you add or rename a `.tl` file in `urban-development`, list it in `_content.json` (`packaging_spec.lua` checks this).
-- Do not edit `mods/urban-development/trexarming_urban_development/` casually: it is the folder tested in game.
+- Do not edit `mods/urban-development/trexarming_urban_development/` casually: it is the folder the staging link loads into the game.
 
 ## Sources of truth (Line of Credit)
 

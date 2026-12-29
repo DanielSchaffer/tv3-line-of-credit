@@ -68,13 +68,7 @@ The `modId` is the mod's identity in a save; the game has no alias or rename fie
 - The binary has `Could not load savegame, not all required mods are installed.`, `This savegame requires game resources which are not available, e.g. due to missing mods…` and `Removing entity {} for GameScript {} which is no longer available`. A save made under an old id therefore most likely loads with a missing-mod warning, the new mod is added as a new mod with default params, and the old game script entity is removed with its state. **files**, inferred.
 - `severityAdd` and `severityRemove` (`mod.json`) only control the warning shown when a mod is added to or removed from a save; they do not migrate anything.
 
-Ways to keep saves working across an id change (none is built here):
-
-1. Do not change the id after release.
-2. Keep the old id as a small mod that only switches the feature off and hands towns back, with the new id taking over.
-3. Re-enable the old mod once in the save, turn the option off, load and save, then switch to the new id.
-
-For Urban Development's growth control, turning "Control town growth" on under the new id also takes over towns left switched off, and turning it off then gives them the game's own growth ([`../urban-development/README.md`](../urban-development/README.md)).
+Nothing in this repo migrates a save across an id change: hand back whatever the old mod holds while it is still enabled, then switch. For Urban Development's growth control the steps are in [`../urban-development/README.md`](../urban-development/README.md) ("Switching a save from Town RCI Display"). Line of Credit has no `mod.json` or game script, so no save holds anything of it.
 
 ## Runtime params
 

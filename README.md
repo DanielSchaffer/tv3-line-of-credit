@@ -38,7 +38,7 @@ A script mod that shows residential, commercial and industrial demand (target ca
 ```
 mods/
   line-of-credit/                      LoC package
-    trexarming_line_of_credit/     game mod folder (modId); copy this to staging
+    trexarming_line_of_credit/         game mod folder (modId); copy this to staging
       res/scripts/loc/
         ledger.tl                      pure: batches, draw, repay, month turns, rollover, auto-draw, ladders
         config.tl                      pure: tier table, defaults, mod-param mapping
