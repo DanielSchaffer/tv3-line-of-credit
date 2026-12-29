@@ -258,7 +258,7 @@ local function fake(world)
     return realRequire(path)
   end
   LOADER.loaded["town_rci/transport_reader.tl"] = nil
-  local reader = realRequire("danielschaffer_town_rci::/town_rci/transport_reader.tl")
+  local reader = realRequire("trexarming_town_rci::/town_rci/transport_reader.tl")
   _G.ug_require = realRequire
   return reader, function() _G.api = realApi end
 end

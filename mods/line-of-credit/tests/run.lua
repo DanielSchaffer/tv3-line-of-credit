@@ -6,9 +6,9 @@ local here = (arg and arg[0] and arg[0]:match("^(.*[/\\])")) or "./"
 package.path = here .. "?.lua;" .. here .. "../../../tools/?.lua;" .. package.path
 
 -- Modules load through the game's rules (tools/game_require.lua), so a path the game cannot resolve fails here too.
-local pkg = "mods/line-of-credit/danielschaffer_line_of_credit/res/scripts"
+local pkg = "mods/line-of-credit/trexarming_line_of_credit/res/scripts"
 require("game_require").install({
-  modId = "danielschaffer_line_of_credit",
+  modId = "trexarming_line_of_credit",
   sourceRoot = here .. "../../../" .. pkg,
   buildRoot = here .. "../../../.build/" .. pkg,
 })

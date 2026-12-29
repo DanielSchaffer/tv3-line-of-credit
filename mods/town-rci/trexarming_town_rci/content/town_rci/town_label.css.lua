@@ -1,7 +1,7 @@
 local ssu = require "::/gui/main/stylesheetutil.lua"
 local color_util = require "::/gui/main/color_util.tl"
-local layout = require "danielschaffer_town_rci::/town_rci/label_layout.tl"
-local bars = require "danielschaffer_town_rci::/town_rci/bars.tl"
+local layout = require "trexarming_town_rci::/town_rci/label_layout.tl"
+local bars = require "trexarming_town_rci::/town_rci/bars.tl"
 
 function data()
   local result = {}

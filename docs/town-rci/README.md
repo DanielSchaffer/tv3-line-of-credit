@@ -1,6 +1,6 @@
 # Town RCI Display: engine integration
 
-Adds a small bar graph under each town's floating label: three bars side by side, residential (green), commercial (blue) and industrial (orange), growing from a horizontal middle line. A bar goes up when the town's target is above built capacity, down when built is above target, and is empty when demand is met. Exact numbers are in a tooltip on the tab (see Limits). Package: [`mods/town-rci/`](../../mods/town-rci/), `modId` `danielschaffer_town_rci`. The bars are read-only; the town growth control below changes town development when its option is on. API facts and their evidence tags: [`../api/towns.md`](../api/towns.md).
+Adds a small bar graph under each town's floating label: three bars side by side, residential (green), commercial (blue) and industrial (orange), growing from a horizontal middle line. A bar goes up when the town's target is above built capacity, down when built is above target, and is empty when demand is met. Exact numbers are in a tooltip on the tab (see Limits). Package: [`mods/town-rci/`](../../mods/town-rci/), `modId` `trexarming_town_rci`. The bars are read-only; the town growth control below changes town development when its option is on. API facts and their evidence tags: [`../api/towns.md`](../api/towns.md).
 
 ## How it works
 
@@ -34,7 +34,7 @@ Adds a small bar graph under each town's floating label: three bars side by side
 
 # Town growth control
 
-Towns keep growing as in the normal game but never add or change roads: the player plans the roads, towns fill them. Files in `mods/town-rci/danielschaffer_town_rci/content/town_rci/`; evidence tags (**game**, **files**, **LIVE**) as in [`../api/towns.md`](../api/towns.md), which holds the API facts.
+Towns keep growing as in the normal game but never add or change roads: the player plans the roads, towns fill them. Files in `mods/town-rci/trexarming_town_rci/content/town_rci/`; evidence tags (**game**, **files**, **LIVE**) as in [`../api/towns.md`](../api/towns.md), which holds the API facts.
 
 ## Switch
 
@@ -42,7 +42,7 @@ Mod option "Control town growth", key `town_growth_control` (`mod.json` `params`
 
 - On: each town whose development is on gets it switched off by `makeTownSetDevelopmentActiveCmd`, and the mod builds for it. Towns whose development was already off and that are not in the mod's list are never touched. If someone else turns a controlled town's development back on, the mod switches it off again at its next step (the option controls all towns).
 - Off, or any engine error (logged once as `TGROW PROBLEM ...`): every town the mod changed gets development back and the script stops until the save is reloaded. Towns added later are taken over at the next step; removed towns are forgotten.
-- The list of towns the mod switched off lives only in the script state (`growth_state.tl`). A newer or older state version is migrated with the list kept, never reset. If the state is lost altogether (the save loaded without the mod's script state, or the mod removed while on and added again later), those towns cannot be told apart from towns someone else switched off: the mod leaves them off, with the option on or off, and they need `makeTownSetDevelopmentActiveCmd(town, true)` by hand or another mod. Turn the option off and load and save once before removing the mod.
+- The list of towns the mod switched off lives only in the script state (`growth_state.tl`). A newer or older state version is migrated with the list kept, never reset. If the state is lost altogether (the save loaded without the mod's script state, or the mod removed while on and added again later, or a save made under another `modId` loaded with this one: see [`../api/mod-packaging.md`](../api/mod-packaging.md), "Mod id and savegames"), those towns cannot be told apart from towns someone else switched off: the mod leaves them off, with the option on or off, and they need `makeTownSetDevelopmentActiveCmd(town, true)` by hand or another mod. Turn the option off and load and save once before removing the mod.
 
 ## How it works
 

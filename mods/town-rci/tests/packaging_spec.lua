@@ -3,7 +3,7 @@
 local test, ok, eq = T.test, T.ok, T.eq
 
 local here = (arg and arg[0] and arg[0]:match("^(.*[/\\])")) or "./"
-local modDir = here .. "../danielschaffer_town_rci/"
+local modDir = here .. "../trexarming_town_rci/"
 local contentDir = modDir .. "content/"
 
 local function read(path)
@@ -41,7 +41,7 @@ test("packaging: every .lua and .tl file under content/town_rci is listed in _co
 end)
 
 test("packaging: mod.json modId matches the folder name", function()
-  eq(read(modDir .. "mod.json"):match('"modId"%s*:%s*"([^"]+)"'), "danielschaffer_town_rci")
+  eq(read(modDir .. "mod.json"):match('"modId"%s*:%s*"([^"]+)"'), "trexarming_town_rci")
 end)
 
 test("packaging: mod.json \"numbers\" holds only floating-point literals (an integer literal makes the game skip the mod)", function()
@@ -59,7 +59,7 @@ test("packaging: every <modId>::/ path in the scripts resolves to a mod file", f
   local count = 0
   for name in p:lines() do
     if name:match("%.lua$") or name:match("%.tl$") then
-      for path in read(contentDir .. "town_rci/" .. name):gmatch("danielschaffer_town_rci::/([%w_/%.]+)") do
+      for path in read(contentDir .. "town_rci/" .. name):gmatch("trexarming_town_rci::/([%w_/%.]+)") do
         count = count + 1
         -- A res filePath to a script omits the extension: it may be a .script.tl or a .script.lua.
         local found = exists(contentDir .. path) or exists(contentDir .. path .. ".tl") or exists(contentDir .. path .. ".lua")

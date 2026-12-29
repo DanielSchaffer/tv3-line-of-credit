@@ -1,6 +1,6 @@
 # Game mod validator (`--validate`)
 
-The game binary has a command-line validator. **Run on this Mac, 2026-12-27, once, on `danielschaffer_town_rci` only.** Everything else below is read from the binary's strings and is untested.
+The game binary has a command-line validator. **Run on this Mac, 2026-12-27, once, on the town-rci mod only.** Everything else below is read from the binary's strings and is untested.
 
 ## Command
 
@@ -13,7 +13,7 @@ The binary's own usage text also lists `--validate <source,modHubId>|<modId> [js
 
 ## What happened on this Mac
 
-- It started the game program (not through Steam), logged "Validating Modhub mod StagingArea,danielschaffer_town_rci … this can take up to a minute", then "Validation Passed without issues." about 14 s after launch, wrote the JSON and logged "Normal shutdown. Bye!".
+- It started the game program (not through Steam), logged "Validating Modhub mod StagingArea,<modId> … this can take up to a minute", then "Validation Passed without issues." about 14 s after launch, wrote the JSON and logged "Normal shutdown. Bye!".
 - The staging entry was a symlink into a worktree; the validator validated it, so it follows the symlink.
 - The JSON had `levelPc` and `levelConsole` `"Info"`, `criticalPc` and `criticalConsole` `false`, and `messages: null`.
 - The process did not exit by itself. A dialog "User Profile Creation Failed. Could not initialize user profile backend." appeared and blocked until the process was stopped (SIGTERM after 90 s). Whether this is caused by starting the binary outside Steam is a guess. The exit code of an uninterrupted run is therefore unknown.

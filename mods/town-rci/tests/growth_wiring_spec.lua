@@ -25,7 +25,7 @@ local function setup(opts)
     util = { getDefaultDayDuration = function() return 1000 end },
     res = {},
     engine = {
-      config = { getModParams = function() return { danielschaffer_town_rci = { [KEY] = world.optionOn and 1 or 0 } } end },
+      config = { getModParams = function() return { trexarming_town_rci = { [KEY] = world.optionOn and 1 or 0 } } end },
       util = {
         getWorld = function() return 0 end,
         town = { computeActualTownBuildingCapacityPerType = function() return { { 5 }, { 5 }, { 5 } } end },
@@ -71,7 +71,7 @@ local function setup(opts)
     return realRequire(path)
   end
   LOADER.loaded[SCRIPT] = nil
-  local script = realRequire("danielschaffer_town_rci::/" .. SCRIPT)
+  local script = realRequire("trexarming_town_rci::/" .. SCRIPT)
   _G.ug_require = realRequire
   world.restore = function() _G.print = realPrint; _G.api = nil end
 

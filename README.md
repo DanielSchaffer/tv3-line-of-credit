@@ -38,7 +38,7 @@ A script mod that shows residential, commercial and industrial demand (target ca
 ```
 mods/
   line-of-credit/                      LoC package
-    danielschaffer_line_of_credit/     game mod folder (modId); copy this to staging
+    trexarming_line_of_credit/     game mod folder (modId); copy this to staging
       res/scripts/loc/
         ledger.tl                      pure: batches, draw, repay, month turns, rollover, auto-draw, ladders
         config.tl                      pure: tier table, defaults, mod-param mapping
@@ -46,7 +46,7 @@ mods/
       run.lua                          dependency-free test runner
       *_spec.lua                       specs for the pure modules
   town-rci/                            Town RCI Display package
-    danielschaffer_town_rci/           game mod folder (modId)
+    trexarming_town_rci/           game mod folder (modId)
       content/town_rci/                config.tl, demand.tl (pure); town_label.script.tl, town_label.res.lua (engine)
     tests/                             runner and specs
   */tealdef/                           our Teal type declarations (not shipped)
@@ -78,7 +78,7 @@ The specs run on Lua 5.2, the version the game embeds. Each prints one line per 
 
 ## Checking the game's log
 
-`just log [file]` prints our mods' (`danielschaffer_*`, `town_rci`, `line_of_credit`) problems, with stack traces, from the latest game log (`crash_dump/stdout.txt`, next to `staging_area`) or from the file you give, such as an older `crash_dump/<id>_0.txt`. It shows WARNING, ERROR and CRITICAL entries, Lua exceptions that blame our mod, and "Most likely caused by this mod" lines, and exits non-zero if it prints any. The game overwrites `stdout.txt` on every start; `TF3_LOG` also names a file. `tools/test_log.sh` checks the filter against a made-up sample.
+`just log [file]` prints our mods' (`trexarming_*`, `town_rci`, `line_of_credit`) problems, with stack traces, from the latest game log (`crash_dump/stdout.txt`, next to `staging_area`) or from the file you give, such as an older `crash_dump/<id>_0.txt`. It shows WARNING, ERROR and CRITICAL entries, Lua exceptions that blame our mod, and "Most likely caused by this mod" lines, and exits non-zero if it prints any. The game overwrites `stdout.txt` on every start; `TF3_LOG` also names a file. `tools/test_log.sh` checks the filter against a made-up sample.
 
 ## Validating a mod with the game's validator
 
@@ -94,7 +94,7 @@ Exit codes: 0 passed (also with warnings), 1 failed (`criticalPc` or `criticalCo
 
 ## Publishing (Mod Hub / mod.io)
 
-1. Copy `mods/line-of-credit/danielschaffer_line_of_credit/` into the game's staging area. On Windows/Steam: `C:\Program Files (x86)\Steam\userdata\<SteamID>\3493540\local\staging_area\`.
+1. Copy `mods/line-of-credit/trexarming_line_of_credit/` into the game's staging area. On Windows/Steam: `C:\Program Files (x86)\Steam\userdata\<SteamID>\3493540\local\staging_area\`.
 2. In the game, open **Mod Hub › My Mods**, select the mod, and set the name, tags, cover image, gallery, visibility and changelog.
 3. Click **Upload**. The game validates the mod, may build PS5/Xbox versions, and then writes `_metadata/mod.io_fileid.txt`. Commit that file.
 4. For updates, increment `revision` in `mod.json` and add a changelog message.
@@ -102,7 +102,7 @@ Exit codes: 0 passed (also with warnings), 1 failed (`criticalPc` or `criticalCo
 
 ## Installing and testing Town RCI Display in game
 
-1. Copy `mods/town-rci/danielschaffer_town_rci/` into the game's staging area (see Publishing above).
+1. Copy `mods/town-rci/trexarming_town_rci/` into the game's staging area (see Publishing above).
 2. Enable **Town RCI Display** for a save and load it.
 3. Check that each town label shows three bars below the name (green residential, blue commercial, orange industrial), centred and unclipped, growing up when the town wants more and down when it has more than it needs, and that they scale with zoom. Hover the bars for a tooltip with target, built and gap.
 4. In a settled town, with Debug Mode on, compare the row with the capacity table in the town's debug panel; set `TARGET_MODE` in `config.tl` to `"unweighted"` to compare.

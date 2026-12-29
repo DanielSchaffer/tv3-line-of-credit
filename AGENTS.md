@@ -4,7 +4,7 @@ Guidance for coding agents working in this Transport Fever 3 mods monorepo.
 
 ## Layout
 
-- **`mods/<mod-id>/`** — one package per mod. The publishable game folder inside is named after that mod's `modId` (for Line of Credit: `mods/line-of-credit/danielschaffer_line_of_credit/`).
+- **`mods/<mod-id>/`** — one package per mod. The publishable game folder inside is named after that mod's `modId` (for Line of Credit: `mods/line-of-credit/trexarming_line_of_credit/`).
 - **`docs/api/`** — shared generic TF3 API reference (not mod-specific).
 - **`docs/api/modding-best-practices.md`** — official / community / Lua guidance for TF3 mods (not LoC-specific).
 - **`docs/game-mechanics/`** — how the base game's town mechanics behave (growth, building type and upgrades, roads, cargo, ratings); each fact tagged game / files / inferred.
@@ -23,7 +23,7 @@ Mod scripts and pure modules are typed Teal (`.tl`); the game loads them directl
 - **Check before committing:** `tools/typecheck.sh` (needs the game installed; `TF3_DIR` if it is not in a default Steam folder) and `tools/test.sh`.
 - `just check` runs both of those (tools/check.sh) and explains what is missing; `just log [file]` shows our mods' errors, warnings and Lua exceptions, with stack traces, from the game's latest log (or the given one). `just validate [mod]` starts the game program for about 15 s to run its `--validate` ([`docs/api/mod-validator.md`](docs/api/mod-validator.md)), and the start overwrites `crash_dump/stdout.txt`. Agents must not run it, or start the game program any other way, unless asked to; its tests (`tools/test_validate.sh`) use a fake program.
 - When you add or rename a `.tl` file in `town-rci`, list it in `_content.json` (`packaging_spec.lua` checks this).
-- Do not edit `mods/town-rci/danielschaffer_town_rci/` casually: it is the folder tested in game.
+- Do not edit `mods/town-rci/trexarming_town_rci/` casually: it is the folder tested in game.
 
 ## Sources of truth (Line of Credit)
 
@@ -71,4 +71,4 @@ The runners are dependency-free; only the pinned tools are needed (see Dev tools
   - Every auto-draw subtracts its principal, so a line that funds its own payments earns nothing.
 
   At each month turn, the line earns +1 point each time this total passes another multiple of the current limit, tracked by `locLimitMultiples` as a high-water mark. For example, drawing ⅓ of the limit and repaying it three times earns 1 point. Base-loan payoffs earn +1 each via `recordBaseLoanRepaid`.
-- **Mod folder:** `mods/line-of-credit/danielschaffer_line_of_credit/`, named after the `modId` `danielschaffer_line_of_credit`.
+- **Mod folder:** `mods/line-of-credit/trexarming_line_of_credit/`, named after the `modId` `trexarming_line_of_credit`.

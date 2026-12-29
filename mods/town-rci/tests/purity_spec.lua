@@ -3,7 +3,7 @@
 local test, ok, eq = T.test, T.ok, T.eq
 
 local here = (arg and arg[0] and arg[0]:match("^(.*[/\\])")) or "./"
-local dir = here .. "../danielschaffer_town_rci/content/town_rci/"
+local dir = here .. "../trexarming_town_rci/content/town_rci/"
 local PURE = { "config.tl", "demand.tl", "label_layout.tl", "town_target.tl", "xp.tl", "pace.tl", "roads.tl", "growth_option.tl", "growth_config.tl", "growth_log.tl", "growth_state.tl", "site_score.tl", "type_steering.tl", "stop_usage.tl" }
 
 local function read(name)
@@ -46,9 +46,9 @@ for _, name in ipairs(listFiles()) do
   test("loading: " .. name .. " only requires paths the game resolves", function()
     local src = read(name)
     for path in src:gmatch("require%s*%(?%s*[\"']([^\"']+)[\"']") do
-      local rel, why = GAME_REQUIRE.resolve(path, "danielschaffer_town_rci", "town_rci/" .. name)
+      local rel, why = GAME_REQUIRE.resolve(path, "trexarming_town_rci", "town_rci/" .. name)
       if rel then
-        local f = io.open(here .. "../danielschaffer_town_rci/content/" .. rel, "r")
+        local f = io.open(here .. "../trexarming_town_rci/content/" .. rel, "r")
         ok(f, name .. " requires missing file " .. rel)
         f:close()
       else

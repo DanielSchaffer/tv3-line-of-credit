@@ -6,10 +6,10 @@ local here = (arg and arg[0] and arg[0]:match("^(.*[/\\])")) or "./"
 package.path = here .. "?.lua;" .. here .. "../../../tools/?.lua;" .. package.path
 
 -- Modules load through the game's rules (tools/game_require.lua), so a path the game cannot resolve fails here too.
-local content = "mods/town-rci/danielschaffer_town_rci/content"
+local content = "mods/town-rci/trexarming_town_rci/content"
 _G.GAME_REQUIRE = require("game_require")
 _G.LOADER = GAME_REQUIRE.install({
-  modId = "danielschaffer_town_rci",
+  modId = "trexarming_town_rci",
   sourceRoot = here .. "../../../" .. content,
   buildRoot = here .. "../../../.build/" .. content,
 })

@@ -5,10 +5,10 @@ local react = ug_require "::/gui/main/react.lua" as React
 local builtin = ug_require "::/gui/main/builtin.lua" as Builtin
 local engine_react_util = ug_require "::/gui/main/engine_react_util.tl" as EngineReactUtil
 local town_hud_react_util = ug_require "::/gui/main/town_hud_react_util.tl" as TownHudReactUtil
-local config = ug_require "danielschaffer_town_rci::/town_rci/config.tl" as TownRciConfig
-local demand = ug_require "danielschaffer_town_rci::/town_rci/demand.tl" as TownRciDemand
-local bars = ug_require "danielschaffer_town_rci::/town_rci/bars.tl" as TownRciBars
-local label_layout = ug_require "danielschaffer_town_rci::/town_rci/label_layout.tl" as TownRciLabelLayout
+local config = ug_require "trexarming_town_rci::/town_rci/config.tl" as TownRciConfig
+local demand = ug_require "trexarming_town_rci::/town_rci/demand.tl" as TownRciDemand
+local bars = ug_require "trexarming_town_rci::/town_rci/bars.tl" as TownRciBars
+local label_layout = ug_require "trexarming_town_rci::/town_rci/label_layout.tl" as TownRciLabelLayout
 
 local function readDemandUncached(entity : Engine.Entity) : TownRciDemand.Result
   local ok, result = pcall(function() : TownRciDemand.Result

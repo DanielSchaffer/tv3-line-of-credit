@@ -1,8 +1,8 @@
 -- ENGINE: what the site scoring reads from the game. `sample` keeps the saved stop records (state.stops) up to date:
 -- it finds stops near controlled towns, looks at their lines, and folds a reading of how full each counted stop is into
 -- its running share. `roadRatio` reads how freely the cars on a street segment move. Pure parts: site_score.tl, stop_usage.tl.
-local config = ug_require "danielschaffer_town_rci::/town_rci/growth_config.tl" as TownControlConfig
-local usage = ug_require "danielschaffer_town_rci::/town_rci/stop_usage.tl" as TownStopUsage
+local config = ug_require "trexarming_town_rci::/town_rci/growth_config.tl" as TownControlConfig
+local usage = ug_require "trexarming_town_rci::/town_rci/stop_usage.tl" as TownStopUsage
 local entity_util = ug_require "::/scripts/entity_util.tl" as EntityUtil
 
 local M : TownTransportReader = {}

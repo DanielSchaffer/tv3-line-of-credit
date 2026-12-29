@@ -3,23 +3,23 @@
 -- Pure parts: town_target.tl (the size vanilla growth would aim for), xp.tl (experience the base script drops),
 -- pace.tl, roads.tl. Settings: growth_config.tl; the on/off option is in mod.json "params" (growth_option.tl).
 -- Never sends makeTownUpdateSizeCmd (it adds streets). Log prefix: TGROW.
-local config = ug_require "danielschaffer_town_rci::/town_rci/growth_config.tl" as TownControlConfig
-local option = ug_require "danielschaffer_town_rci::/town_rci/growth_option.tl" as TownControlOption
-local target = ug_require "danielschaffer_town_rci::/town_rci/town_target.tl" as TownTarget
-local xp = ug_require "danielschaffer_town_rci::/town_rci/xp.tl" as TownXp
-local pace = ug_require "danielschaffer_town_rci::/town_rci/pace.tl" as TownPace
-local roads = ug_require "danielschaffer_town_rci::/town_rci/roads.tl" as TownRoads
-local score = ug_require "danielschaffer_town_rci::/town_rci/site_score.tl" as TownSiteScore
-local steering = ug_require "danielschaffer_town_rci::/town_rci/type_steering.tl" as TownTypeSteering
-local reader = ug_require "danielschaffer_town_rci::/town_rci/transport_reader.tl" as TownTransportReader
-local gstate = ug_require "danielschaffer_town_rci::/town_rci/growth_state.tl" as TownControlStateLogic
-local glog = ug_require "danielschaffer_town_rci::/town_rci/growth_log.tl" as TownControlLog
-local demand = ug_require "danielschaffer_town_rci::/town_rci/demand.tl" as TownRciDemand
+local config = ug_require "trexarming_town_rci::/town_rci/growth_config.tl" as TownControlConfig
+local option = ug_require "trexarming_town_rci::/town_rci/growth_option.tl" as TownControlOption
+local target = ug_require "trexarming_town_rci::/town_rci/town_target.tl" as TownTarget
+local xp = ug_require "trexarming_town_rci::/town_rci/xp.tl" as TownXp
+local pace = ug_require "trexarming_town_rci::/town_rci/pace.tl" as TownPace
+local roads = ug_require "trexarming_town_rci::/town_rci/roads.tl" as TownRoads
+local score = ug_require "trexarming_town_rci::/town_rci/site_score.tl" as TownSiteScore
+local steering = ug_require "trexarming_town_rci::/town_rci/type_steering.tl" as TownTypeSteering
+local reader = ug_require "trexarming_town_rci::/town_rci/transport_reader.tl" as TownTransportReader
+local gstate = ug_require "trexarming_town_rci::/town_rci/growth_state.tl" as TownControlStateLogic
+local glog = ug_require "trexarming_town_rci::/town_rci/growth_log.tl" as TownControlLog
+local demand = ug_require "trexarming_town_rci::/town_rci/demand.tl" as TownRciDemand
 local entity_util = ug_require "::/scripts/entity_util.tl" as EntityUtil
 local town_util = ug_require "::/game_mechanics/towns/town_util.tl" as TownUtil
 local town_cargo_util = ug_require "::/game_mechanics/towns/town_cargo_util.tl" as TownCargoUtil
 
-local MOD_ID <const> = "danielschaffer_town_rci"
+local MOD_ID <const> = "trexarming_town_rci"
 local STATE_VERSION <const> = 1
 local VANILLA_GAME_SCRIPT <const> = "::/game_mechanics/towns/town_cargo.gs"
 

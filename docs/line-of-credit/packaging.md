@@ -4,15 +4,15 @@ Generic `mod.json` fields: [../api/mod-packaging.md](../api/mod-packaging.md).
 
 ## Identity
 
-- **`modId`:** `danielschaffer_line_of_credit`
+- **`modId`:** `trexarming_line_of_credit`
 - **Package:** `mods/line-of-credit/`
-- **Folder to stage:** `mods/line-of-credit/danielschaffer_line_of_credit/`
+- **Folder to stage:** `mods/line-of-credit/trexarming_line_of_credit/`
 
 ## Planned layout
 
 ```text
 mods/line-of-credit/
-  danielschaffer_line_of_credit/
+  trexarming_line_of_credit/
     mod.json
     _metadata/modinfo.json
     _content.json
