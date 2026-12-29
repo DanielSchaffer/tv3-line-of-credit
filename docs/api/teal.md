@@ -4,11 +4,11 @@ Teal is a typed dialect of Lua. Facts are tagged **game** (tested in a running g
 
 ## What the game loads
 
-- The game loads `.tl` files directly; there is no build step. **game** (2026-12-27: Town RCI Display loads `config.tl`, `demand.tl` and `town_label.script.tl`, and the label works)
+- The game loads `.tl` files directly; there is no build step. **game** (2026-12-27: Urban Development loads `config.tl`, `demand.tl` and `town_label.script.tl`, and the label works)
 - Script files may be `.script.tl` or `.tl`; types-only files are `.d.tl`. Bundled mods use `mod.script.tl` (`mods/release/urbangames_tycoon/content/mod.script.tl`). **files**
 - `.res.lua`, `.gs.lua`, `.con.lua` and the `.css.lua` style files are Lua `data()` files; the base game ships no Teal equivalents. **files** (the docs list only `.res`, `.gs` and `.con` as Lua; the base game's style files are `.css.lua`.)
 - A `.tl` module returns its table directly; a Lua `.script.lua` defines `function data()`. A `.tl` file that defines `data()` is not a module. **game** for `.script.tl`; the data() rule is **files**
-- The path in a resource's `filePath` or a `@function` reference omits the extension (`<modId>::/town_rci/town_label.script`). **game** (`town_label.res.lua` finds `town_label.script.tl`)
+- The path in a resource's `filePath` or a `@function` reference omits the extension (`<modId>::/urban_development/town_label.script`). **game** (`town_label.res.lua` finds `town_label.script.tl`)
 - Requires name the real extension, and Teal needs the type cast: `local X = ug_require "<modId>::/path/x.tl" as X`. `require` and `ug_require` are the same function and resolve only paths ending in `.lua` or `.tl`; see [towns.md](towns.md#loading-modules-from-a-mod) for the path forms. **game**
 - Teal's own module lookup is disabled in the game's `tl.lua` (`search_for` and `search_module` log "not implemented"), so a `require "dotted.name"` is never a way to load a module. **files**
 - The game bundles tl `0.24.1+dev` (`base/tl.lua`, `VERSION`). **files**

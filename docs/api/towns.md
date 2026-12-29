@@ -39,7 +39,7 @@ Evidence tags: **files** = read from shipped sources and stubs, not yet run; **g
 - A `react-replacement-config` resource under the mod's `content/` is discovered, and its `doReplaceFn` is called at startup. **game** (2026-12-26 log: the mod's `town_label.script@doReplace` ran)
 - `ug_require "<modId>::/path/file.tl"` loads a mod file, and `ug_require "::/gui/main/…"` loads base files. **game** (2026-12-27: `town_label.script.tl` loaded the mod's `config.tl` and `demand.tl` and the base GUI modules; earlier runs loaded `.lua` files the same way)
 - `require` and `ug_require` are the same function. It resolves a path only when it ends in `.lua` or `.tl`, relative to the requiring file or as `<modId>::/…`. **files** (`base/init.lua`; `package.searchers` is replaced by this one searcher)
-- A dotted name such as `require "town_rci.config"` is not resolved and fails at load with `module '…' not found`. **game** (that crash)
+- A dotted name such as `require "urban_development.config"` is not resolved and fails at load with `module '…' not found`. **game** (that crash)
 - Shared state between files: use full `.lua` or `.tl` paths; a module should not rely on `package.path`. **files**
 - A `*.script.lua` or `*.res.lua` file is a data file: it must define `function data() return {...} end`. The engine calls `data()` and uses the returned table as the module, so `doReplaceFn` is a field of that table. A top-level `return M` fails at startup with `function data() not defined`. **game** (that crash); the base `.script.lua` files all follow this shape (**files**). Top-level `ug_require` calls above `data()` are fine. **files**
 - `.script.tl` files differ: they return the module table. **game** (`town_label.script.tl` returns `{ doReplace = … }`); **files** (`game_bar_display_earnings.script.tl`). See [teal.md](teal.md).
@@ -91,6 +91,7 @@ Evidence tags as above. The base script is `game_mechanics/towns/town_growth.scr
 
 **Commands**
 - `makeTownSetDevelopmentActiveCmd(town, false)` turns a town's own growth off. **game** (growth experiment, 2026-12-27)
+- The game's UI calls this switch "Town Development": `gui/entity_window/town/town_eow.script.tl` (`gui.zip`) has a checkbox "Enable Town Development" that sends the command, and shows "Town Development Inactive" for a town with it off. **files**, not looked for in game.
 - The off state is stored in the save with the town, not with the script that set it. A save loaded without that script stays off: the game removes the script's entity and its saved state (log: `Removing entity N for GameScript <mod>::/... which is no longer available`), and nothing switches the towns back on. Loading a build with the script again creates it with an empty state (`Creating entity for newly added GameScript ...`). The removal and creation lines are **game** (logs, 2026-12-28); that `developmentActive` stays false afterwards is **game** (weekly town readings of a later script, 2026-12-28).
 - With development off, `makeTownDevelopAtCmd(position, false, true)` adds one building per call along existing streets and adds no streets, including along roads the player built afterwards. Buildings filled a road built about 5 weeks earlier. **game** (Fordbridge, 55 calls: 83 to 134 buildings, same street count)
 - With development off, calls still add buildings while free plots remain; the rate fell to 3 or 4 buildings per 5 calls as plots ran out. **game**
@@ -123,7 +124,7 @@ Evidence tags as above. The base script is `game_mechanics/towns/town_growth.scr
 - `TOWN_BUILDING` component: `level` (1-4), `parcels` (the plot), `depth`, `town`, `timeBuilt`, `personCapacity` (an entity), `blockedDevelopment`. **files-only** (`api/tealdef/api/engine.d.tl:1308`)
 - `PERSON_CAPACITY` component on that entity: `type` (0 = homes, 1 = shops, 2 = industry; the declaration's 1/2/3 is wrong, see above) and `capacity` (tenants or workers). **game** for the numbering (`engine.d.tl:829`)
 - An upgraded building keeps its id (level and capacity change in place; **game**, see "What `makeTownDevelopAtCmd` builds"). Whether a building is ever replaced by a new id on its plot is **LIVE**.
-- Cost of reading these components for about 500 buildings per town is unknown; the town growth control reads each building's position and type once and keeps them (`docs/town-rci/README.md`). **LIVE**
+- Cost of reading these components for about 500 buildings per town is unknown; the town growth control reads each building's position and type once and keeps them (`docs/urban-development/README.md`). **LIVE**
 
 **Finding a town's streets (files unless noted)**
 - Buildings: `api.engine.system.townBuildingSystem.getTown2BuildingMap()[town]`. **game** (growth experiment)

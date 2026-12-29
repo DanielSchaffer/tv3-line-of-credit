@@ -4,7 +4,7 @@
 #
 # Usage: staging.sh link <mod> <branch> | status | branches | unlink <mod> | log [file] | resolve <mod> | staging-area
 # (resolve prints "<package> <modId>"; staging-area prints the folder; both are used by validate.sh)
-# <mod> is a package under mods/ (e.g. town-rci) or a modId.
+# <mod> is a package under mods/ (e.g. urban-development) or a modId.
 # Env: TF3_STAGING_AREA overrides the staging-area folder; TF3_LOG overrides the log file `log` reads.
 set -euo pipefail
 
@@ -68,7 +68,7 @@ worktree_for_branch() {
 }
 
 cmd_link() {
-    local mod=${1:-town-rci} branch=${2:-}
+    local mod=${1:-urban-development} branch=${2:-}
     [ -n "$branch" ] || die "usage: link <mod> <branch>"
     local pkg id staging link wt
     read -r pkg id < <(resolve_mod "$mod")
@@ -101,6 +101,7 @@ cmd_link() {
     if [ -L "$link" ]; then rm "$link"; fi
     # A link under the old author prefix would load the mod a second time.
     local legacy="$staging/danielschaffer_${id#trexarming_}"
+    [ "$id" != trexarming_urban_development ] || legacy="$staging/danielschaffer_town_rci"
     if [ -L "$legacy" ]; then rm "$legacy"; echo "removed old link $legacy"; fi
     ln -s "$target" "$link"
     echo "$id -> $target ($branch)"
@@ -116,7 +117,10 @@ cmd_status() {
         found=1
         id=$(basename "$link")
         target=$(readlink "$link")
-        case "$id" in danielschaffer_*) printf '%s\n  old name: "just link" replaces it with trexarming_%s\n' "$id" "${id#danielschaffer_}" ;; esac
+        case "$id" in
+            danielschaffer_town_rci) printf '%s\n  old name: "just link" replaces it with trexarming_urban_development\n' "$id" ;;
+            danielschaffer_*) printf '%s\n  old name: "just link" replaces it with trexarming_%s\n' "$id" "${id#danielschaffer_}" ;;
+        esac
         if [ ! -e "$target" ]; then
             printf '%s\n  -> %s\n  MISSING (target no longer exists)\n' "$id" "$target"
             continue
@@ -151,7 +155,7 @@ cmd_branches() {
 }
 
 cmd_unlink() {
-    local mod=${1:-town-rci} pkg id link
+    local mod=${1:-urban-development} pkg id link
     read -r pkg id < <(resolve_mod "$mod")
     link="$(staging_area)/$id"
     if [ -L "$link" ]; then
@@ -182,9 +186,9 @@ cmd_log() {
     local out rc=0
     out=$(awk '
         function flush() {
-            if (entry ~ /trexarming_|town_rci|line_of_credit|LineOfCredit/ &&
+            if (entry ~ /trexarming_|urban_development|line_of_credit|LineOfCredit/ &&
                 (bad || entry ~ /Most likely caused by this mod/ ||
-                 (entry ~ /Exception type/ && entry ~ /trexarming_[a-z_]+::|triggered by mod: trexarming_|town_rci[.]|line_of_credit[.]|LineOfCredit/))) { print entry; n++ }
+                 (entry ~ /Exception type/ && entry ~ /trexarming_[a-z_]+::|triggered by mod: trexarming_|urban_development[.]|line_of_credit[.]|LineOfCredit/))) { print entry; n++ }
         }
         /^\[[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9:]+Z - / {
             flush(); entry = $0
@@ -195,11 +199,11 @@ cmd_log() {
         END { flush(); if (!n) exit 3 }' "$log") || rc=$?
     [ "$rc" -eq 0 ] && { printf '%s\n' "$out"; return 1; }
     [ "$rc" -eq 3 ] || die "could not read the log (awk exit $rc)"
-    echo "no errors or warnings for trexarming_*, town_rci or line_of_credit"
+    echo "no errors or warnings for trexarming_*, urban_development or line_of_credit"
 }
 
 case "${1:-}" in
-    resolve)      shift; resolve_mod "${1:-town-rci}" ;;
+    resolve)      shift; resolve_mod "${1:-urban-development}" ;;
     staging-area) staging_area ;;
     log)      shift; cmd_log "$@" ;;
     link)     shift; cmd_link "$@" ;;

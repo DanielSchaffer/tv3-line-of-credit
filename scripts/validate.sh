@@ -2,7 +2,7 @@
 # Runs Transport Fever 3's own mod validator (`TransportFever3 --validate StagingArea,<modId> <json>`) on a mod in the
 # staging area, then stops the game program it started. See docs/api/mod-validator.md.
 #
-# Usage: validate.sh [mod]     (a package under mods/ or a modId; default town-rci)
+# Usage: validate.sh [mod]     (a package under mods/ or a modId; default urban-development)
 # Exit:  0 passed (also with warnings) | 1 failed | 2 not started (game running, missing game/staging link) | 3 timeout or no result
 # Env:   TF3_DIR                    the game's install folder (default: found from the staging area, then Steam's usual folders)
 #        TF3_STAGING_AREA           the staging-area folder (see staging.sh)
@@ -21,7 +21,7 @@ set -uo pipefail
 die() { echo "error: $*" >&2; exit 2; }
 
 HERE=$(cd "$(dirname "$0")" && pwd)
-MOD=${1:-town-rci}
+MOD=${1:-urban-development}
 TIMEOUT=${TF3_VALIDATE_TIMEOUT:-120}
 GRACE=${TF3_VALIDATE_GRACE:-10}
 KEEP=${TF3_VALIDATE_KEEP:-5}

@@ -23,7 +23,7 @@ Extends [`transport-signals.md`](transport-signals.md), which also has the stop 
 
 ## Used by the town growth control's site scoring
 
-How [`../town-rci/README.md`](../town-rci/README.md) ("Where it builds") uses the calls above, and what is proven. Tags as at the top.
+How [`../urban-development/README.md`](../urban-development/README.md) ("Where it builds") uses the calls above, and what is proven. Tags as at the top.
 
 | Use | Call | Evidence |
 | --- | --- | --- |

@@ -5,7 +5,7 @@ default:
     @just --list
 
 # Point a mod's staging link at a branch (creates a worktree in .worktrees/ if needed)
-link branch mod="town-rci":
+link branch mod="urban-development":
     @scripts/staging.sh link {{quote(mod)}} {{quote(branch)}}
 
 # Show each staging link: branch, commit, dirty or missing
@@ -17,7 +17,7 @@ branches:
     @scripts/staging.sh branches
 
 # Remove a mod's staging link
-unlink mod="town-rci":
+unlink mod="urban-development":
     @scripts/staging.sh unlink {{quote(mod)}}
 
 # Install the pinned dev tools (Lua 5.2, just) and the Teal compiler; idempotent
@@ -33,5 +33,5 @@ log file="":
     @scripts/staging.sh log {{quote(file)}}
 
 # Run the game's own mod validator on a staged mod (starts the game program briefly; refuses if the game is running)
-validate mod="town-rci":
+validate mod="urban-development":
     @scripts/validate.sh {{quote(mod)}}
