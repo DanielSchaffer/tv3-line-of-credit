@@ -1,10 +1,10 @@
 function data()
   return {
     updateScript = {
-      fileName = "town_growth.script@update",
+      fileName = "route_times.script@update",
     },
     handleEventScript = {
-      fileName = "town_growth.script@handleEvent",
+      fileName = "route_times.script@handleEvent",
     },
   }
 end

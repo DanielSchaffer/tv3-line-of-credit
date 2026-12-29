@@ -18,7 +18,54 @@ global record NativeLuaTable
 	asTable : function(NativeLuaTable) : table
 end
 
+global record TransportMode
+end
+
+global type CargoTypeId = integer
+
+global record NodeId
+	entity : integer
+	index : integer
+end
+
+global record EdgeGeometry
+	length : number
+end
+
+global record Station
+	record Terminal
+		vehicleNodeId : NodeId
+	end
+	terminals : {Terminal}
+end
+
+global record ModelMetadata
+	record CargoEntry
+		cargoTypeSet : table
+	end
+	record LoadConfig
+		cargoEntry : CargoEntry
+	end
+	record Compartment
+		loadConfigs : {LoadConfig}
+	end
+	record TransportVehicle
+		carrier : any
+		compartments : {Compartment}
+	end
+	record LandVehicle
+		topSpeed : number
+	end
+	record Availability
+		yearFrom : integer
+		yearTo : integer
+	end
+end
+
 global record Edge
+	conns : {NodeId}
+	geometry : EdgeGeometry
+	forwardOnly : boolean
 	transportModes : {any : boolean}
 	speedLimit : number
 	curveSpeedLimit : number
@@ -63,13 +110,50 @@ global record Engine
 			transportModes : {any : boolean}
 		end
 
+		record MovePath
+			record Path
+				edges : {{EdgeId, boolean}}
+				endOffset : integer
+			end
+			record PathPos
+				edgeIndex : integer
+			end
+			record Dyn
+				speed : number
+				pathPos : PathPos
+			end
+			path : Path
+			dyn : Dyn
+		end
+
+		record StationGroup
+			stations : {Engine.Entity}
+		end
+
 		record Line
-			stops : {any}
+			record Stop
+				stationGroup : Engine.Entity
+				station : integer
+				terminal : integer
+			end
+			stops : {Stop}
 			vehicleInfo : LineVehicleInfo
 		end
 
 		record TransportVehicle
+			record Part
+				record Model
+					modelId : integer
+				end
+				part : Model
+			end
+			record Config
+				vehicles : {Part}
+			end
 			userStopped : boolean
+			stopIndex : integer
+			sectionTimes : {number}
+			transportVehicleConfig : Config
 		end
 
 		record Name
@@ -107,6 +191,10 @@ global record Engine
 
 		record SimCargo
 			cargoType : integer
+			sourceEntity : Engine.Entity
+			startTime : integer
+			pickupTime : integer
+			deliveryExtensionDuration : integer
 		end
 
 		record SimPerson
@@ -134,6 +222,10 @@ global record ApiTypeComponentType
 	STATION : integer
 	LINE : integer
 	TRANSPORT_VEHICLE : integer
+	BASE_NODE : integer
+	BASE_NODE_TRAFFIC_LIGHT : integer
+	MOVE_PATH : integer
+	STATION_GROUP : integer
 end
 
 global record ApiTypeMoveMode
@@ -156,9 +248,28 @@ global record ApiTypeEmissionGrid
 	Type : ApiTypeEmissionGridType
 end
 
+global record ApiTypeCarrier
+	ROAD : integer
+end
+
+global record ApiTypeTransportMode
+	TRUCK : TransportMode
+	BUS : TransportMode
+	CAR : TransportMode
+	TRAM : TransportMode
+	ELECTRIC_TRAM : TransportMode
+	TRAIN : TransportMode
+	ELECTRIC_TRAIN : TransportMode
+end
+
+global record ApiTypeNodeId
+	new : function(Engine.Entity, integer) : NodeId
+end
+
 global record ApiTypeEnum
+	Carrier : ApiTypeCarrier
 	StockListType : ApiTypeStockListType
-	TransportMode : table
+	TransportMode : ApiTypeTransportMode
 	LineProblem : table
 	MoveMode : ApiTypeMoveMode
 	DateFormat : ApiTypeDateFormat
@@ -171,6 +282,7 @@ end
 global record ApiType
 	ComponentType : ApiTypeComponentType
 	Vec2f : ApiTypeVec2f
+	NodeId : ApiTypeNodeId
 	EmissionGrid : ApiTypeEmissionGrid
 	["enum"] : ApiTypeEnum
 end
@@ -186,6 +298,7 @@ end
 
 global record ApiOctree
 	findEntitiesInCircle : function(Vec2f, number, integer) : {Engine.Entity}
+	findTransportNetworkNodesInCircle : function(Vec2f, number) : {NodeId}
 end
 
 global record ApiUtilVehicle
@@ -226,7 +339,18 @@ global record ApiUtilCargo
 	getCargoQualityDataAtStation : function(Engine.Entity, integer) : ApiUtilCargoData
 end
 
+global record ApiPathfinding
+	findPathNodeToNode : function({NodeId}, {NodeId}, {TransportMode}) : {{EdgeId, boolean}}
+end
+
+global record ApiUtilStock
+	getAdjustedDeliveryTime : function(integer) : integer
+end
+
 global record ApiEngineUtil
+	pathfinding : ApiPathfinding
+	stock : ApiUtilStock
+	getYear : function() : integer
 	vehicle : ApiUtilVehicle
 	station : ApiUtilStation
 	line : ApiUtilLine
@@ -244,6 +368,7 @@ end
 
 global record ApiStreetSystem
 	getNode2StreetEdgeMap : function() : {Engine.Entity : {Engine.Entity}}
+	getNodeStreetSegments : function(Engine.Entity) : {Engine.Entity}
 end
 
 global record ApiGameScriptSystem
@@ -256,12 +381,24 @@ end
 
 global record ApiLineSystem
 	getLineStopsForStation : function(Engine.Entity) : {{Engine.Entity}}
+	getLines : function() : {Engine.Entity}
 	getStationGroup2LineStopsMap : function() : {Engine.Entity : {{Engine.Entity}}}
+end
+
+global record LineCargoInfo
+	realSectionTimes : {{number, integer}}
+	sectionTimes : {number}
+	frequency : number
+	driveRealSectionTimes : {{number, integer}}
+	driveSectionTimes : {number}
+	numVehicles : integer
+	totalCapacity : integer
 end
 
 global record ApiTransportVehicleSystem
 	getLineVehicles : function(Engine.Entity) : {Engine.Entity}
 	getNoPathVehicles : function() : {Engine.Entity}
+	getLineCargoInfo : function(Engine.Entity, integer) : LineCargoInfo
 end
 
 global record ApiEmissionGridSystem
@@ -329,6 +466,9 @@ end
 global record ApiResCargoTypeRep
 	get : function(integer) : ApiResCargoType
 	getPassengerCargoTypeId : function() : integer
+	getAll : function() : {integer : string}
+	getName : function(integer) : string
+	hasCargoType : function(table, integer) : boolean
 end
 
 global record ApiResEconomyRep
@@ -350,7 +490,12 @@ global record ApiResBaseConfig
 end
 
 global record ApiResModelRep
-	get : function(integer) : table
+	record Model
+		metadata : {string : any}
+	end
+	get : function(integer) : Model
+	find : function(string) : integer
+	forEachModelWithMetadata : function(string, function(string))
 end
 
 global record ApiRes

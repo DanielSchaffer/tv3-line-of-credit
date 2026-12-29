@@ -313,3 +313,20 @@ global record TownTransportReader
 	sample : function(s : TownControlState, now : number, controlled : {Engine.Entity}, allTowns : {Engine.Entity})
 	roadRatio : function(edge : Engine.Entity) : number | nil, number | nil
 end
+
+-- Test build: route_graph.tl.
+global record TownRouteGraph
+	record Arc
+		to : string
+		len : number
+		time : number
+		fast : number
+	end
+	record Route
+		len : number
+		time : number
+		fast : number
+		arcs : integer
+	end
+	cheapest : function({string : {Arc}}, {string}, {string : boolean}, string) : Route
+end
