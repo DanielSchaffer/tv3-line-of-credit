@@ -30,6 +30,10 @@ global record EdgeId
 	index : integer
 end
 
+global type CargoTypeId = integer
+global type StockId = integer
+global type LandUseType = integer
+
 global record Engine
 	type Entity = integer
 
@@ -86,6 +90,26 @@ global record Engine
 			personCapacity : Engine.Entity
 			parcels : {Engine.Entity}
 			level : integer
+			stockList : Engine.Entity
+		end
+
+		record StockList
+			record Stock
+				type : integer
+				cargoType : CargoTypeId
+			end
+			record StockData
+				consumeFrequency : number
+			end
+			stocks : {Stock}
+			stockDatas : {StockData}
+		end
+
+		record EmissionGrid
+			enum Type
+				"Noise"
+				"Pollution"
+			end
 		end
 
 		record PersonCapacity
@@ -121,6 +145,7 @@ global record ApiTypeComponentType
 	STATION : integer
 	LINE : integer
 	TRANSPORT_VEHICLE : integer
+	STOCK_LIST : integer
 end
 
 global record ApiTypeMoveMode
@@ -131,7 +156,27 @@ global record ApiTypeDateFormat
 	SHORT : integer
 end
 
+global record ApiTypeStockListType
+	InputStock : integer
+end
+
+global record ApiTypeLandUseType
+	COMMERCIAL : LandUseType
+	INDUSTRIAL : LandUseType
+end
+
+global record ApiTypeEmissionGridType
+	Noise : integer
+	Pollution : integer
+end
+
+global record ApiTypeEmissionGrid
+	Type : ApiTypeEmissionGridType
+end
+
 global record ApiTypeEnum
+	StockListType : ApiTypeStockListType
+	LandUseType : ApiTypeLandUseType
 	TransportMode : table
 	LineProblem : table
 	MoveMode : ApiTypeMoveMode
@@ -145,7 +190,13 @@ end
 global record ApiType
 	ComponentType : ApiTypeComponentType
 	Vec2f : ApiTypeVec2f
+	EmissionGrid : ApiTypeEmissionGrid
 	["enum"] : ApiTypeEnum
+end
+
+global record ApiTownEmission
+	noise : number
+	pollution : number
 end
 
 global record ApiTownUtil
@@ -155,6 +206,7 @@ global record ApiTownUtil
 	computeUnweightedTargetTownBuildingCapacityPerType : function(Engine.Entity) : {{integer}}
 	getTownLineUsage : function(Engine.Entity) : number
 	isNeighbourTown : function(Engine.Entity, Engine.Entity) : boolean
+	getTownEmissionDB : function(Engine.Entity) : ApiTownEmission
 end
 
 global record ApiOctree
@@ -213,6 +265,7 @@ end
 
 global record ApiTownBuildingSystem
 	getTown2BuildingMap : function() : {Engine.Entity : {Engine.Entity}}
+	getCargoSupplyAndLimit : function(Engine.Entity, LandUseType) : {CargoTypeId : {number, number, integer}}
 end
 
 global record ApiStreetSystem
@@ -225,6 +278,8 @@ end
 
 global record ApiCatchmentAreaSystem
 	getStation2edgesMap : function() : {Engine.Entity : {{any}}}
+	getEdge2stationsMap : function() : {EdgeId : {{any}}}
+	getStationCatchables : function(Engine.Entity, boolean) : {Engine.Entity}
 end
 
 global record ApiLineSystem
@@ -237,7 +292,17 @@ global record ApiTransportVehicleSystem
 	getNoPathVehicles : function() : {Engine.Entity}
 end
 
+global record ApiEmissionGridSystem
+	getInterpolatedEmission : function(Vec2f, boolean, integer) : number
+end
+
+global record ApiSimEntityAtStockSystem
+	getStockCount : function(Engine.Entity, StockId) : integer
+end
+
 global record ApiEngineSystem
+	emissionGridSystem : ApiEmissionGridSystem
+	simEntityAtStockSystem : ApiSimEntityAtStockSystem
 	lineSystem : ApiLineSystem
 	transportVehicleSystem : ApiTransportVehicleSystem
 	catchmentAreaSystem : ApiCatchmentAreaSystem
@@ -271,6 +336,7 @@ end
 global record ApiUtil
 	formatDate : function(any, integer) : string
 	getDefaultDayDuration : function() : number
+	powerToDecibel : function(number) : number
 end
 
 global record ApiResCargoCategory
@@ -283,6 +349,7 @@ end
 
 global record ApiResCargoType
 	category : string
+	name : string
 end
 
 global record ApiResData

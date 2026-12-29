@@ -114,12 +114,20 @@ global record EntityUtil
 	getPosition : function(Engine.Entity) : Vec2f
 end
 
+global record TownState
+	record CachedRating
+		value : number
+	end
+	cachedRatings : {string : CachedRating}
+	ratingSensitivity : {string : number}
+end
+
 global record TownUtil
 	LineUsageRatingMultiplier : number
 	getCargoSupplyDemands : function(Engine.Entity) : CargoTypeSupplyDemands
 	getXpFactor : function(Engine.Entity) : number
-	externalGetTownState : function(Engine.Entity) : any
-	getRatingSensitivity : function(any, string) : number
+	externalGetTownState : function(Engine.Entity) : TownState
+	getRatingSensitivity : function(TownState, string) : number
 end
 
 global record TownCargoUtil

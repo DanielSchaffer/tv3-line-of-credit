@@ -36,7 +36,7 @@ function T.ok(v, msg)
   return v
 end
 
-local specs = { "demand_spec", "bars_spec", "layout_spec", "town_target_spec", "xp_spec", "pace_spec", "transport_scoring_spec", "type_steering_spec", "growth_control_spec", "growth_state_spec", "growth_wiring_spec", "vanilla_match_spec", "purity_spec", "packaging_spec" }
+local specs = { "demand_spec", "bars_spec", "layout_spec", "town_target_spec", "xp_spec", "pace_spec", "transport_scoring_spec", "type_steering_spec", "growth_control_spec", "growth_state_spec", "growth_wiring_spec", "vanilla_match_spec", "site_reading_spec", "site_reading_wiring_spec", "purity_spec", "packaging_spec" }
 for _, s in ipairs(specs) do require(s) end
 
 local failed = 0

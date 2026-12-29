@@ -239,3 +239,62 @@ global record TownTransportReader
 	sample : function(s : TownControlState, now : number, controlled : {Engine.Entity}, allTowns : {Engine.Entity})
 	roadRatio : function(edge : Engine.Entity) : number | nil
 end
+
+-- Site-reading test build.
+global record SiteReadingStats
+	n : integer
+	min : number
+	p10 : number
+	p50 : number
+	p90 : number
+	max : number
+	mean : number
+end
+
+global record SiteReadingBuilding
+	id : integer
+	town : integer
+	x : number
+	y : number
+	type : integer          -- 0/1/2 = homes/shops/industry
+	capacity : number
+end
+
+global record SiteReadingSegment
+	edge : integer
+	x0 : number
+	y0 : number
+	x1 : number
+	y1 : number
+end
+
+global record SiteReadingSite
+	x : number
+	y : number
+	edge : integer          -- the street segment the site is beside
+end
+
+global record SiteReading
+	PREFIX : string
+	TYPES : {string}
+	stats : function(values : {number}) : SiteReadingStats
+	formatStats : function(s : SiteReadingStats) : string
+	overlayLevel : function(db : number, lower : number, upper : number, steps : integer) : integer
+	sites : function(segments : {SiteReadingSegment}, buildings : {SiteReadingBuilding}, offset : number, clear : number, max : integer) : {SiteReadingSite}
+	near : function(buildings : {SiteReadingBuilding}, x : number, y : number, radius : number) : {integer}, {number}
+	pick : function(total : integer, n : integer) : {integer}
+end
+
+global record SiteReadingEmissionConfig
+	noiseLowerBoundDB : number
+	noiseUpperBoundDB : number
+	noiseNumSteps : integer
+end
+
+global record SiteReadingState
+	startMs : number
+	nextLogMs : number
+	readings : integer
+	town : integer                   -- the town read; -1 when there is none
+	events : {integer : integer}     -- OnCalcTicketPrice items by town building
+end
