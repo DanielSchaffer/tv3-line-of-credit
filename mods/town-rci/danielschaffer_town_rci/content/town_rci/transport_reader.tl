@@ -158,21 +158,23 @@ function M.sample(s : TownControlState, now : number, controlled : {Engine.Entit
 end
 
 -- The lowest speed ratio over the car lanes of a street segment: current speed over min(limit, curve limit). About 0.67 on an
--- empty street, near 0 in a jam. nil when no car lane was read.
-function M.roadRatio(edge : Engine.Entity) : number | nil
+-- empty street, near 0 in a jam. nil when no car lane was read. Also the lowest current speed itself (metres per second).
+function M.roadRatio(edge : Engine.Entity) : number | nil, number | nil
   local network = api.engine.getComponent(edge, api.type.ComponentType.TRANSPORT_NETWORK) as Engine.Component.TransportNetwork
   local car = api.type["enum"].TransportMode.CAR
   local lowest : number | nil = nil
+  local slowest : number | nil = nil
   for _, lane in ipairs(network.edges) do
     if lane.transportModes[car] then
       local limit = math.min(lane.speedLimit, lane.curveSpeedLimit)
       if limit > 0 then
         local ratio = lane.curSpeed / limit
         if lowest == nil or ratio < lowest then lowest = ratio end
+        if slowest == nil or lane.curSpeed < slowest then slowest = lane.curSpeed end
       end
     end
   end
-  return lowest
+  return lowest, slowest
 end
 
 return M

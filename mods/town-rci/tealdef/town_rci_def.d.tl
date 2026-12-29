@@ -78,6 +78,7 @@ global record TownControlConfig
 	ROAD_BONUS : number
 	ROAD_SENSITIVITY_CAP : number
 	FREE_FLOW_RATIO : number
+	FAST_ROAD_LIMIT : number
 	USAGE_SAMPLE_MS : number
 	USAGE_SKIP_MS : number
 	USAGE_HALF_LIFE_MS : number
@@ -238,6 +239,7 @@ global record TownSubType
 		homesNotShops : number   -- many homes and few shops nearby: up to 1 + this
 		quiet : number           -- noise: this times the odds for the quietest site, divided by it for the loudest (at Normal sensitivity)
 		supply : number          -- freight supply: up to 1 + this
+		fastRoads : boolean      -- the road factor uses fastRoad instead of road
 	end
 
 	name : string
@@ -254,6 +256,7 @@ global record TownSiteValues
 	closeness : number
 	stop : number            -- the best stop's score, -1 to 1
 	road : number            -- 0 to 1
+	fastRoad : number        -- 0..1, how fast traffic moves (free flow and speed limit)
 	shops : number           -- count within NEAR_METRES
 	homes : number
 	noiseRank : number       -- 0 the quietest of the pool, 1 the loudest
@@ -308,5 +311,5 @@ end
 -- Engine side of the site scoring: stop sampling and road readings.
 global record TownTransportReader
 	sample : function(s : TownControlState, now : number, controlled : {Engine.Entity}, allTowns : {Engine.Entity})
-	roadRatio : function(edge : Engine.Entity) : number | nil
+	roadRatio : function(edge : Engine.Entity) : number | nil, number | nil
 end

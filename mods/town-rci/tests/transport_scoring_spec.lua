@@ -402,5 +402,7 @@ test("reader: the road ratio is the lowest car-lane ratio, pedestrian lanes igno
   local reader, restore = fake(w)
   near(reader.roadRatio(5), 2 / 13.89, 1e-9)
   eq(reader.roadRatio(6), nil)
+  local _, speed = reader.roadRatio(5)
+  eq(speed, 2, "and the lowest speed itself, for industry's fast roads")
   restore()
 end)

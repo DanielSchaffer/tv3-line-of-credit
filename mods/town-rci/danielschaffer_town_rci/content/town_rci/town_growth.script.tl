@@ -350,10 +350,12 @@ local function chooseSites(ctx : StepContext, s : TownControlState, e : Engine.E
     local at = edgeMidpoint(id)
     points[i] = at
     local distance = math.sqrt((at.x - centre.x) ^ 2 + (at.y - centre.y) ^ 2)
+    local ratio, speed = reader.roadRatio(id as Engine.Entity)
     base[i] = {
       closeness = score.closeness(distance, config.CLOSENESS_HALF_METRES),
       stop = score.bestStop(at.x, at.y, stops, config.STOP_RANGE_METRES, config.NO_ROOM_FACTOR),
-      road = score.roadValue(reader.roadRatio(id as Engine.Entity), config.FREE_FLOW_RATIO),
+      road = score.roadValue(ratio, config.FREE_FLOW_RATIO),
+      fastRoad = score.roadValue(speed, config.FREE_FLOW_RATIO * config.FAST_ROAD_LIMIT),
     }
   end
   local sites : {TownBuildingSite} = {}
@@ -418,14 +420,17 @@ local function chooseSites(ctx : StepContext, s : TownControlState, e : Engine.E
     local wants = sub.wants
     local ranks : {integer : number} = {}
     if wants.quiet then
-      for _, i in ipairs(pool) do
+      -- Ranked among all candidates, not only the pool: "quieter than the town's other sites".
+      local all : {integer} = {}
+      for i = 1, #points do
+        all[i] = i
         if noise[i] == nil then noise[i] = noiseAt(points[i]) end
       end
-      ranks = needs.ranks(noise, pool)
+      ranks = needs.ranks(noise, all)
     end
     local values : {integer : TownSiteValues} = {}
     for _, i in ipairs(pool) do
-      local v : TownSiteValues = { closeness = base[i].closeness, stop = base[i].stop, road = base[i].road }
+      local v : TownSiteValues = { closeness = base[i].closeness, stop = base[i].stop, road = base[i].road, fastRoad = base[i].fastRoad }
       if wants.quiet then v.noiseRank = ranks[i] end
       if wants.shops or wants.homesNotShops then
         local counts = nearbyCounts(i)

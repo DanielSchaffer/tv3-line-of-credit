@@ -21,7 +21,7 @@ local function params(extra)
 end
 -- A site at the centre with nothing read, so every factor is neutral unless the test sets a value.
 local function site(extra)
-  local v = { closeness = 1, stop = 0, road = 0 }
+  local v = { closeness = 1, stop = 0, road = 0, fastRoad = 0 }
   for k, x in pairs(extra or {}) do v[k] = x end
   return v
 end
@@ -107,9 +107,15 @@ end)
 
 test("needs: roads raise every sub-type's odds by up to 1 + roadBonus, and Traffic Sensitivity Off removes it", function()
   for _, t in ipairs(config.SUB_TYPES) do
-    near(needs.factors(t, site({ road = 1 }), params()).road, 2, 1e-9, t.name)
-    near(needs.factors(t, site({ road = 0.5 }), params()).road, 1.5, 1e-9, t.name)
-    eq(needs.factors(t, site({ road = 1 }), params({ roadBonus = 0 })).road, 1, t.name)
+    near(needs.factors(t, site({ road = 1, fastRoad = 1 }), params()).road, 2, 1e-9, t.name)
+    near(needs.factors(t, site({ road = 0.5, fastRoad = 0.5 }), params()).road, 1.5, 1e-9, t.name)
+    eq(needs.factors(t, site({ road = 1, fastRoad = 1 }), params({ roadBonus = 0 })).road, 1, t.name)
+  end
+end)
+
+test("needs: industry's road factor counts speed (fastRoad), every other sub-type's counts free flow (road)", function()
+  for _, t in ipairs(config.SUB_TYPES) do
+    near(needs.factors(t, site({ road = 1, fastRoad = 0.5 }), params()).road, t.name == "industry" and 1.5 or 2, 1e-9, t.name)
   end
 end)
 
@@ -122,11 +128,14 @@ test("needs: city homes want shops within reach, up to x2, full at NEAR_SHOPS_FU
   eq(needs.factors(sub("quiet homes"), site({ shops = 50 }), params()).shops, 1, "quiet homes ignore shops")
 end)
 
-test("needs: neighbourhood shops want many homes and few shops nearby, up to x3", function()
+test("needs: neighbourhood shops want many homes and few shops nearby, up to x3, by the share of homes", function()
   local shop = sub("neighbourhood shops")
   local many, few = config.NEAR_HOMES_FULL, 0
   near(needs.factors(shop, site({ homes = many, shops = few }), params()).homes, 3)
-  near(needs.factors(shop, site({ homes = many, shops = config.NEAR_SHOPS_FULL }), params()).homes, 1, 1e-9, "as many shops as it takes: neutral")
+  near(needs.factors(shop, site({ homes = many, shops = many }), params()).homes, 2, 1e-9, "as many shops as homes: half")
+  near(needs.factors(shop, site({ homes = 0, shops = 80 }), params()).homes, 1, 1e-9, "only shops: neutral")
+  -- next to a shop there are always many shops; sites in such a town must still differ
+  ok(needs.factors(shop, site({ homes = 80, shops = 80 }), params()).homes > needs.factors(shop, site({ homes = 80, shops = 170 }), params()).homes)
   near(needs.factors(shop, site({ homes = many / 2, shops = few }), params()).homes, 2)
   eq(needs.factors(shop, site({ homes = 0, shops = 0 }), params()).homes, 1, "no homes nearby: neutral, not a penalty")
   eq(needs.factors(sub("centre shops"), site({ homes = 100, shops = 0 }), params()).homes, 1)
@@ -174,8 +183,8 @@ end)
 
 test("needs: industry still gets some stop and road help, but a supplied site beats an unsupplied one at the same distance", function()
   local industry = sub("industry")
-  local unsupplied = needs.odds(industry, site({ closeness = 0.5, supply = 0, road = 1, stop = 1 }), params())
-  local supplied = needs.odds(industry, site({ closeness = 0.5, supply = 1, road = 1, stop = 1 }), params())
+  local unsupplied = needs.odds(industry, site({ closeness = 0.5, supply = 0, road = 1, fastRoad = 1, stop = 1 }), params())
+  local supplied = needs.odds(industry, site({ closeness = 0.5, supply = 1, road = 1, fastRoad = 1, stop = 1 }), params())
   near(supplied / unsupplied, 3)
   near(unsupplied, 0.5 ^ 0.25 * 1.25 * 2, 1e-9)
 end)
