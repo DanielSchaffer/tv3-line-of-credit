@@ -590,15 +590,14 @@ local function runStep(state : GameScriptState<TownControlState>, now : number)
   for _, e in ipairs(gone) do s.towns[e] = nil end
 
   -- New towns, and towns not yet taken over (this includes a controlled town whose development someone switched back
-  -- on: it is taken again). A town whose development is off and that is not in the list is left alone.
+  -- on: it is taken again). A town already switched off is taken too: if the list was lost, nothing else would ever
+  -- switch the towns the mod froze back on.
   -- The state is saved before the commands go out, so a failure later can still give these towns back.
   local taken : {Engine.Entity} = {}
-  local count, leftOff = 0, 0
+  local wereOff = 0
   for e, town in pairs(towns) do
-    count = count + 1
-    if s.towns[e] == nil and not town.developmentActive then
-      leftOff = leftOff + 1
-    elseif s.towns[e] == nil then
+    if s.towns[e] == nil then
+      if not town.developmentActive then wereOff = wereOff + 1 end
       s.towns[e] = {
         initial = copyNumbers(town.initialLandUseCapacities as {number}), landUse = currentLandUse(town), takenAtMs = now, confirmedOff = false,
         xpPending = 0, xpCarry = 0, xpMisses = 0, seedCursor = 0, pendingCalls = 0, buildingsAtCall = 0,
@@ -607,13 +606,10 @@ local function runStep(state : GameScriptState<TownControlState>, now : number)
       taken[#taken + 1] = e
     end
   end
-  -- Said out loud: with every town left off the mod builds nothing, and nothing else would show why.
-  if leftOff > 0 then
-    problem("left-off", string.format("%d of %d towns have development switched off and are not in this mod's list: they are left alone and nothing is built in them", leftOff, count))
-  end
   if #taken > 0 then
     state:set(s)
     for _, e in ipairs(taken) do sendDevelopment(e, false) end
+    if wereOff > 0 then say(string.format("%s took over %d towns whose development was already off", glog.PREFIX, wereOff)) end
   end
 
   -- Stop usage, sampled by whichever copy of the script finds it due (the gate is in the saved state).

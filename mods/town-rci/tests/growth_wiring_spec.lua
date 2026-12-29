@@ -401,20 +401,21 @@ test("wiring: a town with no freight still builds industry, next to its industry
 end)
 
 -- Seen in game: a save kept development off in every town while the script state listing those towns was gone (the
--- save had been played with a build without this script). Nothing was built and nothing said why.
-test("wiring: towns that are off and not in the list are left alone, and the log says so", function()
+-- save had been played with a build without this script).
+test("wiring: towns already off and not in the list are taken over, and given back with the option off", function()
   local w = setup({ optionOn = true, towns = { [1] = false, [2] = false, [3] = true } })
   w.step()
+  for e = 1, 3 do ok(w.state().towns[e], "town " .. e .. " is taken") end
   local said = 0
   for _, line in ipairs(w.log) do
-    if line:find("2 of 3 towns have development switched off", 1, true) then said = said + 1 end
+    if line:find("took over 2 towns whose development was already off", 1, true) then said = said + 1 end
   end
   eq(said, 1)
-  eq(w.count("dev", 1), 0); eq(w.count("dev", 2), 0)
-  eq(w.state().towns[1], nil); eq(w.state().towns[2], nil)
   w.step()
-  local again = 0
-  for _, line in ipairs(w.log) do if line:find("switched off", 1, true) then again = again + 1 end end
-  eq(again, 1, "once per session")
+  ok(w.state().towns[1].confirmedOff, "treated like any other")
+  w.optionOn = false
+  w.step()
+  for e = 1, 3 do eq(w.towns[e].developmentActive, true, "town " .. e .. " has the game's growth") end
+  eq(next(w.state().towns), nil)
   w.restore()
 end)
