@@ -344,7 +344,7 @@ global record TownRouteGraph
 	end
 	start : function({string : {Arc}}, {string}, number, number) : Search
 	advance : function(Search, integer) : boolean
-	reverse : function({string : {Arc}}) : {string : {Arc}}
+	add : function({string : {Arc}}, {string : {Arc}}, string, Arc)
 	trip : function(Search, {Lane}, boolean) : Trip
 	spread : function({number}) : {number}
 end

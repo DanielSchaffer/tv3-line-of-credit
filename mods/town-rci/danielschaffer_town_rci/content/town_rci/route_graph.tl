@@ -1,6 +1,6 @@
 -- PURE: cheapest routes over a directed graph of truck lanes (Dijkstra with a binary heap), from one destination to
 -- every node, a few nodes at a time so that it can be spread over updates. Test build only: the route times test.
--- A node is a lane end, "entity:index". A search over `reverse(arcs)` gives the way to its starts instead of from them.
+-- A node is a lane end, "entity:index". A search over the reversed arcs (see `add`) gives the way to its starts instead of from them.
 
 local record Item
   cost : number
@@ -74,16 +74,14 @@ function M.advance(search : Search, count : integer) : boolean
   return #heap == 0
 end
 
-function M.reverse(arcs : {string : {Arc}}) : {string : {Arc}}
-  local out : {string : {Arc}} = {}
-  for from, list in pairs(arcs) do
-    for _, a in ipairs(list) do
-      local back = out[a.to] or {}
-      back[#back + 1] = { to = from, len = a.len, speed = a.speed, junction = a.junction }
-      out[a.to] = back
-    end
-  end
-  return out
+-- Adds an arc to the graph and its reverse to `back`, so no pass over the whole graph is needed to turn it round.
+function M.add(arcs : {string : {Arc}}, back : {string : {Arc}}, from : string, arc : Arc)
+  local out = arcs[from] or {}
+  out[#out + 1] = arc
+  arcs[from] = out
+  local into = back[arc.to] or {}
+  into[#into + 1] = { to = from, len = arc.len, speed = arc.speed, junction = arc.junction }
+  back[arc.to] = into
 end
 
 -- The cheapest trip between the search's starts and the middle of one segment, given the segment's truck lanes.

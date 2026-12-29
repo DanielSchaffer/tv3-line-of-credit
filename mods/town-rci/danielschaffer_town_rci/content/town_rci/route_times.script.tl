@@ -1,4 +1,4 @@
--- TEST BUILD ONLY (branch route-times-test): logs truck route times, lines starting "TROUTE". It sends no command, so
+-- TEST BUILD ONLY (branch route-times-run3): logs truck route times, lines starting "TROUTE". It sends no command, so
 -- it changes nothing in the game. town_growth.gs.lua runs this instead of the growth control.
 -- Game scripts run in several Lua states. The work (a graph of every street's truck lanes, then searches over it) is
 -- module data of one copy, the owner named in the script state; another copy starts over if the owner stops running.
@@ -14,10 +14,11 @@ local type Lane = TownRouteGraph.Lane
 local FIRST_MS <const> = 10000          -- wait after a load
 local TAKEOVER_MS <const> = 20000       -- game time without the owner before another copy starts over
 local PROGRESS_MS <const> = 30000
-local DELIVERIES <const> = 5
-local DELIVERY_WAIT_MS <const> = 150000 -- the test ends by then even with fewer deliveries, if the analysis is done
-local LIMIT_MS <const> = 600000
-local BUDGET_MS <const> = 30            -- work per update; at least one slice of it, whatever the clock says
+local LIMIT_MS <const> = 600000         -- about three times the expected run
+-- Work per update; at least one slice of it, whatever the clock says. The game calls `update` once per 200 ms step, in
+-- one of about 11 copies in turn, so the owner works about every 2 s of game time (second run: 283 updates in 590 s).
+local BUDGET_MS <const> = 150
+local CHECKS <const> = 6                -- candidates compared with the game's call
 local STOPS_S <const> = 120             -- stops per round trip in the site score
 local FAST <const> = 33.333             -- m/s: the fastest truck on sale in the first run (120 km/h)
 local SLOW <const> = 8.333              -- a 30 km/h truck
@@ -65,6 +66,7 @@ end
 local record Step
   name : string
   run : function() : boolean   -- one slice; true when the step is finished
+  search : boolean             -- counted in the progress line
   alone : boolean              -- a slice calls the game's path finding: only one per update
 end
 
@@ -79,15 +81,14 @@ local record Work
   longestStep : string
   longestCallMs : number
   lastProgressMs : number
+  total : integer              -- steps and searches planned, for the progress line
+  searches : integer
 end
 
 local record Trout
   startMs : number
   owner : string
   beatMs : number
-  analysed : boolean
-  deliveries : integer
-  seen : {integer : boolean}   -- vehicles a delivery was logged for
   done : boolean
 end
 
@@ -103,7 +104,6 @@ local record Stats
   edges : integer
 end
 
-local subscribed = false
 local me : string = tostring({})
 local work : Work = nil
 
@@ -218,11 +218,6 @@ local function graphStep() : Step
   local list : {integer} = nil
   local junction : {integer : boolean} = {}
   local at, lanes = 1, 0
-  local function add(from : string, arc : Arc)
-    local out = work.arcs[from] or {}
-    out[#out + 1] = arc
-    work.arcs[from] = out
-  end
   return { name = "graph", run = function() : boolean
     if list == nil then
       list = {}
@@ -247,15 +242,15 @@ local function graphStep() : Step
           local from, to = key(lane.conns[1]), key(lane.conns[2])
           local len, speed, meets = lane.geometry.length, speedOf(lane), junction[list[i]]
           lanes = lanes + 1
-          add(from, { to = to, len = len, speed = speed, junction = meets })
-          if not lane.forwardOnly then add(to, { to = from, len = len, speed = speed, junction = meets }) end
+          graph.add(work.arcs, work.back, from, { to = to, len = len, speed = speed, junction = meets })
+          if not lane.forwardOnly then
+            graph.add(work.arcs, work.back, to, { to = from, len = len, speed = speed, junction = meets })
+          end
         end
       end
     end
     at = at + 100
     if at <= #list then return false end
-    if at <= #list + 100 then return false end   -- reversing gets a slice of its own
-    work.back = graph.reverse(work.arcs)
     say(string.format("graph streetsAndNodes=%d truckLanes=%d", #list, lanes))
     return true
   end }
@@ -354,68 +349,32 @@ local function candidatesStep(site : Site) : Step
   end }
 end
 
-local record SearchJob
-  dest : TownRec
-  reversed : boolean
-  top : number
-end
-
--- One search per destination town, direction and truck; each gives every candidate that wants it its trip, and is
--- then dropped. A reverse search gives the trips to the destination, a forward one the trips back.
-local function searchStep() : Step
-  local jobs : {SearchJob} = nil
-  local n = 1
+-- One search from a destination (the trips back), or over the reversed lanes (the trips to it).
+local function searchStep(dest : TownRec, reversed : boolean, top : number, delay : number,
+    finish : function(TownRouteGraph.Search)) : Step
   local search : TownRouteGraph.Search = nil
-  local function prepare() : {SearchJob}
-    local out : {SearchJob} = {}
-    local wanted : {integer : boolean} = {}
-    for _, site in ipairs(work.sites) do
-      for _, dest in ipairs(site.dests) do
-        if not wanted[dest.id] then
-          wanted[dest.id] = true
-          for _, top in ipairs({ FAST, SLOW }) do
-            out[#out + 1] = { dest = dest, reversed = false, top = top }
-            out[#out + 1] = { dest = dest, reversed = true, top = top }
-          end
-        end
-      end
-    end
-    return out
-  end
-  local function take(job : SearchJob)
-    local part = job.dest.name .. (job.top == FAST and " 120" or " 30")
-    for _, site in ipairs(work.sites) do
-      for _, dest in ipairs(site.dests) do
-        if dest.id == job.dest.id then
-          for _, c in ipairs(site.candidates) do
-            local trip = graph.trip(search, c.lanes, job.reversed)
-            if trip then
-              local v = c.parts[part] or { time = 0, cost = 0, len = 0 }
-              v.time, v.cost, v.len = v.time + trip.time, v.cost + trip.cost, v.len + trip.len
-              c.parts[part] = v
-              c.ways[part] = (c.ways[part] or 0) + 1
-            end
-          end
-        end
-      end
-    end
-  end
-  return { name = "search", run = function() : boolean
-    if jobs == nil then
-      jobs = prepare()
-      say("searches to run: " .. #jobs)
+  local name = string.format("search %s %s %.0f", dest.name, reversed and "to" or "from", top * 3.6)
+  return { name = name, search = true, run = function() : boolean
+    if search == nil then
+      search = graph.start(reversed and work.back or work.arcs, keys(townNodes(dest)), top, delay)
       return false
     end
-    local job = jobs[n]
-    if job == nil then return true end
-    if search == nil then
-      search = graph.start(job.reversed and work.back or work.arcs, keys(townNodes(job.dest)), job.top, JUNCTION_S)
-    elseif graph.advance(search, 1500) then
-      take(job)
-      search, n = nil, n + 1
-    end
-    return false
+    if not graph.advance(search, 1500) then return false end
+    finish(search)
+    return true
   end }
+end
+
+local function take(site : Site, part : string, search : TownRouteGraph.Search, reversed : boolean)
+  for _, c in ipairs(site.candidates) do
+    local trip = graph.trip(search, c.lanes, reversed)
+    if trip then
+      local v = c.parts[part] or { time = 0, cost = 0, len = 0 }
+      v.time, v.cost, v.len = v.time + trip.time, v.cost + trip.cost, v.len + trip.len
+      c.parts[part] = v
+      c.ways[part] = (c.ways[part] or 0) + 1
+    end
+  end
 end
 
 local function numbers(list : {number}, form : string) : string
@@ -425,92 +384,99 @@ local function numbers(list : {number}, form : string) : string
   return table.concat(out, "/")
 end
 
-local record Row
-  dest : string
-  rts : {number}
-  scores : {number}
+local record Scored
+  rt : number
+  score : number
 end
 
--- One town per slice. A line per candidate (round trip: driving s, with junction delays s, metres), then per truck and
--- delay model the spread of round-trip time and score, for each destination and for each site's best destination.
-local function reportStep() : Step
-  local n = 1
-  return { name = "report", run = function() : boolean
-    local site = work.sites[n]
+-- Round-trip time and score of every candidate with both ways to `dest`, under one delay model.
+local function scored(site : Site, dest : TownRec, truck : string, model : string) : {integer : Scored}
+  local out : {integer : Scored} = {}
+  local part = dest.name .. " " .. truck
+  for i, c in ipairs(site.candidates) do
+    if c.ways[part] == 2 then
+      local v = c.parts[part]
+      local rt = model == "scaled" and v.time * SCALE or v.cost
+      out[i] = { rt = rt, score = straight(dest, c.x, c.y) / (rt + STOPS_S) }
+    end
+  end
+  return out
+end
+
+-- How the candidates differ, for one truck and destination name, in both delay models.
+local function saySpread(site : Site, truck : string, dest : string, rows : function(string) : {integer : Scored})
+  for _, model in ipairs({ "scaled", "junctions" }) do
+    local rts : {number} = {}
+    local scores : {number} = {}
+    for _, row in pairs(rows(model)) do rts[#rts + 1], scores[#scores + 1] = row.rt, row.score end
+    say(string.format("spread %s truck=%s model=%s dest=%s n=%d/%d roundTrip=%s score=%s", site.town.name, truck, model, dest,
+      #rts, #site.candidates, numbers(graph.spread(rts), "%.0f"), numbers(graph.spread(scores), "%.2f")))
+  end
+end
+
+-- Each destination's two searches and its spread, then a line per candidate (round trip: driving s, with junction delays
+-- s, metres) and the spread over each candidate's best destination.
+local function townSteps(steps : {Step}, site : Site, top : number)
+  local truck = string.format("%.0f", top * 3.6)
+  for _, dest in ipairs(site.dests) do
+    local part = dest.name .. " " .. truck
+    steps[#steps + 1] = searchStep(dest, true, top, JUNCTION_S, function(search : TownRouteGraph.Search)
+      take(site, part, search, true)
+    end)
+    steps[#steps + 1] = searchStep(dest, false, top, JUNCTION_S, function(search : TownRouteGraph.Search)
+      take(site, part, search, false)
+      saySpread(site, truck, dest.name, function(model : string) : {integer : Scored} return scored(site, dest, truck, model) end)
+    end)
+  end
+  steps[#steps + 1] = { name = "report " .. site.town.name, run = function() : boolean
+    saySpread(site, truck, "best", function(model : string) : {integer : Scored}
+      local best : {integer : Scored} = {}
+      for _, dest in ipairs(site.dests) do
+        for i, row in pairs(scored(site, dest, truck, model)) do
+          if best[i] == nil or row.score > best[i].score then best[i] = row end
+        end
+      end
+      return best
+    end)
     for i, c in ipairs(site.candidates) do
       local text : {string} = {}
       for _, dest in ipairs(site.dests) do
-        for _, truck in ipairs({ "120", "30" }) do
-          local part = dest.name .. " " .. truck
-          local v = c.parts[part]
-          text[#text + 1] = c.ways[part] == 2 and string.format("%s: %.0f %.0f %.0f", part, v.time, v.cost, v.len) or (part .. ": no route")
-        end
+        local part = dest.name .. " " .. truck
+        local v = c.parts[part]
+        text[#text + 1] = c.ways[part] == 2 and string.format("%s: %.0f %.0f %.0f", dest.name, v.time, v.cost, v.len)
+          or (dest.name .. ": no route")
       end
-      say(string.format("cand %s #%d x=%.0f y=%.0f lanes=%d | %s", site.town.name, i, c.x, c.y, #c.lanes, table.concat(text, " | ")))
+      say(string.format("cand %s truck=%s #%d x=%.0f y=%.0f lanes=%d | %s", site.town.name, truck, i, c.x, c.y, #c.lanes,
+        table.concat(text, " | ")))
     end
-    for _, truck in ipairs({ "120", "30" }) do
-      for _, model in ipairs({ "scaled", "junctions" }) do
-        local rows : {Row} = {}
-        local bestOf : {integer : {number}} = {}   -- candidate: score, round trip
-        for _, dest in ipairs(site.dests) do
-          local row : Row = { dest = dest.name, rts = {}, scores = {} }
-          local part = dest.name .. " " .. truck
-          for i, c in ipairs(site.candidates) do
-            if c.ways[part] == 2 then
-              local v = c.parts[part]
-              local rt = model == "scaled" and v.time * SCALE or v.cost
-              local score = straight(dest, c.x, c.y) / (rt + STOPS_S)
-              row.rts[#row.rts + 1], row.scores[#row.scores + 1] = rt, score
-              if bestOf[i] == nil or score > bestOf[i][1] then bestOf[i] = { score, rt } end
-            end
-          end
-          rows[#rows + 1] = row
-        end
-        local best : Row = { dest = "best", rts = {}, scores = {} }
-        for _, b in pairs(bestOf) do best.scores[#best.scores + 1], best.rts[#best.rts + 1] = b[1], b[2] end
-        rows[#rows + 1] = best
-        for _, row in ipairs(rows) do
-          say(string.format("spread %s truck=%s model=%s dest=%s n=%d/%d roundTrip=%s score=%s", site.town.name, truck, model,
-            row.dest, #row.rts, #site.candidates, numbers(graph.spread(row.rts), "%.0f"), numbers(graph.spread(row.scores), "%.2f")))
-        end
-      end
-    end
-    n = n + 1
-    return n > #work.sites
+    return true
   end }
 end
 
--- Three candidates per town, spread through the list, to its nearest destination: the game's call from the far ends of
--- the segment's lanes beside our search, and the call from the segment's own nodes, which found nothing in the first run.
-local function compareStep() : Step
-  local n, k = 1, 1
-  return { name = "compare", alone = true, run = function() : boolean
-    local site = work.sites[n]
-    local c = site.candidates[1 + math.floor((k - 1) * (#site.candidates - 1) / 2)]
-    local dest = site.dests[1]
-    if c and dest then
-      local to = townNodes(dest)
+-- Candidates spread through one town's list, to its nearest destination: the game's call from the far ends of the
+-- segment's lanes beside our search without junction delays.
+local function checkSteps(steps : {Step}, site : Site)
+  local dest = site.dests[1]
+  local ours : TownRouteGraph.Search = nil
+  steps[#steps + 1] = searchStep(dest, true, FAST, 0, function(search : TownRouteGraph.Search) ours = search end)
+  for k = 1, CHECKS do
+    steps[#steps + 1] = { name = "check " .. site.town.name, alone = true, run = function() : boolean
+      local c = site.candidates[1 + math.floor((k - 1) * (#site.candidates - 1) / (CHECKS - 1))]
+      if c == nil then return true end
       local from : {NodeId} = {}
       for i, v in ipairs(c.ends) do from[i] = api.type.NodeId.new(v[1] as Engine.Entity, v[2]) end
-      local path, ms = findRoute(from, to)
+      local path, ms = findRoute(from, townNodes(dest))
       local theirs = #path == 0 and "NO ROUTE" or describe(stats(path, FAST))
-      local search = graph.start(work.back, keys(to), FAST, 0)
-      graph.advance(search, 1000000000)
       local node : string = nil
       for _, lane in ipairs(c.lanes) do
-        if search.cost[lane.to] and (node == nil or search.cost[lane.to] < search.cost[node]) then node = lane.to end
+        if ours.cost[lane.to] and (node == nil or ours.cost[lane.to] < ours.cost[node]) then node = lane.to end
       end
-      local ours = node and string.format("len=%.0fm time=%.1fs", search.len[node], search.time[node]) or "NO ROUTE"
-      local own = edgeNodes(c.edge as Engine.Entity)
-      local ownRoute = "NO ROUTE"
-      if #own > 0 and #findRoute(own, to) > 0 then ownRoute = "route" end
-      say(string.format("check %s>%s x=%.0f y=%.0f truckLanes=%d game: %s ms=%.0f | ours: %s | ownNodes=%d call: %s", site.town.name,
-        dest.name, c.x, c.y, #c.lanes, theirs, ms, ours, #own, ownRoute))
-    end
-    k = k + 1
-    if k > 3 then n, k = n + 1, 1 end
-    return n > #work.sites
-  end }
+      local mine = node and string.format("len=%.0fm time=%.1fs", ours.len[node], ours.time[node]) or "NO ROUTE"
+      say(string.format("check %s>%s x=%.0f y=%.0f truckLanes=%d game: %s ms=%.0f | ours: %s", site.town.name, dest.name, c.x,
+        c.y, #c.lanes, theirs, ms, mine))
+      return true
+    end }
+  end
 end
 
 local function terminalNode(stop : Engine.Component.Line.Stop) : NodeId
@@ -591,10 +557,12 @@ local function movePathStep() : Step
   end }
 end
 
--- The towns, the three largest as sites with their three nearest towns over 1 km away, and the steps to run.
+-- The towns, the three largest as sites with their three nearest towns over 1 km away, and the steps to run, the most
+-- wanted results first: the largest town's spreads, its check against the game's call, real trucks' routes, the other two
+-- towns, and last the slow truck.
 local function plan() : Work
   local out : Work = { steps = {}, towns = {}, arcs = {}, back = {}, sites = {}, updates = 0, longestMs = 0,
-    longestStep = "", longestCallMs = 0, lastProgressMs = 0 }
+    longestStep = "", longestCallMs = 0, lastProgressMs = 0, total = 0, searches = 0 }
   local buildings = api.engine.system.townBuildingSystem.getTown2BuildingMap()
   api.engine.forEachEntityWithComponent(function(e : Engine.Entity)
     local at = position(e)
@@ -614,9 +582,20 @@ local function plan() : Work
     table.sort(dests, function(p : TownRec, q : TownRec) : boolean return straight(town, p.x, p.y) < straight(town, q.x, q.y) end)
     while #dests > 3 do table.remove(dests) end
     out.sites[i] = { town = town, dests = dests, candidates = {} }
-    out.steps[#out.steps + 1] = candidatesStep(out.sites[i])
   end
-  for _, step in ipairs({ searchStep(), reportStep(), compareStep(), movePathStep() }) do out.steps[#out.steps + 1] = step end
+  for i, site in ipairs(out.sites) do
+    out.steps[#out.steps + 1] = candidatesStep(site)
+    townSteps(out.steps, site, FAST)
+    if i == 1 then
+      checkSteps(out.steps, site)
+      out.steps[#out.steps + 1] = movePathStep()
+    end
+  end
+  townSteps(out.steps, out.sites[1], SLOW)
+  out.total = #out.steps
+  for _, step in ipairs(out.steps) do
+    if step.search then out.searches = out.searches + 1 end
+  end
   return out
 end
 
@@ -639,33 +618,30 @@ local function runSlices()
   if not called and ms > work.longestMs then work.longestMs, work.longestStep = ms, name end
 end
 
--- ---- deliveries ---------------------------------------------------------------------------------------------
-
-local function logDeliveries(t : Trout, events : {CalcTicketPriceCargoEvent})
-  for _, p in ipairs(events) do
-    if t.deliveries >= DELIVERIES then return end
-    if p.stockListEntity >= 0 and not t.seen[p.vehicleEntity as integer] then
-      local cargo = api.engine.getComponent(p.simEntity, api.type.ComponentType.SIM_CARGO) as Engine.Component.SimCargo
-      local from = cargo and position(cargo.sourceEntity)
-      local to = cargo and position(p.stockListEntity)
-      if from and to then
-        t.seen[p.vehicleEntity as integer] = true
-        t.deliveries = t.deliveries + 1
-        local now = gameTimeMs()
-        say(string.format("delivery %d cargo=%s from=%.0f,%.0f to=%.0f,%.0f straight=%.0f basePrice=%s startTime=%s pickupTime=%s now=%.0f extension=%s adjustedDeliveryTime=%s",
-          t.deliveries, api.res.cargoTypeRep.getName(cargo.cargoType), from.x, from.y, to.x, to.y,
-          math.sqrt((from.x - to.x) ^ 2 + (from.y - to.y) ^ 2), tostring(p.basePrice), tostring(cargo.startTime),
-          tostring(cargo.pickupTime), now, tostring(cargo.deliveryExtensionDuration),
-          tostring(api.engine.util.stock.getAdjustedDeliveryTime(cargo.cargoType))))
-      end
-    end
-  end
-end
-
 -- ---- the game script -------------------------------------------------------------------------------------------
 
 local function readShared(state : GameScriptState<Shared>) : Shared
   return state:get() or {}
+end
+
+local function finish(state : GameScriptState<Shared>, waited : number, analysed : boolean)
+  local shared = readShared(state)
+  shared.troute.done = true
+  state:set(shared)
+  say(string.format("DONE analysed=%s gameSeconds=%.0f updates=%d longestUpdateMs=%.0f (%s) longestCallMs=%.0f. You can quit now, without saving.",
+    tostring(analysed), waited / 1000, work and work.updates or 0, work and work.longestMs or 0,
+    work and work.longestStep or "", work and work.longestCallMs or 0))
+  work = nil
+end
+
+local function progress(waited : number)
+  local searches = 0
+  for _, step in ipairs(work.steps) do
+    if step.search then searches = searches + 1 end
+  end
+  say(string.format("progress steps=%d/%d searches=%d/%d now=%s updates=%d gameSeconds=%.0f longestUpdateMs=%.0f",
+    work.total - #work.steps, work.total, work.searches - searches, work.searches, work.steps[1].name, work.updates,
+    waited / 1000, work.longestMs))
 end
 
 local function step(state : GameScriptState<Shared>)
@@ -673,23 +649,19 @@ local function step(state : GameScriptState<Shared>)
   local now = gameTimeMs()
   local t = shared.troute
   if t == nil then
-    say("START route times test: logging only. Do not save. A few minutes at normal speed, until TROUTE DONE.")
-    shared.troute = { startMs = now, owner = "", beatMs = 0, analysed = false, deliveries = 0, seen = {}, done = false }
+    say("START route times test: logging only. Do not save. About 4 minutes at normal speed, until TROUTE DONE.")
+    shared.troute = { startMs = now, owner = "", beatMs = 0, done = false }
     state:set(shared)
     return
   end
   if t.done or now < t.startMs + FIRST_MS then return end
   local waited = now - t.startMs
-  if waited >= LIMIT_MS or (t.analysed and (t.deliveries >= DELIVERIES or waited >= DELIVERY_WAIT_MS)) then
-    t.done = true
-    work = nil
-    say(string.format("DONE analysed=%s deliveries=%d gameSeconds=%.0f. You can quit now, without saving.",
-      tostring(t.analysed), t.deliveries, waited / 1000))
-    state:set(shared)
+  if waited >= LIMIT_MS then
+    finish(state, waited, false)
     return
   end
-  if t.analysed or (t.owner ~= me and now - t.beatMs < TAKEOVER_MS) then
-    if t.owner ~= me then work = nil end
+  if t.owner ~= me and now - t.beatMs < TAKEOVER_MS then
+    work = nil
     return
   end
   t.owner, t.beatMs = me, now
@@ -697,45 +669,23 @@ local function step(state : GameScriptState<Shared>)
   if work == nil then
     work = plan()
     work.lastProgressMs = now
-    say("work started by a copy of the script")
+    say(string.format("work started by a copy of the script: steps=%d searches=%d", work.total, work.searches))
     return
   end
   runSlices()
-  local head = work.steps[1]
-  if head == nil then
-    say(string.format("analysis done: updates=%d gameSeconds=%.0f longestUpdateMs=%.0f (%s) longestCallMs=%.0f", work.updates,
-      waited / 1000, work.longestMs, work.longestStep, work.longestCallMs))
-    work = nil
-    shared = readShared(state)
-    shared.troute.analysed = true
-    state:set(shared)
+  if work.steps[1] == nil then
+    finish(state, waited, true)
   elseif now - work.lastProgressMs >= PROGRESS_MS then
     work.lastProgressMs = now
-    say(string.format("progress step=%s updates=%d longestUpdateMs=%.0f", head.name, work.updates, work.longestMs))
+    progress(waited)
   end
 end
 
 local ret : GameScript<Shared> = {
   update = function(_userParams : table, state : GameScriptState<Shared>, dt : number) : any
-    if not subscribed then
-      subscribed = true
-      state:subscribeToEvent("OnCalcTicketPrice")
-    end
     if dt == 0.0 then return end
     local ok, err = pcall(function() : string step(state); return "" end)
     if not ok then say("ERROR step " .. tostring(err)) end
-  end,
-
-  handleEvent = function(_userParams : table, state : GameScriptState<Shared>, _src : string, id : string, name : string, param : any) : any
-    if id ~= "TransportVehicleSystem" or name ~= "OnCalcTicketPrice" then return nil end
-    local shared = readShared(state)
-    local t = shared.troute
-    if t == nil or t.done or t.deliveries >= DELIVERIES then return nil end
-    local before = t.deliveries
-    local ok, err = pcall(function() : string logDeliveries(t, param as {CalcTicketPriceCargoEvent}); return "" end)
-    if not ok then say("ERROR delivery " .. tostring(err)) end
-    if t.deliveries > before then state:set(shared) end
-    return nil
   end,
 }
 

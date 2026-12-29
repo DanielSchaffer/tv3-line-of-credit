@@ -43,8 +43,13 @@ local street = {
 }
 local segment = { { from = "s1", to = "s2", len = 100, speed = 10 } }
 
+local back = {}
+for from, list in pairs(street) do
+  for _, a in ipairs(list) do graph.add({}, back, from, a) end
+end
+
 test("route graph: a trip from a single segment starts in its middle and leaves by the far end", function()
-  local out = graph.trip(run(graph.start(graph.reverse(street), { "d" }, 10, 0)), segment, true)
+  local out = graph.trip(run(graph.start(back, { "d" }, 10, 0)), segment, true)
   eq(out.len, 100); eq(out.time, 10)
 end)
 

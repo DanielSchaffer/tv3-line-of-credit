@@ -2,7 +2,7 @@
 
 Evidence tags: **files** = read from shipped sources and declarations, not yet run; **game** = tested in a running game; **inferred**.
 
-**game** here means the first run of the test build on branch `route-times-test` (2026-12-29, a save in year 2193 with 16 towns, about 13,900 truck lanes). Its second build, which computes site times with a search of its own, has not run.
+**game** here means two runs of test builds on branch `route-times-test` (2026-12-29, one save in year 2193 with 16 towns). The first read only the streets around two towns (about 13,900 truck lanes); the second read the whole map: 37,583 `BASE_NODE` and street segment entities with 68,273 truck lanes. The second run's searches did not finish, so it gave no route times.
 
 ## Route calls
 
@@ -19,7 +19,9 @@ All in `api.engine.util.pathfinding`:
 
 ## A search of your own
 
-Reading every street's truck lanes into a graph and searching it (Dijkstra) took about 500 ms to build for 13,900 lanes and about 45 ms per search over it, in Lua (**game**). One search from a destination, or towards it over the reversed graph, gives a time to every place at once. Every truck lane in that save was `forwardOnly`. These times are from `os.clock`, which counts the whole process's CPU time, so they may be high.
+Reading every street's truck lanes into a graph and searching it (Dijkstra) took about 500 ms to build for 13,900 lanes and about 45 ms per search over it, in Lua (**game**). One search from a destination, or towards it over the reversed graph, gives a time to every place at once. Every truck lane in that save was `forwardOnly`. These times are from `os.clock`, which counts the whole process's CPU time, so they may be high; plain Lua 5.2 outside the game takes about 60 ms for a search over a made-up graph of 13,900 lanes, so not by much (**inferred**). At 68,273 lanes a search takes about 0.4 s outside the game.
+
+Work in a game script gets little time. The copy of the script doing the work got 283 `update` calls in 590 s of game time, one in about 10 ([game-script-lifecycle.md](game-script-lifecycle.md)), so at 30 ms of work per call its 32 searches had not finished when it stopped (**game**). Reading the whole map's lanes was done within 47 calls at that budget (**game**). Work per call, not the graph, is what to size.
 
 ## Adding up a time
 
