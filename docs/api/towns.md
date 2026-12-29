@@ -91,6 +91,7 @@ Evidence tags as above. The base script is `game_mechanics/towns/town_growth.scr
 
 **Commands**
 - `makeTownSetDevelopmentActiveCmd(town, false)` turns a town's own growth off. **game** (growth experiment, 2026-12-27)
+- The off state is stored in the save with the town, not with the script that set it. A save loaded without that script stays off: the game removes the script's entity and its saved state (log: `Removing entity N for GameScript <mod>::/... which is no longer available`), and nothing switches the towns back on. Loading a build with the script again creates it with an empty state (`Creating entity for newly added GameScript ...`). The removal and creation lines are **game** (logs, 2026-12-28); that `developmentActive` stays false afterwards is **game** (weekly town readings of a later script, 2026-12-28).
 - With development off, `makeTownDevelopAtCmd(position, false, true)` adds one building per call along existing streets and adds no streets, including along roads the player built afterwards. Buildings filled a road built about 5 weeks earlier. **game** (Fordbridge, 55 calls: 83 to 134 buildings, same street count)
 - With development off, calls still add buildings while free plots remain; the rate fell to 3 or 4 buildings per 5 calls as plots ran out. **game**
 - `makeTownUpdateSizeCmd` is the likely cause of new streets: they appeared only in cycles with size updates. **game** (observed, cause not isolated)
