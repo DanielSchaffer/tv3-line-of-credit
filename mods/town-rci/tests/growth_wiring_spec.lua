@@ -62,6 +62,7 @@ local function setup(opts)
       return { LineUsageRatingMultiplier = 1,
         externalGetTownState = function(e) return { town = e } end,
         getRatingSensitivity = function(_, name) return name == "traffic_congestion" and 1 or 0 end,
+        getCargoSupplyDemands = function() return { industrial = world.industrialDemands or {} } end,
         getXpFactor = function(e)
         if world.xpFactorThrows then error("getXpFactor failed", 0) end
         return 1
@@ -355,4 +356,46 @@ test("wiring: with only shops short, every call goes to the segment next to a sh
   w.restore()
   ok(#at >= 10, "it kept building: " .. #at)
   for _, c in ipairs(at) do eq(c.x, -300, "the call went next to the shop") end
+end)
+
+-- A town with no freight at all: nothing supplies its industry and no station carries cargo. Industry is short, and every
+-- call still goes to a segment next to an industry building: the supply want is neutral, never a reason to build nothing.
+test("wiring: a town with no freight still builds industry, next to its industry", function()
+  local w = setup({ optionOn = true, towns = { [1] = false }, saved = { version = 1, usageMs = 1e9, towns = { [1] = entry({
+    lastMs = 0, lastLogMs = 1e9, landUse = { 5, 5, 10 }, initial = { 5, 5, 10 },
+  }) } } })
+  withStopApi(w)
+  w.industrialDemands = { { cargoTypeId = 4, demand = 20, supply = 0 } }
+  local edges = { [201] = { x = 300, y = 0 }, [202] = { x = -300, y = 0 }, [203] = { x = 0, y = 300 } }
+  local buildings = { [301] = { x = 290, y = 0, type = 0 }, [302] = { x = -290, y = 0, type = 1 }, [303] = { x = 0, y = 290, type = 2 } }
+  w.positions = { [1] = { x = 0, y = 0 }, [301] = buildings[301], [302] = buildings[302], [303] = buildings[303] }
+  local COMP = _G.api.type.ComponentType
+  COMP.BASE_EDGE, COMP.BASE_EDGE_STREET, COMP.TRANSPORT_NETWORK, COMP.TOWN_BUILDING, COMP.PERSON_CAPACITY, COMP.STOCK_LIST = "BE", "BES", "NET", "TB", "PC", "SL"
+  local realGet = _G.api.engine.getComponent
+  _G.api.engine.getComponent = function(e, kind)
+    if kind == "BE" then
+      local p = edges[e]
+      return { node0 = e, node1 = e, roadDevelopmentLocked = false, position0 = { x = p.x, y = p.y }, position1 = { x = p.x, y = p.y } }
+    end
+    if kind == "BES" then return {} end
+    if kind == "NET" then return { edges = {} } end
+    if kind == "TB" then return { personCapacity = e + 1000 } end
+    if kind == "PC" then return { type = buildings[e - 1000].type } end
+    if kind == "SL" then return { stocks = { { type = 0 } }, stockDatas = { { consumeFrequency = 0 } } } end
+    return realGet(e, kind)
+  end
+  _G.api.engine.util.octree.findEntitiesInCircle = function(_, _, kind) if kind == "BE" then return { 201, 202, 203 } end return {} end
+  _G.api.engine.util.town.computeActualTownBuildingCapacityPerType = function() return { { 5 }, { 5 }, { 5 } } end
+  _G.api.res.getBaseConfig = function() return { economy = { townDevelopment = { townGrowthMinDistrictFraction = 0 } } } end
+  _G.api.engine.system.townBuildingSystem.getTown2BuildingMap = function() return { [1] = { 301, 302, 303 } } end
+  _G.api.type["enum"] = { TransportMode = { CAR = 1 }, StockListType = { InputStock = 0 } }
+  local at = {}
+  _G.api.cmd.makeTownDevelopAtCmd = function(p) return { kind = "develop", e = 1, x = p.x, y = p.y } end
+  local realSend = _G.api.cmd.sendCommand
+  _G.api.cmd.sendCommand = function(cmd) if cmd.kind == "develop" then at[#at + 1] = cmd else realSend(cmd) end end
+  math.randomseed(5)
+  for _ = 1, 100 do w.step() end
+  w.restore()
+  ok(#at >= 10, "it kept building: " .. #at)
+  for _, c in ipairs(at) do eq(c.y, 300, "the call went next to the industry") end
 end)

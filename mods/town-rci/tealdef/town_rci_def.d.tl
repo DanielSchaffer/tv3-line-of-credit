@@ -63,9 +63,18 @@ global record TownControlConfig
 	MAX_CANDIDATES : integer
 	CLOSENESS_HALF_METRES : number
 	STOP_RANGE_METRES : number
-	STOP_BONUS : number
 	NO_ROOM_FACTOR : number
 	OVERCROWD_DIVISOR : number
+	SUB_TYPES : {TownSubType}
+	FALLBACK_SUB_TYPE : TownSubType
+	TOWN_SMALL_BUILDINGS : number
+	TOWN_LARGE_BUILDINGS : number
+	NEAR_METRES : number
+	NEAR_SHOPS_FULL : number
+	NEAR_HOMES_FULL : number
+	NOISE_CAP : number
+	FREIGHT_RANGE_METRES : number
+	SUPPLY_REFRESH_DAYS : number
 	ROAD_BONUS : number
 	ROAD_SENSITIVITY_CAP : number
 	FREE_FLOW_RATIO : number
@@ -179,6 +188,7 @@ global record TownStopRecord
 	y : number
 	working : boolean       -- a local line with vehicles and no fatal problem serves it (set when its lines are looked at)
 	room : number           -- 0 to 1, the most room of its local lines
+	carries : {integer : boolean}  -- cargo type ids carried by its working lines, passengers excluded; nil in old saves
 	classifiedMs : number   -- game time its lines were last looked at; nil when never
 	share : number          -- running share of time full
 	sampledMs : number      -- game time of the last reading folded into share; nil before the first
@@ -211,7 +221,6 @@ global record TownSiteScore
 	bestStop : function(x : number, y : number, stops : {TownStopRecord}, range : number, noRoomFloor : number) : number
 	roadValue : function(lowestRatio : number | nil, freeAt : number) : number
 	roadBonus : function(base : number, sensitivity : number, cap : number) : number
-	odds : function(closeness : number, stopScore : number, roadValue : number, stopBonus : number, roadBonus : number, overcrowdDivisor : number) : number
 	pick : function(weights : {number}, count : integer, rand : function() : number) : {integer}
 end
 
@@ -221,17 +230,79 @@ global record TownBuildingSite
 	type : integer   -- 1..3 = homes, shops, industry
 end
 
+-- What a kind of building wants of a site (growth_config.tl, SUB_TYPES).
+global record TownSubType
+	record Wants
+		stop : number            -- a stop with room raises the odds by up to 1 + this
+		shops : number           -- shops nearby: up to 1 + this
+		homesNotShops : number   -- many homes and few shops nearby: up to 1 + this
+		quiet : number           -- noise: this times the odds for the quietest site, divided by it for the loudest (at Normal sensitivity)
+		supply : number          -- freight supply: up to 1 + this
+	end
+
+	name : string
+	type : integer           -- 1 homes, 2 shops, 3 industry (0 for the fallback)
+	pull : number            -- closeness to the centre is raised to this power
+	crowdDivisor : number    -- an overcrowded stop divides the odds by up to this
+	shareSmall : number      -- share of its type in the smallest towns
+	shareLarge : number      -- and in the largest
+	wants : Wants
+end
+
+-- What was read at one site; a field is nil when it was not read.
+global record TownSiteValues
+	closeness : number
+	stop : number            -- the best stop's score, -1 to 1
+	road : number            -- 0 to 1
+	shops : number           -- count within NEAR_METRES
+	homes : number
+	noiseRank : number       -- 0 the quietest of the pool, 1 the loudest
+	supply : number          -- 1 when supplied, else 0
+end
+
+global record TownNeedsParams
+	roadBonus : number
+	shopsFull : number
+	homesFull : number
+	noiseSensitivity : number
+	noiseCap : number
+end
+
+global record TownSiteFactors
+	pull : number
+	stop : number
+	road : number
+	shops : number
+	homes : number
+	quiet : number
+	supply : number
+end
+
+global record TownSiteNeeds
+	share : function(sub : TownSubType, buildings : integer, small : number, large : number) : number
+	drawSubType : function(list : {TownSubType}, kind : integer, buildings : integer, small : number, large : number, rand : function() : number) : TownSubType
+	ranks : function(values : {integer : number}, pool : {integer}) : {integer : number}
+	factors : function(sub : TownSubType, v : TownSiteValues, p : TownNeedsParams) : TownSiteFactors
+	odds : function(sub : TownSubType, v : TownSiteValues, p : TownNeedsParams) : number
+end
+
+global record TownPick
+	site : integer           -- index of the site
+	type : integer           -- the type drawn (1..3), 0 when the call was not aimed at a type
+	steered : boolean
+end
+
 global record TownTypeSteering
 	shortfalls : function(target : {number}, built : {number}) : {number}
 	nearestTypes : function(points : {Vec2f}, buildings : {TownBuildingSite}) : {integer}
-	choose : function(weights : {number}, siteTypes : {integer}, shortfall : {number}, count : integer, rand : function() : number) : {integer}, {boolean}
+	choose : function(siteTypes : {integer}, shortfall : {number}, count : integer, rand : function() : number, weigh : function(integer, {integer}) : function(integer) : number) : {TownPick}
 end
 
 global record TownStopUsage
 	observe : function(rec : TownStopRecord, nowMs : number, full : boolean, halfLifeMs : number)
 	pickRead : function(stops : {integer : TownStopRecord}, max : integer) : {integer}
 	pickClassify : function(stops : {integer : TownStopRecord}, nowMs : number, refreshMs : number, max : integer) : {integer}
-	classified : function(rec : TownStopRecord, nowMs : number, working : boolean, room : number)
+	classified : function(rec : TownStopRecord, nowMs : number, working : boolean, room : number, carries : {integer : boolean})
 end
 
 -- Engine side of the site scoring: stop sampling and road readings.

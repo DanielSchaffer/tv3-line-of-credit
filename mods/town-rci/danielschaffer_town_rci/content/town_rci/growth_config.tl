@@ -1,5 +1,16 @@
 -- PURE: tunable settings of the town growth control. No engine globals. Edit, then reload the save.
 -- The on/off switch is not here: it is a mod option saved with each save (mod.json "params", growth_option.tl).
+-- Strengths of what each sub-type wants (see SUB_TYPES below). A want raises the odds of a site by up to 1 + the number
+-- (so 2 is up to 3 times), except the noise want, which is the factor itself: x3 for the quietest site, divided by 3 for the loudest.
+local STOP_STRONG <const> = 2          -- a stop with room: up to x3
+local STOP_WEAK <const> = 0.5          -- up to x1.5
+local STOP_FAINT <const> = 0.25        -- up to x1.25
+local SHOPS_NEAR <const> = 1           -- shops within NEAR_METRES: up to x2
+local HOMES_NOT_SHOPS <const> = 2      -- many homes and few shops within NEAR_METRES: up to x3
+local QUIET <const> = 3                -- quieter than the town's other sites, at Normal noise sensitivity
+local SUPPLY <const> = 2               -- freight supply for industry: up to x3
+local OVERCROWD_DIVISOR <const> = 1.5  -- an overcrowded stop divides the odds of homes and shops by up to this
+
 local M : TownControlConfig = {
   -- Speed multiplier for how many buildings a town may be given per visit (the cap MAX_CALLS_PER_VISIT times this).
   -- The pace itself comes from the target, so this only limits how fast a town catches up. 1 = default.
@@ -24,23 +35,22 @@ local M : TownControlConfig = {
   MAX_HOPS = 6,
   MAX_CANDIDATES = 120,
 
-  -- Where a town builds: the odds of a street segment are closeness x (1 + STOP_BONUS x stop score + ROAD_BONUS x road
-  -- value); nothing is ever ruled out. Closeness is 1 at the centre and half at CLOSENESS_HALF_METRES.
+  -- Where a town builds: the odds of a street segment are its pull to the centre times a factor per want (SUB_TYPES below,
+  -- site_needs.tl); nothing is ever ruled out. Closeness is 1 at the centre and half at CLOSENESS_HALF_METRES.
   CLOSENESS_HALF_METRES = 300,
   -- A local stop with a working line counts for a segment within STOP_RANGE_METRES; the best one counts. Its score by
-  -- share of time full: 1 at 0, 0 at half, -1 at 1. A positive score adds STOP_BONUS x score (3 times the odds at 1),
-  -- lowered by up to NO_ROOM_FACTOR when all its lines have no room (never a penalty). A negative score divides the
-  -- site's whole odds, roads included, by up to OVERCROWD_DIVISOR (at -1), evenly in between.
+  -- share of time full: 1 at 0, 0 at half, -1 at 1. A positive score raises the odds by the sub-type's stop want (up to 3
+  -- times for a strong one at 1), lowered by up to NO_ROOM_FACTOR when all its lines have no room (never a penalty). A negative
+  -- score divides the site's whole odds, roads included, by up to the sub-type's crowdDivisor (at -1), evenly in between.
   STOP_RANGE_METRES = 250,
-  STOP_BONUS = 2,
   NO_ROOM_FACTOR = 0.3,
-  OVERCROWD_DIVISOR = 1.5,
+  OVERCROWD_DIVISOR = OVERCROWD_DIVISOR,
   -- The road value is the lowest car-lane speed ratio (current speed over the limit) over FREE_FLOW_RATIO, at most 1:
-  -- an empty street reads about 0.67 (measured in play). The bonus is smaller than STOP_BONUS.
+  -- an empty street reads about 0.67 (measured in play). Roads raise the odds of every sub-type by up to 1 + ROAD_BONUS.
   ROAD_BONUS = 1,
   FREE_FLOW_RATIO = 0.67,
   -- The Traffic Sensitivity setting (a multiplier, 0 Off to 3 Extreme, 1 Normal) scales ROAD_BONUS for the town, but at
-  -- most to ROAD_SENSITIVITY_CAP times, so the road bonus stays below STOP_BONUS.
+  -- most to ROAD_SENSITIVITY_CAP times.
   ROAD_SENSITIVITY_CAP = 1.5,
 
   -- Stop usage: one sample of every counted stop each USAGE_SAMPLE_MS of play time (by one copy of the script; at most
@@ -58,6 +68,42 @@ local M : TownControlConfig = {
   -- pass takes records / LINES_PER_SAMPLE samples: 500 stops take about 10 minutes.
   LINES_RECHECK_MS = 60000,
   LINES_PER_SAMPLE = 10,
+
+  -- Location needs. The odds of a site are its pull to the centre times one factor per want of the sub-type drawn for the
+  -- request (site_needs.tl): `pull` is the power closeness is raised to (1 as before, 0 for none); `crowdDivisor` is how far an
+  -- overcrowded stop divides the odds (1 for never); the share is of the building type, in the smallest and the largest towns.
+  -- Wants: stop (best stop nearby has room), shops (shops nearby), homesNotShops (many homes and few shops nearby), quiet
+  -- (noise rank among the candidates), supply (freight supply). Roads work for every sub-type (ROAD_BONUS, Traffic Sensitivity).
+  -- To add a sub-type, add an entry; type is 1 homes, 2 shops, 3 industry.
+  SUB_TYPES = {
+    { name = "city homes", type = 1, pull = 1, crowdDivisor = OVERCROWD_DIVISOR, shareSmall = 1 / 3, shareLarge = 2 / 3,
+      wants = { stop = STOP_STRONG, shops = SHOPS_NEAR } },
+    { name = "quiet homes", type = 1, pull = 0.5, crowdDivisor = OVERCROWD_DIVISOR, shareSmall = 2 / 3, shareLarge = 1 / 3,
+      wants = { quiet = QUIET, stop = STOP_WEAK } },
+    { name = "centre shops", type = 2, pull = 1, crowdDivisor = OVERCROWD_DIVISOR, shareSmall = 1 / 3, shareLarge = 2 / 3,
+      wants = { stop = STOP_STRONG } },
+    { name = "neighbourhood shops", type = 2, pull = 0, crowdDivisor = OVERCROWD_DIVISOR, shareSmall = 2 / 3, shareLarge = 1 / 3,
+      wants = { homesNotShops = HOMES_NOT_SHOPS, stop = STOP_WEAK } },
+    { name = "industry", type = 3, pull = 0.25, crowdDivisor = 1, shareSmall = 1, shareLarge = 1,
+      wants = { supply = SUPPLY, stop = STOP_FAINT } },
+  },
+  -- Used when no short type has a site (calls are then not aimed at a type): pull as before and a stop with room.
+  FALLBACK_SUB_TYPE = { name = "any", type = 0, pull = 1, crowdDivisor = OVERCROWD_DIVISOR, shareSmall = 1, shareLarge = 1,
+    wants = { stop = STOP_STRONG } },
+  -- Town size for the shares: buildings in the town at which the small-town and the large-town share apply.
+  TOWN_SMALL_BUILDINGS = 50,
+  TOWN_LARGE_BUILDINGS = 1500,
+  -- "Nearby" and when it counts as full: shops within NEAR_METRES of a site, at NEAR_SHOPS_FULL of them the want is at full
+  -- strength; homes likewise.
+  NEAR_METRES = 300,
+  NEAR_SHOPS_FULL = 6,
+  NEAR_HOMES_FULL = 30,
+  -- The noise sensitivity (a multiplier, 0 Off, 1 Normal) scales the noise want, but never above NOISE_CAP times / below 1/NOISE_CAP.
+  NOISE_CAP = 5,
+  -- Freight: a station with a working line carrying a cargo the town's industry needs supplies sites within
+  -- FREIGHT_RANGE_METRES of it. Whether the nearest industry is being supplied is read again after SUPPLY_REFRESH_DAYS.
+  FREIGHT_RANGE_METRES = 200,
+  SUPPLY_REFRESH_DAYS = 7,
 
   -- Arguments of makeTownDevelopAtCmd(position, developStreets, upgradeBuildings). Streets stay off.
   DEVELOP_STREETS = false,

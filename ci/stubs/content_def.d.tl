@@ -100,6 +100,7 @@ global record CalcTicketPriceCargoEvent
 end
 
 global record CargoTypeSupplyDemand
+	cargoTypeId : integer
 	supply : number
 	demand : number
 end

@@ -63,39 +63,13 @@ test("score: the Traffic Sensitivity scales the road bonus, Off removes it, and 
   near(score.roadBonus(1, 0.5, cap), 0.5)
   eq(score.roadBonus(1, 1, cap), 1, "Normal is as before")
   eq(score.roadBonus(1, 3, cap), cap, "Extreme is capped")
-  ok(score.roadBonus(1, 3, cap) < config.STOP_BONUS, "roads stay below stops")
-  local c = score.closeness(300, 300)
-  eq(score.odds(c, 0, 1, config.STOP_BONUS, score.roadBonus(1, 0, cap), config.OVERCROWD_DIVISOR), c, "Off: a free road adds nothing")
-  ok(score.odds(c, 0, 0, config.STOP_BONUS, score.roadBonus(1, 3, cap), config.OVERCROWD_DIVISOR) > 0, "no site is ruled out")
-end)
-
-test("score: stops and free roads only raise the odds, and the stop bonus is the bigger", function()
-  local c = score.closeness(300, 300)
-  local base = score.odds(c, 0, 0, config.STOP_BONUS, config.ROAD_BONUS, config.OVERCROWD_DIVISOR)
-  eq(base, c, "no stop and a jammed road: closeness alone")
-  local withStop = score.odds(c, 1, 0, config.STOP_BONUS, config.ROAD_BONUS, config.OVERCROWD_DIVISOR)
-  local withRoad = score.odds(c, 0, 1, config.STOP_BONUS, config.ROAD_BONUS, config.OVERCROWD_DIVISOR)
-  ok(withStop > withRoad and withRoad > base)
-  ok(config.ROAD_BONUS < config.STOP_BONUS)
-  ok(score.odds(score.closeness(5000, 300), 0, 0, config.STOP_BONUS, config.ROAD_BONUS, config.OVERCROWD_DIVISOR) > 0, "a far, bare site keeps a chance")
-end)
-
-test("score: an overcrowded best stop divides all the odds, roads included, down to 1/1.5; a good stop beside a bad one is not penalised", function()
-  local c = score.closeness(100, 300)
-  local function odds(stop, road) return score.odds(c, stop, road, config.STOP_BONUS, config.ROAD_BONUS, config.OVERCROWD_DIVISOR) end
-  near(odds(1, 0), c * 3)
-  near(odds(0, 1), c * 2, 1e-9, "neutral: roads add as before")
-  near(odds(-1, 0), c / 1.5)
-  near(odds(-1, 1), c * 2 / 1.5, 1e-9, "the road bonus is divided too")
-  near(odds(-0.5, 0), c * (1 - 0.5 / 3), 1e-9, "evenly from neutral to the end")
-  local stops = { { x = 0, y = 0, share = 1, room = 1, working = true }, { x = 50, y = 0, share = 0, room = 1, working = true } }
-  near(odds(score.bestStop(0, 0, stops, 250, 0.3), 0), c * 3)
 end)
 
 test("score: a site next to a free stop beats an equally close one without, but the far one is still drawn", function()
-  local near_ = score.odds(score.closeness(100, 300), 0, 0, config.STOP_BONUS, config.ROAD_BONUS, config.OVERCROWD_DIVISOR)
-  local nearStop = score.odds(score.closeness(100, 300), 0.9, 0, config.STOP_BONUS, config.ROAD_BONUS, config.OVERCROWD_DIVISOR)
-  local far = score.odds(score.closeness(900, 300), 0, 0, config.STOP_BONUS, config.ROAD_BONUS, config.OVERCROWD_DIVISOR)
+  local needs = ug_require "/town_rci/site_needs.tl"
+  local params = { roadBonus = config.ROAD_BONUS, shopsFull = 6, homesFull = 30, noiseSensitivity = 1, noiseCap = 5 }
+  local function odds(distance, stop) return needs.odds(config.FALLBACK_SUB_TYPE, { closeness = score.closeness(distance, 300), stop = stop, road = 0 }, params) end
+  local near_, nearStop, far = odds(100, 0), odds(100, 0.9), odds(900, 0)
   ok(nearStop > near_ and near_ > far)
   math.randomseed(7)
   local farDrawn = 0

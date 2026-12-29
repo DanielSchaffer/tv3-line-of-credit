@@ -41,15 +41,13 @@ local function drawOne(items : {integer}, weight : function(integer) : number, r
 end
 
 -- `count` different sites. Each: a type is drawn by shortfall among the short types that still have a site (`siteTypes[i]`
--- is the type of the building nearest to site i), then a site of that type by `weights`. When no short type has a site left
--- the site is drawn by `weights` from all that are left, as without steering. Returns the site indices and, per index,
--- whether the call was steered.
-function M.choose(weights : {number}, siteTypes : {integer}, shortfall : {number}, count : integer, rand : function() : number) : {integer}, {boolean}
+-- is the type of the building nearest to site i), then a site of that type by weight. `weigh(type, pool)` gives the weight
+-- function of the sites in `pool` for that type (the caller draws a sub-type there); the type is 0 when no short type has a
+-- site left and the site is drawn from all that are left, as without steering. Returns the picks in order.
+function M.choose(siteTypes : {integer}, shortfall : {number}, count : integer, rand : function() : number, weigh : function(integer, {integer}) : function(integer) : number) : {TownPick}
   local left : {integer} = {}
-  for i = 1, #weights do left[i] = i end
-  local out : {integer} = {}
-  local steered : {boolean} = {}
-  local function w(i : integer) : number return weights[i] end
+  for i = 1, #siteTypes do left[i] = i end
+  local out : {TownPick} = {}
   while #out < count and #left > 0 do
     local ofType : {{integer}} = { {}, {}, {} }
     for _, i in ipairs(left) do
@@ -60,19 +58,18 @@ function M.choose(weights : {number}, siteTypes : {integer}, shortfall : {number
     for t = 1, 3 do
       if shortfall[t] > 0 and #ofType[t] > 0 then types[#types + 1] = t end
     end
-    local pool, wasSteered = left, false
+    local pool, kind = left, 0
     if #types > 0 then
-      local t = drawOne(types, function(k : integer) : number return shortfall[k] end, rand)
-      pool, wasSteered = ofType[t], true
+      kind = drawOne(types, function(k : integer) : number return shortfall[k] end, rand)
+      pool = ofType[kind]
     end
-    local site = drawOne(pool, w, rand)
-    out[#out + 1] = site
-    steered[#out] = wasSteered
+    local site = drawOne(pool, weigh(kind, pool), rand)
+    out[#out + 1] = { site = site, type = kind, steered = kind > 0 }
     for k, i in ipairs(left) do
       if i == site then table.remove(left, k); break end
     end
   end
-  return out, steered
+  return out
 end
 
 return M

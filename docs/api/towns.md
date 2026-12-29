@@ -71,7 +71,12 @@ Evidence tags as above. All **files** (`base/mod.json`, `base/difficulty_util.tl
 
 - Noise, Pollution, Traffic, Happiness and Delivery Sensitivity each have seven steps, Off, Very Low, Low, Normal, High, Very High, Extreme, which act as multipliers. Off is 0, which the game treats as no penalty. Traffic: 0, 0.5, 0.75, 1, 1.5, 2, 3. Noise: 0, 1/4, 1/2, 1, 1.4, 1.8, 3.5. Pollution: 0, 1/4, 1/2, 1, 1.7, 3, 5.
 - A town can override the map-wide choice. `town_util.getRatingSensitivity(townState, ratingName)` gives the value in effect for that town (`townState` from `town_util.externalGetTownState(town)`; `ratingName` a `TownRatingKey`: `"urban_care"`, `"traffic_congestion"`, `"people_happiness"`, `"cargo_delivery"`, `"noise"`, `"pollution"`). That it returns the multiplier above, and that a running save keeps the settings, is inferred, not seen.
+- Where the value comes from (**files**): a town's own override, `townState.ratingSensitivity[rating]`, if set, else the map-wide option (`townConfig.sensitivityNoise` and the others, fixed when the game starts, through `town_ratings_sensitivity.res` and `difficulty_util.getScale`). The override is set by the Towns script event `setTownRatingSensitivity {townEntity, rating, sensitivity}` and cleared by `resetTownRatingSensitivity`. The only sender is the Editor tab of the town window, which shows only in sandbox mode (`town_eow.script@isSandboxMode`). So in a running save outside sandbox mode the player cannot change the noise sensitivity; in sandbox mode they can, per town.
 - The separate Traffic Congestion slider (0 to 200 %) appears to do nothing at present.
+
+- `api.engine.system.emissionGridSystem.getInterpolatedEmission(Vec2f, useAverage, api.type.EmissionGrid.Type.Noise | .Pollution)` returns power at any point, built or not; `api.util.powerToDecibel(value)` gives the dB the windows show (power 0 or less counts as 0 dB). **Tested in game**: 2 to 6 microseconds per value. The building window reads it with `useAverage = true` (**files**).
+- A building's `STOCK_LIST` component has `stocks` (each with a `type`) and `stockDatas` (each with `consumeFrequency`); summed over the stocks with `type == api.type.enum.StockListType.InputStock`, `consumeFrequency` above 0 means an industry building is being supplied. **Tested in game.**
+- `town_util.getCargoSupplyDemands(town).industrial` is a list of `{cargoTypeId, supply, demand}`, cargo type ids from 0. **Files** for `cargoTypeId`; the list itself is used by the growth control (see below).
 
 ## Town growth, experience and development commands
 

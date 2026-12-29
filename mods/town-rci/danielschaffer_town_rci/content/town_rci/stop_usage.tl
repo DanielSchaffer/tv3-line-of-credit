@@ -45,12 +45,14 @@ function M.pickClassify(stops : {integer : TownStopRecord}, nowMs : number, refr
   return oldest(stops, list, function(r : TownStopRecord) : number | nil return r.classifiedMs end, max)
 end
 
--- Records `working` and `room` for a stop. A stop that stops working loses its history, so it starts again if it works again.
-function M.classified(rec : TownStopRecord, nowMs : number, working : boolean, room : number)
+-- Records `working`, `room` and the cargo types its working lines carry (`carries`, keyed by cargo type id) for a stop. A
+-- stop that stops working loses its history, so it starts again if it works again.
+function M.classified(rec : TownStopRecord, nowMs : number, working : boolean, room : number, carries : {integer : boolean})
   rec.classifiedMs = nowMs
   if not working then rec.sampledMs = nil; rec.share = 0 end
   rec.working = working
   rec.room = room
+  rec.carries = carries
 end
 
 return M
