@@ -47,12 +47,6 @@ local record Value
   len : number
 end
 
--- What `parcelSystem.getParcelData` returns; the game's declarations give it as `any`.
-local record ParcelData
-  leftEntities : {Engine.Entity}
-  rightParcels : {Engine.Entity}
-end
-
 local record Candidate
   edge : integer
   x : number
@@ -262,23 +256,6 @@ local function graphStep() : Step
   end }
 end
 
-local parcelsUnread = false
-
--- Parcels along both sides of a segment, the places where town buildings can stand; nil when they cannot be read.
-local function parcelsOf(e : Engine.Entity) : integer
-  local ok, count = pcall(function() : integer
-    local data = api.engine.system.parcelSystem.getParcelData(e) as ParcelData
-    if data == nil then return 0 end
-    return #data.leftEntities + #data.rightParcels
-  end)
-  if ok then return count end
-  if not parcelsUnread then
-    parcelsUnread = true
-    say("ERROR parcels not read, so not used to leave segments out: " .. tostring(count))
-  end
-  return nil
-end
-
 local MODES <const> : {string} = { "PERSON", "CAR", "BUS", "TRUCK", "TRAM", "ELECTRIC_TRAM", "TRAM_TRACK",
   "ELECTRIC_TRAM_TRACK", "TRAIN", "AIRCRAFT", "SMALL_AIRCRAFT" }
 
@@ -307,7 +284,7 @@ end
 
 -- One town's industry candidates: street segments near its industry and centre and those connected to them, as the
 -- growth control looks for them; of those whose nearest building is industry, the ones on the ground that trucks can
--- use and that have parcels. Every one of them gets a `seg` line, left out or not.
+-- use. Every one of them gets a `seg` line, left out or not.
 local function candidatesStep(site : Site) : Step
   local town = site.town
   local buildings : {{number}} = {}   -- x, y, 1 when industry
@@ -365,11 +342,11 @@ local function candidatesStep(site : Site) : Step
         end
       end
     end
-    local kind, parcels = edgeTypeName(base), parcelsOf(e)
-    local use = #c.lanes == 0 and "noTruckLane" or kind ~= "normal" and kind or parcels == 0 and "noParcels" or "candidate"
+    local kind = edgeTypeName(base)
+    local use = #c.lanes == 0 and "noTruckLane" or kind ~= "normal" and kind or "candidate"
     beside = beside + 1
-    say(string.format("seg %s x=%.0f y=%.0f z=%.1f type=%s parcels=%s use=%s modes=%s template=%s", town.name, x, y,
-      (base.position0.z + base.position1.z) / 2, kind, parcels and tostring(parcels) or "?", use, modesOf(lanes),
+    say(string.format("seg %s x=%.0f y=%.0f z=%.1f type=%s use=%s modes=%s template=%s", town.name, x, y,
+      (base.position0.z + base.position1.z) / 2, kind, use, modesOf(lanes),
       tostring(base.roadTemplate)))
     if use == "candidate" then
       site.candidates[#site.candidates + 1] = c
@@ -407,9 +384,9 @@ local function candidatesStep(site : Site) : Step
     for i = f, math.min(f + 19, #found) do classify(found[i]) end
     f = f + 20
     if f <= #found then return false end
-    say(string.format("sites %s: segments=%d besideIndustry=%d candidates=%d leftOut: noTruckLane=%d tunnel=%d bridge=%d noParcels=%d",
+    say(string.format("sites %s: segments=%d besideIndustry=%d candidates=%d leftOut: noTruckLane=%d tunnel=%d bridge=%d",
       town.name, #found, beside, #site.candidates, leftOut["noTruckLane"] or 0, leftOut["tunnel"] or 0,
-      leftOut["bridge"] or 0, leftOut["noParcels"] or 0))
+      leftOut["bridge"] or 0))
     return true
   end }
 end

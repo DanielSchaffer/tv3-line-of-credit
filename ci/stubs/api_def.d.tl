@@ -273,10 +273,6 @@ global record BaseEdgeType
 	TUNNEL : BaseEdgeType
 end
 
-global record ApiParcelSystem
-	getParcelData : function(Engine.Entity) : any
-end
-
 global record ApiTypeEnum
 	BaseEdgeType : BaseEdgeType
 	Carrier : ApiTypeCarrier
@@ -424,7 +420,6 @@ global record ApiEngineSystem
 	catchmentAreaSystem : ApiCatchmentAreaSystem
 	townBuildingSystem : ApiTownBuildingSystem
 	streetSystem : ApiStreetSystem
-	parcelSystem : ApiParcelSystem
 	gameScriptSystem : ApiGameScriptSystem
 end
 

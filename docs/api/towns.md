@@ -125,6 +125,11 @@ Evidence tags as above. The base script is `game_mechanics/towns/town_growth.scr
 - An upgraded building keeps its id (level and capacity change in place; **game**, see "What `makeTownDevelopAtCmd` builds"). Whether a building is ever replaced by a new id on its plot is **LIVE**.
 - Cost of reading these components for about 500 buildings per town is unknown; the town growth control reads each building's position and type once and keeps them (`docs/town-rci/README.md`). **LIVE**
 
+**`parcelSystem.getParcelData(segment)` can crash the game**
+- It crashed the game natively from a town game script, in a loop over street segments, for a segment taken from `octree` and `getNode2StreetEdgeMap`: a null pointer read, no Lua error, only a minidump, so `pcall` does not help. **game** (version 40464, Mac)
+- The game program's function looks the segment up in a map and, when it has no entry, copies from a null pointer (**files**: the disassembly at the crash address). So a segment with no parcel data is the likely trigger (**inferred**); which segment it was is not known. Do not call it unless the segment is known to have parcel data.
+- `parcelSystem.getSegment2ParcelData()` returns a map of every segment with parcel data and takes no segment (**files**, the declarations). Not tried in game. No script in the game calls either one.
+
 **Finding a town's streets (files unless noted)**
 - Buildings: `api.engine.system.townBuildingSystem.getTown2BuildingMap()[town]`. **game** (growth experiment)
 - Street segments near a point: `api.engine.util.octree.findEntitiesInCircle(Vec2f, radius, BASE_EDGE)`, filtered to those with a `BASE_EDGE_STREET` component. **game**

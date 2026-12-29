@@ -119,10 +119,6 @@ local function fakeApi(world)
           getNode2StreetEdgeMap = function() return nodeSegments end,
           getNodeStreetSegments = function(n) return nodeSegments[n] end,
         },
-        -- and one has no parcels
-        parcelSystem = { getParcelData = function(e)
-          return { leftEntities = e % 10 == 3 and {} or { 1, 2 }, rightParcels = {} }
-        end },
         townBuildingSystem = { getTown2BuildingMap = function() return buildings end },
         lineSystem = { getLines = function() return { 1, 2, 3, 4, 5 } end },
         transportVehicleSystem = { getLineVehicles = function() return { 1 } end },
@@ -187,15 +183,15 @@ test("route times: on a graph as large as the logged one the run is short, witho
   local graphLine
   for _, line in ipairs(lines) do graphLine = graphLine or line.text:match("graph streetsAndNodes=.*") end
   eq(graphLine, "graph streetsAndNodes=37583 truckLanes=68273")
-  -- tunnels, bridges and segments without parcels are logged but are no candidates
+  -- tunnels and bridges are logged but are no candidates
   local sites = 0
   for _, line in ipairs(lines) do
-    local beside, used, noTruck, tunnel, bridge, noParcels = line.text:match(
-      "sites %w+: segments=%d+ besideIndustry=(%d+) candidates=(%d+) leftOut: noTruckLane=(%d+) tunnel=(%d+) bridge=(%d+) noParcels=(%d+)")
+    local beside, used, noTruck, tunnel, bridge = line.text:match(
+      "sites %w+: segments=%d+ besideIndustry=(%d+) candidates=(%d+) leftOut: noTruckLane=(%d+) tunnel=(%d+) bridge=(%d+)")
     if beside then
       sites = sites + 1
-      ok(tonumber(used) > 0 and tonumber(tunnel) > 0 and tonumber(bridge) > 0 and tonumber(noParcels) > 0, line.text)
-      eq(used + noTruck + tunnel + bridge + noParcels, tonumber(beside))
+      ok(tonumber(used) > 0 and tonumber(tunnel) > 0 and tonumber(bridge) > 0, line.text)
+      eq(used + noTruck + tunnel + bridge, tonumber(beside))
     end
     ok(not line.text:find("seg .* type=tunnel .* use=candidate"), line.text)
   end
