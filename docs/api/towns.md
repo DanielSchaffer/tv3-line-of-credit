@@ -71,7 +71,12 @@ Evidence tags as above. All **files** (`base/mod.json`, `base/difficulty_util.tl
 
 - Noise, Pollution, Traffic, Happiness and Delivery Sensitivity each have seven steps, Off, Very Low, Low, Normal, High, Very High, Extreme, which act as multipliers. Off is 0, which the game treats as no penalty. Traffic: 0, 0.5, 0.75, 1, 1.5, 2, 3. Noise: 0, 1/4, 1/2, 1, 1.4, 1.8, 3.5. Pollution: 0, 1/4, 1/2, 1, 1.7, 3, 5.
 - A town can override the map-wide choice. `town_util.getRatingSensitivity(townState, ratingName)` gives the value in effect for that town (`townState` from `town_util.externalGetTownState(town)`; `ratingName` a `TownRatingKey`: `"urban_care"`, `"traffic_congestion"`, `"people_happiness"`, `"cargo_delivery"`, `"noise"`, `"pollution"`). **game** (one town, Very Low noise sensitivity): it returns the multiplier (0.25), and the save keeps the setting. Other sensitivity values were not seen, nor whether changing the setting in a running save takes effect at once.
+- Where the value comes from (**files**): a town's own override, `townState.ratingSensitivity[rating]`, if set, else the map-wide option (`townConfig.sensitivityNoise` and the others, fixed when the game starts, through `town_ratings_sensitivity.res` and `difficulty_util.getScale`). The override is set by the Towns script event `setTownRatingSensitivity {townEntity, rating, sensitivity}` and cleared by `resetTownRatingSensitivity`. The only sender is the Editor tab of the town window, which shows only in sandbox mode (`town_eow.script@isSandboxMode`). So in a running save outside sandbox mode the player cannot change the noise sensitivity; in sandbox mode they can, per town.
 - The separate Traffic Congestion slider (0 to 200 %) appears to do nothing at present.
+
+- `api.engine.system.emissionGridSystem.getInterpolatedEmission(Vec2f, useAverage, api.type.EmissionGrid.Type.Noise | .Pollution)` returns power at any point, built or not; `api.util.powerToDecibel(value)` gives the dB the windows show (power 0 or less counts as 0 dB). **Tested in game**: 2 to 6 microseconds per value. The building window reads it with `useAverage = true` (**files**).
+- A building's `STOCK_LIST` component has `stocks` (each with a `type`) and `stockDatas` (each with `consumeFrequency`); summed over the stocks with `type == api.type.enum.StockListType.InputStock`, `consumeFrequency` above 0 means an industry building is being supplied. **Tested in game.**
+- `town_util.getCargoSupplyDemands(town).industrial` is a list of `{cargoTypeId, supply, demand}`, cargo type ids from 0. **Files** for `cargoTypeId`; the list itself is used by the growth control (see below).
 
 ## Town growth, experience and development commands
 
@@ -86,6 +91,7 @@ Evidence tags as above. The base script is `game_mechanics/towns/town_growth.scr
 
 **Commands**
 - `makeTownSetDevelopmentActiveCmd(town, false)` turns a town's own growth off. **game** (growth experiment, 2026-12-27)
+- The off state is stored in the save with the town, not with the script that set it. A save loaded without that script stays off: the game removes the script's entity and its saved state (log: `Removing entity N for GameScript <mod>::/... which is no longer available`), and nothing switches the towns back on. Loading a build with the script again creates it with an empty state (`Creating entity for newly added GameScript ...`). The removal and creation lines are **game** (logs, 2026-12-28); that `developmentActive` stays false afterwards is **game** (weekly town readings of a later script, 2026-12-28).
 - With development off, `makeTownDevelopAtCmd(position, false, true)` adds one building per call along existing streets and adds no streets, including along roads the player built afterwards. Buildings filled a road built about 5 weeks earlier. **game** (Fordbridge, 55 calls: 83 to 134 buildings, same street count)
 - With development off, calls still add buildings while free plots remain; the rate fell to 3 or 4 buildings per 5 calls as plots ran out. **game**
 - `makeTownUpdateSizeCmd` is the likely cause of new streets: they appeared only in cycles with size updates. **game** (observed, cause not isolated)

@@ -1,8 +1,8 @@
 -- PURE: the saved state of the town growth control. No engine globals and no module loads.
 --
--- The state is the only record of which towns the mod switched off. A town with development off that is not in it
--- cannot be told apart from one someone else switched off, so the state must never be dropped: older versions are
--- migrated (entries kept, missing fields filled), never reset.
+-- The state is the only record of which towns the mod switched off and what they started with, so it must never be
+-- dropped: older versions are migrated (entries kept, missing fields filled), never reset. If it is lost anyway, the
+-- towns stay off until the option is on again, which takes over every town.
 local M : TownControlStateLogic = {}
 
 local ENTRY_DEFAULTS : {string : number} = {

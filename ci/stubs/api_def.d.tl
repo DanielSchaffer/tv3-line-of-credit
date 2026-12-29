@@ -88,6 +88,18 @@ global record Engine
 			level : integer
 		end
 
+		record StockList
+			record Stock
+				type : integer
+				cargoType : integer
+			end
+			record StockData
+				consumeFrequency : number
+			end
+			stocks : {Stock}
+			stockDatas : {StockData}
+		end
+
 		record PersonCapacity
 			type : integer
 			capacity : integer
@@ -113,6 +125,7 @@ global record ApiTypeComponentType
 	BASE_EDGE : integer
 	BASE_EDGE_STREET : integer
 	TOWN_BUILDING : integer
+	STOCK_LIST : integer
 	PERSON_CAPACITY : integer
 	SIM_CARGO : integer
 	SIM_PERSON : integer
@@ -131,7 +144,20 @@ global record ApiTypeDateFormat
 	SHORT : integer
 end
 
+global record ApiTypeStockListType
+	InputStock : integer
+end
+
+global record ApiTypeEmissionGridType
+	Noise : integer
+end
+
+global record ApiTypeEmissionGrid
+	Type : ApiTypeEmissionGridType
+end
+
 global record ApiTypeEnum
+	StockListType : ApiTypeStockListType
 	TransportMode : table
 	LineProblem : table
 	MoveMode : ApiTypeMoveMode
@@ -145,6 +171,7 @@ end
 global record ApiType
 	ComponentType : ApiTypeComponentType
 	Vec2f : ApiTypeVec2f
+	EmissionGrid : ApiTypeEmissionGrid
 	["enum"] : ApiTypeEnum
 end
 
@@ -237,7 +264,12 @@ global record ApiTransportVehicleSystem
 	getNoPathVehicles : function() : {Engine.Entity}
 end
 
+global record ApiEmissionGridSystem
+	getInterpolatedEmission : function(Vec2f, boolean, integer) : number
+end
+
 global record ApiEngineSystem
+	emissionGridSystem : ApiEmissionGridSystem
 	lineSystem : ApiLineSystem
 	transportVehicleSystem : ApiTransportVehicleSystem
 	catchmentAreaSystem : ApiCatchmentAreaSystem
