@@ -4,6 +4,7 @@ set -uo pipefail
 cd "$(dirname "$0")/.."
 ROOT=$PWD
 T=$(mktemp -d "${TMPDIR:-/tmp}/tf3-validate-test.XXXXXX")
+export TMPDIR=$T    # validate.sh's work folders, including the ones it keeps, go away with this run's folder
 # A name no other run, worker or game shares: the already-running check then sees only this test's own fakes.
 NAME="FakeTF3-$(basename "$T" | sed 's/.*[.]//')"
 cleanup() {
@@ -70,7 +71,6 @@ FAKE_MODE=quick-log-only run
 expect_rc 0 quick-log-only; expect_out "VALIDATION PASSED"; expect_out "result read from the log"
 FAKE_MODE=quick-nothing TF3_VALIDATE_EXIT_WAIT=1 run
 expect_rc 3 quick-nothing; expect_out "exited and left no result"; expect_out "why there is no result"; expect_out "kept for inspection"
-rm -rf "${TMPDIR:-/tmp}"/tf3-validate.*
 echo "ok   validate: a program that writes its result and exits at once passes; one that exits with nothing fails"
 
 FAKE_MODE=real FAKE_REPORT=full run
