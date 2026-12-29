@@ -67,7 +67,7 @@ end)
 
 test("score: a site next to a free stop beats an equally close one without, but the far one is still drawn", function()
   local needs = ug_require "/urban_development/site_needs.tl"
-  local params = { roadBonus = config.ROAD_BONUS, shopsFull = 6, homesFull = 30, noiseSensitivity = 1, noiseCap = 5 }
+  local params = { roadBonus = config.ROAD_BONUS, shopsFull = config.NEAR_SHOPS_FULL, homesFull = 30, noiseSensitivity = 1, noiseCap = 5 }
   local function odds(distance, stop) return needs.odds(config.FALLBACK_SUB_TYPE, { closeness = score.closeness(distance, 300), stop = stop, road = 0 }, params) end
   local near_, nearStop, far = odds(100, 0), odds(100, 0.9), odds(900, 0)
   ok(nearStop > near_ and near_ > far)
