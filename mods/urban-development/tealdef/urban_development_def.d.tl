@@ -100,6 +100,16 @@ global record TownControlConfig
 	ROUTE_BUDGET_MS : number
 	ROUTE_BEAT_MS : number
 	ROUTE_TAKEOVER_MS : number
+	ROUTE_PROGRESS_MS : number
+	SLOW_MS : number
+end
+
+-- Wall-clock timing and the slow-step log (timing.tl).
+global record TownTiming
+	ms : function() : number
+	slow : function(part : string, since : number, town? : Engine.Entity)
+	get : function<T>(state : GameScriptState<T>) : T
+	set : function<T>(state : GameScriptState<T>, s : T)
 end
 
 global record TownControlOption

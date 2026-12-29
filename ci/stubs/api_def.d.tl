@@ -288,7 +288,13 @@ global record ApiTypeVec2f
 	new : function(number, number) : Vec2f
 end
 
+global record Clock
+	new : function() : Clock
+	getTime : function(Clock) : integer
+end
+
 global record ApiType
+	Clock : Clock
 	ComponentType : ApiTypeComponentType
 	Vec2f : ApiTypeVec2f
 	NodeId : ApiTypeNodeId

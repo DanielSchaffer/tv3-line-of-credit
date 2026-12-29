@@ -67,7 +67,10 @@ local M : TownControlConfig = {
   ROUTE_REFRESH_MS = 900000,  -- simulation time between the end of one search round and the next
   ROUTE_BUDGET_MS = 50,       -- search work per update of the one copy doing it
   ROUTE_BEAT_MS = 5000,       -- how often that copy says it is still working, and the others look
-  ROUTE_TAKEOVER_MS = 20000,  -- silence after which another copy starts over
+  ROUTE_TAKEOVER_MS = 120000, -- silence after which another copy starts over
+  ROUTE_PROGRESS_MS = 60000,  -- simulation time between progress lines of a round
+  -- A part of the growth control's work that takes longer (real time) is logged (timing.tl).
+  SLOW_MS = 30,
   -- The Traffic Sensitivity setting (a multiplier, 0 Off to 3 Extreme, 1 Normal) scales ROAD_BONUS for the town, but at
   -- most to ROAD_SENSITIVITY_CAP times.
   ROAD_SENSITIVITY_CAP = 1.5,

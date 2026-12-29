@@ -64,13 +64,14 @@ end)
 
 -- A road of five lane nodes from town 1's industry (segment 10) to town 2, with a second segment (11) further from it.
 local function world()
-  local w = { log = {}, on = true, clock = 0, removed = {} }
+  local w = { log = {}, on = true, clock = 0, tick = 0, removed = {} }   -- tick: microseconds per clock reading
   local TRUCK, NORMAL, ROAD = 7, 1, 2
   local function lane(from, to) return { conns = { { entity = from, index = 0 }, { entity = to, index = 0 } },
     geometry = { length = 500 }, speedLimit = 10, curveSpeedLimit = 0, forwardOnly = false, transportModes = { [TRUCK] = true } } end
   local lanes = { [10] = { lane(100, 101) }, [11] = { lane(101, 102) }, [12] = { lane(102, 103) } }
   _G.api = {
-    type = { ComponentType = { TOWN = "TOWN", BASE_EDGE = "EDGE", BASE_EDGE_STREET = "STREET", TRANSPORT_NETWORK = "NET" },
+    type = { Clock = { new = function() return { getTime = function() w.clock = w.clock + w.tick; return w.clock end } end },
+      ComponentType = { GAME_TIME = "TIME", TOWN = "TOWN", BASE_EDGE = "EDGE", BASE_EDGE_STREET = "STREET", TRANSPORT_NETWORK = "NET" },
       Vec2f = { new = function(x, y) return { x = x, y = y } end },
       enum = { TransportMode = { TRUCK = TRUCK }, Carrier = { ROAD = ROAD }, BaseEdgeType = { NORMAL = NORMAL } } },
     res = { modelRep = {
@@ -85,6 +86,7 @@ local function world()
     engine = {
       entityExists = function(e) return not w.removed[e] end,
       util = {
+        getWorld = function() return 0 end,
         getYear = function() return 2000 end,
         getEntityName = function(e) return "town" .. e end,
         octree = {
@@ -94,6 +96,7 @@ local function world()
       },
       forEachEntityWithComponent = function(fn) fn(1); fn(2) end,
       getComponent = function(e, kind)
+        if kind == "TIME" then return { gameTime = 90000 } end
         if kind == "NET" then return lanes[e] and { edges = lanes[e] } end
         if kind == "EDGE" then return { type = NORMAL, position0 = { x = (e - 10) * 500, y = 0 }, position1 = { x = (e - 9) * 500, y = 0 } } end
         if kind == "STREET" then return {} end
@@ -114,6 +117,7 @@ local function world()
     return realRequire(path)
   end
   LOADER.loaded["urban_development/route_reader.tl"] = nil
+  LOADER.loaded["urban_development/timing.tl"] = nil   -- it keeps the clock it made
   local reader = realRequire "trexarming_urban_development::/urban_development/route_reader.tl"
   _G.ug_require = realRequire
   w.saved = { version = 1, towns = { [1] = { confirmedOff = true } } }
@@ -170,6 +174,7 @@ test("routes: another copy's round is left alone until it falls silent, and the 
   eq(w.saved.routes.owner, "other")
   w.step(100000 + config.ROUTE_TAKEOVER_MS)
   ok(w.saved.routes.owner ~= "other", "taken over")
+  ok(w.text():find("taking over a round silent for 120 s of game time", 1, true), w.text())
   w.saved.routes = { doneMs = 200000, beatMs = 200000 }
   w.restore()
   w = world()
@@ -179,6 +184,19 @@ test("routes: another copy's round is left alone until it falls silent, and the 
   w.step(100000 + config.ROUTE_REFRESH_MS + config.ROUTE_BEAT_MS)
   w.restore()
   ok(w.saved.routes.owner ~= nil or w.saved.routes.doneMs > 100000, "a new round")
+end)
+
+test("routes: a long round reports its progress, and slow slices are logged with their stage", function()
+  local w = world()
+  w.tick = 40000
+  local budget = config.ROUTE_BUDGET_MS
+  config.ROUTE_BUDGET_MS = 0   -- one step per update
+  for now = 0, 600000, 20000 do w.step(now) end
+  config.ROUTE_BUDGET_MS = budget
+  w.restore()
+  ok(w.text():find("progress: 0 of 2 searches done", 1, true), w.text())
+  ok(w.text():find("TGROW SLOW route%-slice setup %d+ ms at game 90 s"), w.text())
+  ok(w.text():find("TGROW SLOW route-slice search town2", 1, true), w.text())
 end)
 
 test("routes: a failing search is logged once and drops the scores", function()

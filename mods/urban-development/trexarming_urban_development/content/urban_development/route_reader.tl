@@ -8,6 +8,7 @@ local graph = ug_require "trexarming_urban_development::/urban_development/route
 local destinations = ug_require "trexarming_urban_development::/urban_development/destinations.tl" as TownDestinations
 local score = ug_require "trexarming_urban_development::/urban_development/site_score.tl" as TownSiteScore
 local glog = ug_require "trexarming_urban_development::/urban_development/growth_log.tl" as TownControlLog
+local timing = ug_require "trexarming_urban_development::/urban_development/timing.tl" as TownTiming
 local entity_util = ug_require "::/scripts/entity_util.tl" as EntityUtil
 local town_util = ug_require "::/game_mechanics/towns/town_util.tl" as TownUtil
 
@@ -34,8 +35,15 @@ local record TownWork
   candidates : {Candidate}
 end
 
+local record Step
+  name : string                -- the stage, for the slow log
+  run : function() : boolean   -- each call does one slice; true when the step is finished
+end
+
 local record Job
-  steps : {function() : boolean}   -- each call does one slice; true when the step is finished
+  steps : {Step}
+  searched : integer           -- searches finished, of two per destination
+  progressMs : number          -- when the next progress line is due
   truck : Truck
   dests : {TownMarket}
   towns : {TownWork}
@@ -159,7 +167,10 @@ local function graphStep(work : Job) : function() : boolean
     if list == nil then
       list = {}
       local seen : {integer : boolean} = {}
-      for node, segments in pairs(api.engine.system.streetSystem.getNode2StreetEdgeMap()) do
+      local since = timing.ms()
+      local map = api.engine.system.streetSystem.getNode2StreetEdgeMap()
+      timing.slow("route-street-map", since)
+      for node, segments in pairs(map) do
         list[#list + 1] = node as integer
         for _, e in ipairs(segments) do
           if not seen[e as integer] then
@@ -199,10 +210,15 @@ local function destinationStep(work : Job, dest : TownMarket) : function() : boo
       return false
     end
     if back == nil then
-      if graph.advance(there, 500) then back = graph.start(work.arcs, starts, work.truck.top) end
+      if graph.advance(there, 500) then
+        back = graph.start(work.arcs, starts, work.truck.top)
+        work.searched = work.searched + 1
+      end
       return false
     end
     if not graph.advance(back, 500) then return false end
+    work.searched = work.searched + 1
+    local since = timing.ms()
     for _, town in ipairs(work.towns) do
       if town.id ~= dest.id then
         for _, c in ipairs(town.candidates) do
@@ -215,15 +231,21 @@ local function destinationStep(work : Job, dest : TownMarket) : function() : boo
         end
       end
     end
+    timing.slow("route-score-sites " .. dest.name, since)
     return true
   end
 end
 
 local function newJob(now : number, controlled : {Engine.Entity}, hooks : TownRouteHooks) : Job
-  local work : Job = { steps = {}, dests = {}, towns = {}, arcs = {}, back = {}, startMs = now, updates = 0, longestMs = 0 }
-  work.steps[1] = function() : boolean
+  local work : Job = { steps = {}, dests = {}, towns = {}, arcs = {}, back = {}, searched = 0,
+    progressMs = now + config.ROUTE_PROGRESS_MS, startMs = now, updates = 0, longestMs = 0 }
+  work.steps[1] = { name = "setup", run = function() : boolean
+    local since = timing.ms()
     work.truck = fastestTruck()
+    timing.slow("route-trucks", since)
+    since = timing.ms()
     work.dests = destinations.choose(markets())
+    timing.slow("route-markets", since)
     if work.truck == nil or #work.dests == 0 then
       say(work.truck == nil and "no truck on sale, industry not scored" or "no town has unmet demand, industry not scored")
       work.steps = { work.steps[1] }
@@ -235,12 +257,12 @@ local function newJob(now : number, controlled : {Engine.Entity}, hooks : TownRo
     for _, e in ipairs(controlled) do
       local town : TownWork = { id = e as integer, name = api.engine.util.getEntityName(e), candidates = {} }
       work.towns[#work.towns + 1] = town
-      work.steps[#work.steps + 1] = candidateStep(town, hooks.siteOf)
+      work.steps[#work.steps + 1] = { name = "sites " .. town.name, run = candidateStep(town, hooks.siteOf) }
     end
-    work.steps[#work.steps + 1] = graphStep(work)
-    for _, dest in ipairs(work.dests) do work.steps[#work.steps + 1] = destinationStep(work, dest) end
+    work.steps[#work.steps + 1] = { name = "graph", run = graphStep(work) }
+    for _, dest in ipairs(work.dests) do work.steps[#work.steps + 1] = { name = "search " .. dest.name, run = destinationStep(work, dest) } end
     return true
-  end
+  end }
   return work
 end
 
@@ -280,37 +302,43 @@ end
 -- Starts a round when one is due and no other copy is at it.
 local function claim(state : GameScriptState<TownControlState>, now : number, hooks : TownRouteHooks)
   if not hooks.isOn() then return end
-  local s = state:get()
+  local s = timing.get(state)
   if s == nil or s.towns == nil then return end
   local routes : TownRouteState = s.routes or {}
+  local silentMs : number = nil   -- set when another copy's round is taken over
   if routes.owner ~= nil then
-    if now - routes.beatMs < config.ROUTE_TAKEOVER_MS then return end
+    silentMs = now - routes.beatMs
+    if silentMs < config.ROUTE_TAKEOVER_MS then return end
   elseif routes.doneMs ~= nil and now - routes.doneMs < config.ROUTE_REFRESH_MS then
     return
   end
   local controlled = controlledTowns(s)
   if #controlled == 0 then return end
+  if silentMs ~= nil then say(string.format("taking over a round silent for %.0f s of game time", silentMs / 1000)) end
   routes.owner, routes.beatMs = me, now
   s.routes = routes
-  state:set(s)
+  timing.set(state, s)
   job = newJob(now, controlled, hooks)
 end
 
 -- Says this copy is still at it; false when another has taken over or the option is off.
 local function beat(state : GameScriptState<TownControlState>, now : number, hooks : TownRouteHooks) : boolean
-  local s = state:get()
+  local s = timing.get(state)
   if s.routes == nil or s.routes.owner ~= me then return false end
   local on = hooks.isOn()
   if on then s.routes.beatMs = now else s.routes.owner = nil end
-  state:set(s)
+  timing.set(state, s)
   return on
 end
 
 local function publish(state : GameScriptState<TownControlState>, now : number)
-  local s = state:get()
+  local s = timing.get(state)
   if s.routes == nil or s.routes.owner ~= me then return end
-  s.routes = { doneMs = now, beatMs = now, scores = result(job) }
-  state:set(s)
+  local since = timing.ms()
+  local scores = result(job)
+  timing.slow("route-result", since)
+  s.routes = { doneMs = now, beatMs = now, scores = scores }
+  timing.set(state, s)
   say(string.format("done: %.0f s of game time, %d updates, longest %.0f ms", (now - job.startMs) / 1000, job.updates, job.longestMs))
 end
 
@@ -327,15 +355,22 @@ local function work(state : GameScriptState<TownControlState>, now : number, hoo
   local clock : function() : number = os ~= nil and os.clock or nil
   local started = clock and clock() or 0
   local elapsed : number = 0
+  local since = timing.ms()
+  local first, last = job.steps[1].name, job.steps[1].name
   repeat
-    if job.steps[1]() then table.remove(job.steps, 1) end
+    last = job.steps[1].name
+    if job.steps[1].run() then table.remove(job.steps, 1) end
     elapsed = clock and (clock() - started) * 1000 or config.ROUTE_BUDGET_MS
   until #job.steps == 0 or elapsed >= config.ROUTE_BUDGET_MS
   job.updates = job.updates + 1
-  job.longestMs = math.max(job.longestMs, clock and elapsed or 0)
+  job.longestMs = math.max(job.longestMs, timing.ms() - since)
+  timing.slow("route-slice " .. (first == last and first or first .. " .. " .. last), since)
   if #job.steps == 0 then
     publish(state, now)
     job = nil
+  elseif now >= job.progressMs then
+    job.progressMs = now + config.ROUTE_PROGRESS_MS
+    say(string.format("progress: %d of %d searches done, %d updates", job.searched, 2 * #job.dests, job.updates))
   end
 end
 
@@ -352,9 +387,9 @@ function M.update(state : GameScriptState<TownControlState>, now : number, hooks
     print(glog.problem("searching truck routes failed, industry is placed without them: " .. tostring(err)))
   end
   pcall(function() : string
-    local s = state:get()
+    local s = timing.get(state)
     s.routes = { doneMs = now, beatMs = now }
-    state:set(s)
+    timing.set(state, s)
     return ""
   end)
 end

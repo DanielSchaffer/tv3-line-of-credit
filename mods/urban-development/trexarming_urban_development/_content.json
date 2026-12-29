@@ -17,6 +17,7 @@
         "urban_development/site_needs.tl",
         "urban_development/site_score.tl",
         "urban_development/stop_usage.tl",
+        "urban_development/timing.tl",
         "urban_development/town_growth.gs.lua",
         "urban_development/town_growth.script.tl",
         "urban_development/town_label.css.lua",

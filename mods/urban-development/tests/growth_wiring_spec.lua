@@ -21,7 +21,7 @@ local function setup(opts)
     if not (opts.noBase and opts.noBase[e]) then scriptState.townState[e] = { experience = 0 } end
   end
   _G.api = {
-    type = { ComponentType = { TOWN = TOWN, GAME_TIME = TIME, GAME_SCRIPT = SCRIPTC } },
+    type = { Clock = { new = function() return { getTime = function() return 0 end } end }, ComponentType = { TOWN = TOWN, GAME_TIME = TIME, GAME_SCRIPT = SCRIPTC } },
     util = { getDefaultDayDuration = function() return 1000 end },
     res = {},
     engine = {
