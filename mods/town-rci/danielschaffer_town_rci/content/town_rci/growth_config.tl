@@ -49,6 +49,9 @@ local M : TownControlConfig = {
   -- an empty street reads about 0.67 (measured in play). Roads raise the odds of every sub-type by up to 1 + ROAD_BONUS.
   ROAD_BONUS = 1,
   FREE_FLOW_RATIO = 0.67,
+  -- A sub-type that wants fast roads (industry) reads the lowest car-lane speed itself instead: full for a free-flowing street
+  -- with this speed limit (metres per second; 13.89 is 50 km/h) or faster, less for a slower or jammed one.
+  FAST_ROAD_LIMIT = 13.89,
   -- The Traffic Sensitivity setting (a multiplier, 0 Off to 3 Extreme, 1 Normal) scales ROAD_BONUS for the town, but at
   -- most to ROAD_SENSITIVITY_CAP times.
   ROAD_SENSITIVITY_CAP = 1.5,
@@ -73,7 +76,8 @@ local M : TownControlConfig = {
   -- request (site_needs.tl): `pull` is the power closeness is raised to (1 as before, 0 for none); `crowdDivisor` is how far an
   -- overcrowded stop divides the odds (1 for never); the share is of the building type, in the smallest and the largest towns.
   -- Wants: stop (best stop nearby has room), shops (shops nearby), homesNotShops (many homes and few shops nearby), quiet
-  -- (noise rank among the candidates), supply (freight supply). Roads work for every sub-type (ROAD_BONUS, Traffic Sensitivity).
+  -- (noise rank among the candidates), supply (freight supply), fastRoads (the road factor counts speed, not only free flow).
+  -- Roads work for every sub-type (ROAD_BONUS, Traffic Sensitivity).
   -- To add a sub-type, add an entry; type is 1 homes, 2 shops, 3 industry.
   SUB_TYPES = {
     { name = "city homes", type = 1, pull = 1, crowdDivisor = OVERCROWD_DIVISOR, shareSmall = 1 / 3, shareLarge = 2 / 3,
@@ -85,7 +89,7 @@ local M : TownControlConfig = {
     { name = "neighbourhood shops", type = 2, pull = 0, crowdDivisor = OVERCROWD_DIVISOR, shareSmall = 2 / 3, shareLarge = 1 / 3,
       wants = { homesNotShops = HOMES_NOT_SHOPS, stop = STOP_WEAK } },
     { name = "industry", type = 3, pull = 0.25, crowdDivisor = 1, shareSmall = 1, shareLarge = 1,
-      wants = { supply = SUPPLY, stop = STOP_FAINT } },
+      wants = { supply = SUPPLY, stop = STOP_FAINT, fastRoads = true } },
   },
   -- Used when no short type has a site (calls are then not aimed at a type): pull as before and a stop with room.
   FALLBACK_SUB_TYPE = { name = "any", type = 0, pull = 1, crowdDivisor = OVERCROWD_DIVISOR, shareSmall = 1, shareLarge = 1,
@@ -93,8 +97,8 @@ local M : TownControlConfig = {
   -- Town size for the shares: buildings in the town at which the small-town and the large-town share apply.
   TOWN_SMALL_BUILDINGS = 50,
   TOWN_LARGE_BUILDINGS = 1500,
-  -- "Nearby" and when it counts as full: shops within NEAR_METRES of a site, at NEAR_SHOPS_FULL of them the want is at full
-  -- strength; homes likewise.
+  -- "Nearby" and when it counts as full: shops within NEAR_METRES of a site, at NEAR_SHOPS_FULL of them the city homes' want
+  -- is at full strength; NEAR_HOMES_FULL homes count as "many" for neighbourhood shops.
   NEAR_METRES = 300,
   NEAR_SHOPS_FULL = 6,
   NEAR_HOMES_FULL = 30,

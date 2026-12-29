@@ -55,7 +55,7 @@ end
 -- The factors of one site for one sub-type; each is 1 when the sub-type has no such want or the value was not read.
 function M.factors(sub : TownSubType, v : TownSiteValues, p : TownNeedsParams) : TownSiteFactors
   local w = sub.wants
-  local f : TownSiteFactors = { pull = v.closeness ^ sub.pull, stop = 1, road = 1 + p.roadBonus * v.road, shops = 1, homes = 1, quiet = 1, supply = 1 }
+  local f : TownSiteFactors = { pull = v.closeness ^ sub.pull, stop = 1, road = 1 + p.roadBonus * (w.fastRoads and v.fastRoad or v.road), shops = 1, homes = 1, quiet = 1, supply = 1 }
   -- A stop with room raises the odds by up to `stop`; an overcrowded one divides them by up to `crowdDivisor`, evenly from neutral.
   if v.stop >= 0 then
     f.stop = 1 + (w.stop or 0) * v.stop
@@ -63,8 +63,10 @@ function M.factors(sub : TownSubType, v : TownSiteValues, p : TownNeedsParams) :
     f.stop = 1 + v.stop * (1 - 1 / sub.crowdDivisor)
   end
   if w.shops and v.shops then f.shops = 1 + w.shops * math.min(1, v.shops / p.shopsFull) end
-  if w.homesNotShops and v.homes and v.shops then
-    f.homes = 1 + w.homesNotShops * math.min(1, v.homes / p.homesFull) * (1 - math.min(1, v.shops / p.shopsFull))
+  -- Many homes, few shops: by the homes' share of the homes and shops around. A count of shops would not do: these sites
+  -- are next to a shop, and in a shopping street all of them have dozens nearby.
+  if w.homesNotShops and v.homes and v.shops and v.homes > 0 then
+    f.homes = 1 + w.homesNotShops * math.min(1, v.homes / p.homesFull) * v.homes / (v.homes + v.shops)
   end
   -- Noise: `quiet` times the odds for the quietest site and divided by it for the loudest, scaled by the noise sensitivity
   -- (0 removes it; the strength is `quiet` ^ sensitivity, at most `noiseCap`).
