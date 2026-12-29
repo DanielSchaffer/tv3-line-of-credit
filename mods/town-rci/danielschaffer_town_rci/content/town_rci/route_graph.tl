@@ -1,5 +1,6 @@
--- PURE: cheapest route over a directed graph (Dijkstra with a binary heap). Test build only: the route times test
--- compares the engine's route with the shortest and the quickest one.
+-- PURE: cheapest routes over a directed graph of truck lanes (Dijkstra with a binary heap), from one destination to
+-- every node, a few nodes at a time so that it can be spread over updates. Test build only: the route times test.
+-- A node is a lane end, "entity:index". A search over `reverse(arcs)` gives the way to its starts instead of from them.
 
 local record Item
   cost : number
@@ -7,7 +8,9 @@ local record Item
 end
 
 local type Arc = TownRouteGraph.Arc
-local type Route = TownRouteGraph.Route
+local type Lane = TownRouteGraph.Lane
+local type Trip = TownRouteGraph.Trip
+local type Search = TownRouteGraph.Search
 local M : TownRouteGraph = {}
 
 local function push(heap : {Item}, item : Item)
@@ -38,40 +41,78 @@ local function pop(heap : {Item}) : Item
   return top
 end
 
--- The route from any of `starts` to any of `goals` with the least total length ("len") or time ("time"); nil when none.
-function M.cheapest(arcs : {string : {Arc}}, starts : {string}, goals : {string : boolean}, weight : string) : Route
-  local best : {string : number} = {}
-  local via : {string : {string, Arc}} = {}
-  local heap : {Item} = {}
+-- A search from any of `starts` for trucks of at most `top` m/s, `delay` seconds added at each junction.
+function M.start(arcs : {string : {Arc}}, starts : {string}, top : number, delay : number) : Search
+  local search : Search = { arcs = arcs, top = top, delay = delay, cost = {}, time = {}, len = {}, heap = {} }
   for _, s in ipairs(starts) do
-    best[s] = 0
-    push(heap, { cost = 0, node = s })
+    search.cost[s], search.time[s], search.len[s] = 0, 0, 0
+    push(search.heap as {Item}, { cost = 0, node = s })
   end
-  while #heap > 0 do
+  return search
+end
+
+-- Settles up to `count` more nodes; true when every node that can be reached has its cost.
+function M.advance(search : Search, count : integer) : boolean
+  local heap = search.heap as {Item}
+  local cost, time, len = search.cost, search.time, search.len
+  while #heap > 0 and count > 0 do
     local item = pop(heap)
-    if item.cost <= best[item.node] then
-      if goals[item.node] then
-        local route : Route = { len = 0, time = 0, fast = 0, arcs = 0 }
-        local node = item.node
-        while via[node] do
-          local arc = via[node][2]
-          route.len, route.time = route.len + arc.len, route.time + arc.time
-          route.fast, route.arcs = route.fast + arc.fast, route.arcs + 1
-          node = via[node][1]
-        end
-        return route
-      end
-      for _, arc in ipairs(arcs[item.node] or {}) do
-        local cost = item.cost + (weight == "len" and arc.len or arc.time)
-        if best[arc.to] == nil or cost < best[arc.to] then
-          best[arc.to] = cost
-          via[arc.to] = { item.node, arc }
-          push(heap, { cost = cost, node = arc.to })
+    if item.cost <= cost[item.node] then
+      count = count - 1
+      for _, arc in ipairs(search.arcs[item.node] or {}) do
+        local drive = arc.len / math.min(arc.speed, search.top)
+        local total = item.cost + drive + (arc.junction and search.delay or 0)
+        if cost[arc.to] == nil or total < cost[arc.to] then
+          cost[arc.to] = total
+          time[arc.to] = time[item.node] + drive
+          len[arc.to] = len[item.node] + arc.len
+          push(heap, { cost = total, node = arc.to })
         end
       end
     end
   end
-  return nil
+  return #heap == 0
+end
+
+function M.reverse(arcs : {string : {Arc}}) : {string : {Arc}}
+  local out : {string : {Arc}} = {}
+  for from, list in pairs(arcs) do
+    for _, a in ipairs(list) do
+      local back = out[a.to] or {}
+      back[#back + 1] = { to = from, len = a.len, speed = a.speed, junction = a.junction }
+      out[a.to] = back
+    end
+  end
+  return out
+end
+
+-- The cheapest trip between the search's starts and the middle of one segment, given the segment's truck lanes.
+-- A forward search reaches a lane at its `from` end; a reverse search (`reversed`) leaves it at its `to` end.
+-- `time` is driving alone, `cost` includes the junction delays. nil when no lane is reached.
+function M.trip(search : Search, lanes : {Lane}, reversed : boolean) : Trip
+  local best : Trip = nil
+  for _, lane in ipairs(lanes) do
+    local node = reversed and lane.to or lane.from
+    if search.cost[node] then
+      local half = lane.len / 2 / math.min(lane.speed, search.top)
+      local cost = search.cost[node] + half
+      if best == nil or cost < best.cost then
+        best = { cost = cost, time = search.time[node] + half, len = search.len[node] + lane.len / 2 }
+      end
+    end
+  end
+  return best
+end
+
+-- Smallest, 10th percentile, median, 90th percentile and largest (nearest rank); nil for no values.
+function M.spread(values : {number}) : {number}
+  local n = #values
+  if n == 0 then return nil end
+  local sorted : {number} = {}
+  for i, v in ipairs(values) do sorted[i] = v end
+  table.sort(sorted)
+  local function at(p : number) : number return sorted[math.max(1, math.ceil(p * n))] end
+  return { sorted[1], at(0.1), at(0.5), at(0.9), sorted[n] }
 end
 
 return M

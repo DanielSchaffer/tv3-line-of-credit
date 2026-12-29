@@ -319,14 +319,32 @@ global record TownRouteGraph
 	record Arc
 		to : string
 		len : number
-		time : number
-		fast : number
+		speed : number
+		junction : boolean
 	end
-	record Route
+	record Lane
+		from : string
+		to : string
 		len : number
-		time : number
-		fast : number
-		arcs : integer
+		speed : number
 	end
-	cheapest : function({string : {Arc}}, {string}, {string : boolean}, string) : Route
+	record Trip
+		cost : number
+		time : number
+		len : number
+	end
+	record Search
+		arcs : {string : {Arc}}
+		top : number
+		delay : number
+		cost : {string : number}
+		time : {string : number}
+		len : {string : number}
+		heap : {any}
+	end
+	start : function({string : {Arc}}, {string}, number, number) : Search
+	advance : function(Search, integer) : boolean
+	reverse : function({string : {Arc}}) : {string : {Arc}}
+	trip : function(Search, {Lane}, boolean) : Trip
+	spread : function({number}) : {number}
 end
