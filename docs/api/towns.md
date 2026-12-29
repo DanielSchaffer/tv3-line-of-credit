@@ -70,7 +70,7 @@ All **files** (the `town.gs` script `towns.script.tl`, `town_growth_metadata.tl`
 Evidence tags as above. All **files** (`base/mod.json`, `base/difficulty_util.tl`, `game_mechanics/towns/town_util.tl`, and the declarations in `base/tealdef/game_mechanics/towns/town_util.d.tl`); nothing here was run in a game.
 
 - Noise, Pollution, Traffic, Happiness and Delivery Sensitivity each have seven steps, Off, Very Low, Low, Normal, High, Very High, Extreme, which act as multipliers. Off is 0, which the game treats as no penalty. Traffic: 0, 0.5, 0.75, 1, 1.5, 2, 3. Noise: 0, 1/4, 1/2, 1, 1.4, 1.8, 3.5. Pollution: 0, 1/4, 1/2, 1, 1.7, 3, 5.
-- A town can override the map-wide choice. `town_util.getRatingSensitivity(townState, ratingName)` gives the value in effect for that town (`townState` from `town_util.externalGetTownState(town)`; `ratingName` a `TownRatingKey`: `"urban_care"`, `"traffic_congestion"`, `"people_happiness"`, `"cargo_delivery"`, `"noise"`, `"pollution"`). That it returns the multiplier above, and that a running save keeps the settings, is inferred, not seen.
+- A town can override the map-wide choice. `town_util.getRatingSensitivity(townState, ratingName)` gives the value in effect for that town (`townState` from `town_util.externalGetTownState(town)`; `ratingName` a `TownRatingKey`: `"urban_care"`, `"traffic_congestion"`, `"people_happiness"`, `"cargo_delivery"`, `"noise"`, `"pollution"`). **game** (one town, Very Low noise sensitivity): it returns the multiplier (0.25), and the save keeps the setting. Other sensitivity values were not seen, nor whether changing the setting in a running save takes effect at once.
 - The separate Traffic Congestion slider (0 to 200 %) appears to do nothing at present.
 
 ## Town growth, experience and development commands
@@ -134,5 +134,15 @@ Evidence tags as above. The base script is `game_mechanics/towns/town_growth.scr
 Behaviour is in [`../game-mechanics/`](../game-mechanics/README.md); not tested in game.
 
 - `api.engine.system.townBuildingSystem.getCargoSupplyAndLimit(town, landUse)` returns `{cargoTypeId: {supply, limit, ...}}` summed over the whole town (`town_util.tl:93-110`); `getLandUsePersonCapacities(town)` gives the person capacity per land use.
-- `api.engine.util.town.getTownLineUsage(town)`, `getTownEmissionDB(town)` (`{noise, pollution}` in dB), `computeTownsTrafficSpeedMap(scale)` (per town, first value is the raw traffic rating, negative when unknown), `getTownHappinessStats(town, 0)` and `getTownDeliveriesStats(town, duration, false, false)` feed the ratings.
+- `api.engine.util.town.getTownLineUsage(town)`, `getTownEmissionDB(town)` (`{noise, pollution}`; only `noise` is in dB, see "Emission readings" below), `computeTownsTrafficSpeedMap(scale)` (per town, first value is the raw traffic rating, negative when unknown), `getTownHappinessStats(town, 0)` and `getTownDeliveriesStats(town, duration, false, false)` feed the ratings.
 - `api.cmd.makeTownBuildingSetBlockedDevelopmentCmd(building, bool)` sets `TOWN_BUILDING.blockedDevelopment` (the "Historic Preservation" checkbox, `gui/entity_window/town_building/town_building.tl`).
+
+## Emission readings
+
+Evidence: **game** unless tagged. One town (Bootle, 1177 buildings, 129 sample points beside its streets), 8 weekly readings over 7 weeks, noise sensitivity 0.25, growth control off. Limits: one town and one save.
+
+- `api.engine.util.town.getInterpolatedEmission` works at any point, built or not, at 2 to 6 µs per value. It gives an average and a current value. The **average is stable** (a point moved 0.4 to 1.2 dB in 7 weeks); the **current value is not** (the median over the points fell 6.9 dB in the same weeks). Over the points the average spanned about 18 dB between the quietest and loudest 10 % and 66 to 85 dB at the 10 % ends, so it separates quiet from loud sites. The noise overlay, terrain tooltip and building window use the average (**files**).
+- `getTownEmissionDB(town).noise` is close to the mean at the town's buildings (75.0 dB against 75.3) and is **not shifted by the sensitivity**: a rating computed from it with the -6 dB shift of 0.25 gave 0.735 against the game's 0.734. The shift is applied only when the rating is computed (**files**), so a mod that wants the player's setting must apply it itself.
+- `getTownEmissionDB(town).pollution` is **not in dB**: it is a raw sum (about 33,000 in that town). The rating divides it by the number of grid cells before converting to dB (**files**).
+- Scales (**files**): noise rates from 65 dB (best) to 80 dB (worst) and its overlay spans 63 to 85 dB in 12 steps; pollution rates from 60 to 74 dB and its overlay spans 57 to 80 dB.
+- Cost per call (**game**, first / last reading): noise and pollution at 1177 buildings 11.0 / 27.5 ms, at 129 points 1.6 / 4.8 ms, settings and ratings 0.6 / 0.8 ms.

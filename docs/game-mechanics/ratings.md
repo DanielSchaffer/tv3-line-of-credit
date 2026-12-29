@@ -11,7 +11,9 @@ Six ratings, each 0 to 1, are cached per town (`townState.cachedRatings`). The *
 | Noise | Mean noise in dB, sampled at the town's buildings, mapped linearly from 65 dB (rating 1) to 80 dB (rating 0) |
 | Pollution | Mean pollution over the town's area in grid cells, in dB, mapped from 60 dB (1) to 74 dB (0). The area is clamped to 5 to 10 km² unless emissions are normalised on productivity |
 
-- Sensitivity shifts noise and pollution by `10 x log10(sensitivity)` dB.
+- Sensitivity shifts noise and pollution by `10 x log10(sensitivity)` dB, applied only when the rating is computed (**files**). Checked in one town at noise sensitivity 0.25: the town's noise reading is not shifted, and the -6 dB shift reproduces the game's rating (0.735 against 0.734) (**game**).
+- The noise overlay, tooltip and building window show the average value, not the current one; the average is stable over weeks and the current value is not (**files** for what is shown, **game** for the stability; [`../api/towns.md`](../api/towns.md), "Emission readings").
+- Within one town the average noise varies a lot from place to place: at 129 street-side points it ran 66 to 85 dB between the quietest and loudest 10 %, while at the town's homes the same measure ran 67 to 81 dB (**game**, one town). Whether it changes what is built where is still open question 4.
 - The random offsets that could shift noise and pollution per town are set to 0 in the shipped config.
 - Noise and pollution come from the emission grid: `getInterpolatedEmission` reads it at a point ([`../api/towns.md`](../api/towns.md)); constructions can add emissions through metadata, and pollution cleanup facilities reduce them.
 - Where the traffic rating's thresholds come from is inside the engine. The Traffic Congestion slider appears to do nothing. How empty roads read is unknown (open question 5).

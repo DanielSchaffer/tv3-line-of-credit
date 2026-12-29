@@ -19,6 +19,18 @@ Measured in Bedale: 16 readings 7 game days apart, 222 shops, 79 of them inside 
 - Coverage (**game**, 10 of 21 towns have a station that catches shops): of 1359 shops in those towns, 739 are inside at least one catchment, 599 are outside every catchment and 21 have no stock list. Station catchments are small: Bootle's stations 87933 and 87934 catch 1 and 2 shops, another there catches 93 of its 282 shops.
 - Level and catchment (correlation only): among level-1 shops of the 10 growing towns at 100 to 400 m from the centre, 85 of 284 in a catchment (30%) went up in level in a year, against 21 of 163 outside every catchment (13%). Stations sit where the town is dense and busy, and the upgrade rate also depends on position, so this does not show that receiving cargo causes upgrades (**game**, correlation only).
 
+## Which industry gets cargo (seen in game, one town, one cargo)
+
+Measured in Bootle: 8 weekly readings over 7 weeks, one industry cargo (bricks), a rail station and a truck station with working freight lines, plus bus stops. Limits: one town, one cargo, 7 weeks. Readings: [../api/cargo-industry-stocks.md](../api/cargo-industry-stocks.md) ("Industry readings").
+
+- **Only industry in the cargo catchment of a station with a working freight line consumes** (**game**): of 230 industry buildings, 128 are in such a catchment and 126 consumed in every reading, 99 to 108 held stock and 26 received an item by the last reading. The 73 in the catchment of bus stops only and the 29 in no catchment never consumed, held stock or received anything.
+- **The same rule holds for shops, less completely** (**game**): in served catchments 75 or 76 of 122 shops consume against 126 of 128 industry buildings. Many of the rest are probably near a station whose freight line carries no cargo for shops (**inferred**), so being near a freight line is not enough; the line must carry the cargo the building needs.
+- **Rail and truck supply both work** (**game**). The truck station catches 87 industry buildings, so at least 37 of the 128 are served from the rail side only.
+- **Truck supply is spread out, rail supply comes in bursts** (deliveries **game**; which station delivered is **inferred** from position). All 42 bricks before the last reading went to buildings around the truck station; the next 27 reached 26 buildings near the rail station within about a week.
+- **A building keeps consuming between deliveries** (**game**): `consumeFrequency` stays above 0 for at least 7 weeks without a delivery (one rail-side building read 2.40 in the first and last readings with nothing delivered between them). A short window of deliveries therefore wrongly marks supplied industry as unsupplied.
+- Nearby industry predicts supply better than the street-reach value does: for 234 of 254 industry buildings the nearest other industry building matched on whether it ever received bricks, 241 taking the majority of the nearest three (**game**, same town plus a longer play of it).
+- Not known: which station or vehicle delivered an item, and which stations catch each building in reach of both.
+
 ## What undelivered demand does (files)
 
 - Shops and industry: their share of new capacity is supply over demand (0 to 1), so a type whose demand is unmet gets a smaller share of the growth than a satisfied one, and a type with no demand gets none ([growth.md](growth.md)).
