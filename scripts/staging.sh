@@ -37,13 +37,13 @@ staging_area() {
 }
 
 # Prints "<package>\t<modId>" for every mod in this checkout's mods/ folder: the
-# one non-"tests" directory in each package.
+# one directory in each package that is not "tests" or "tealdef".
 list_mods() {
     local d
     for d in "$(git rev-parse --show-toplevel)"/mods/*/*/; do
         [ -d "$d" ] || continue
         d=${d%/}
-        [ "$(basename "$d")" = tests ] && continue
+        case "$(basename "$d")" in tests|tealdef) continue ;; esac
         printf '%s\t%s\n' "$(basename "$(dirname "$d")")" "$(basename "$d")"
     done
 }
