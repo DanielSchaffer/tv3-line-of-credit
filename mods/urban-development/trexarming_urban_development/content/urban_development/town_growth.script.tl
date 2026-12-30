@@ -16,6 +16,7 @@ local steering = ug_require "trexarming_urban_development::/urban_development/ty
 local districts = ug_require "trexarming_urban_development::/urban_development/districts.tl" as TownDistricts
 local density = ug_require "trexarming_urban_development::/urban_development/density.tl" as TownDensity
 local districtSeeds = ug_require "trexarming_urban_development::/urban_development/district_seeds.tl" as TownDistrictSeeds
+local typeShiftTest = ug_require "trexarming_urban_development::/urban_development/type_shift_test.tl" as TownTypeShiftTest   -- TYPE-SHIFT TEST
 local reader = ug_require "trexarming_urban_development::/urban_development/transport_reader.tl" as TownTransportReader
 local gstate = ug_require "trexarming_urban_development::/urban_development/growth_state.tl" as TownControlStateLogic
 local glog = ug_require "trexarming_urban_development::/urban_development/growth_log.tl" as TownControlLog
@@ -873,6 +874,7 @@ local function subscribe(state : GameScriptState<TownControlState>)
   state:subscribeToEvent("OnCalcTicketPrice")
   state:subscribeToEvent("OnToArriveAtDestination")
   state:subscribeToEvent("addExperiencePercentage")
+  typeShiftTest.subscribe(state)   -- TYPE-SHIFT TEST
 end
 
 local ret : GameScript<TownControlState> = {
@@ -897,12 +899,18 @@ local ret : GameScript<TownControlState> = {
       return ""
     end)
     if not ok then fail(state, err) end
+    typeShiftTest.update(state, gameTimeMs(), function(town : integer, building : integer)   -- TYPE-SHIFT TEST (5 lines)
+      buildingSites[building] = nil
+      local entry = state:get().towns[town as Engine.Entity]
+      if entry ~= nil and entry.landUse ~= nil then restoreInitial(town as Engine.Entity, entry.landUse, townOf(town as Engine.Entity).sizeFactors as {number}) end
+    end)
     timing.slow("update", since)
   end,
 
   -- Counts the experience the base script drops for towns with development off. Mirrors addExperience's own check:
   -- only a town whose development is off, and that this mod controls.
   handleEvent = function(_userParams : table, state : GameScriptState<TownControlState>, _src : string, id : string, name : string, param : any) : any
+    if typeShiftTest.handleEvent(state, name, param) then return nil end   -- TYPE-SHIFT TEST
     if stopped then return nil end
     local relevant = (id == "TransportVehicleSystem" and name == "OnCalcTicketPrice")
       or (id == "SimPersonSystem" and name == "OnToArriveAtDestination")

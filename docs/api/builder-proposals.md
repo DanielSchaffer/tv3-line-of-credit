@@ -53,6 +53,14 @@ No script in base sources implements fund checks; insufficient cash is **engine-
 
 `proposalCreate` uses `getCompanyProgressionState` and `guiState.reservedCountPerType`; `proposalPrepareForApply` reserves counts; `proposalApply` clears them (`company.script.tl:559–585`).
 
+## Text in the build tooltip
+
+All **files**; not tested in game. The tooltip's lines, such as "Reputation: -x%", come from `getProposalStringsFn` / `getProposalStringsScript` of `ConstructionActionParam` (`proposal_strings.script.tl`), run for each proposal on the GUI thread.
+
+- The comment on `construction_react_util.defaultGetProposalStringsFn` says mods can wrap it, but `construction.tl` sets the function to nil when it equals that same field, so replacing the field probably does nothing (**inferred**).
+- Replacing the `ConstructionAction` recipe with one that passes its own `getProposalStringsFn` should work (**inferred**).
+- `builder.proposalCreate` can only return error messages, not a cost or a neutral line.
+
 ## Swapping a construction's file by script
 
 `api.engine.util.proposal` has two calls that return a `Proposal` for `makeWorldBuildProposalCmd(proposal, nil, ignoreErrors, playerInitiated)`. What a swapped town building is like afterwards: [../game-mechanics/buildings.md](../game-mechanics/buildings.md#placing-a-building-by-script).
@@ -63,4 +71,5 @@ No script in base sources implements fund checks; insufficient cash is **engine-
 - **Cargo types in a construction's `params` are names, not ids.** For a town building `params.cargoTypes` is `{ { name, factor }, … }` and goes straight into the stock list (`townbuildingutil.lua`, **files**). `TOWN.cargoNeeds` holds ids, so convert with `api.res.cargoTypeRep.getName(id)`. With ids the replace call fails: `Value is not a string, but a number`, then `Error in createProposalReplaceConstruction` (**game**).
 - **A failed call does not throw.** The type file says the replace call returns nil then. The error comes from the next call, `makeWorldBuildProposalCmd`: `Error decoding argument #2: The lua object can't be cast to desired type` (**game**). That is the missing proposal, not the nil context, which shipped scripts pass everywhere (**inferred**). The real cause is in the log lines just above it.
 - **`proposal.makeProposalData(proposal).errorState` tells why a swap was refused** (**files**).
-- **`refreshConstruction` has no argument for params** (**files**). A town building's stocks are made from `params.cargoTypes`, one input stock per entry (`townbuildingutil.lua`), and `makeTownUpdateCargoNeedsCmd(town, needs, true)` "updates all buildings immediately" (`cmd.d.tl`) (**files**). Whether sending a town the needs it already has gives a swapped building its stocks, and what it does to the stocks of the other buildings, is **not tested in game**.
+- **`refreshConstruction` has no argument for params** (**files**). A town building's stocks are made from `params.cargoTypes`, one input stock per entry (`townbuildingutil.lua`), and `makeTownUpdateCargoNeedsCmd(town, needs, true)` "updates all buildings immediately" (`cmd.d.tl`) (**files**). Sending a town the needs it already has gives a swapped building its cargo list and stocks, and the town's own building beside it kept its needs (**game**, level 1 swaps).
+- **The returned `Proposal` lists the new building in `toAdd[1].construction.params`** (`type.d.tl`, **files**). Whether another `capacity` can be written there before sending is not tested in game.

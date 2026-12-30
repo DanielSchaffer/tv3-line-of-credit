@@ -264,6 +264,10 @@ global record ProposalData
 end
 
 global record Proposal
+	record ConstructionEntity
+		construction : Engine.Component.Construction
+	end
+	toAdd : {ConstructionEntity}
 end
 
 global record ApiUtilProposal
@@ -324,7 +328,12 @@ global record ApiSimEntityAtStockSystem
 	getStockCount : function(Engine.Entity, integer) : integer
 end
 
+global record ApiSimPersonSystem
+	getSimPersonsForDestination : function(Engine.Entity) : {Engine.Entity}
+end
+
 global record ApiEngineSystem
+	simPersonSystem : ApiSimPersonSystem
 	simEntityAtStockSystem : ApiSimEntityAtStockSystem
 	emissionGridSystem : ApiEmissionGridSystem
 	lineSystem : ApiLineSystem

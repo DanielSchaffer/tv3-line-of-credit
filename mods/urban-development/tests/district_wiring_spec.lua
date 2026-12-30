@@ -106,7 +106,7 @@ local function setup(opts)
   _G.ug_require = function(path)
     if path == "::/scripts/entity_util.tl" then return { getPosition = function(e) return buildings[e] or { x = 0, y = 0 } end } end
     if path == "::/game_mechanics/towns/town_util.tl" then
-      return { LineUsageRatingMultiplier = 1, externalGetTownState = function() return {} end, getRatingSensitivity = function() return 0 end,
+      return { LineUsageRatingMultiplier = 1, externalGetTownState = function() return opts.townState or {} end, getRatingSensitivity = function() return 0 end,
         getCargoSupplyDemands = function() return { industrial = {} } end, getXpFactor = function() return 1 end }
     end
     if path == "::/game_mechanics/towns/town_cargo_util.tl" then return { growthPerTick = 0, getGrowthFactor = function() return 1 end } end
@@ -115,7 +115,7 @@ local function setup(opts)
   LOADER.loaded[SCRIPT] = nil
   local script = realRequire("trexarming_urban_development::/" .. SCRIPT)
   _G.ug_require = realRequire
-  local saved = { version = 1, usageMs = 1e9, stops = opts.stops or {}, towns = { [TOWN] = {
+  local saved = { version = 1, usageMs = 1e9, typeShift = opts.typeShift, stops = opts.stops or {}, towns = { [TOWN] = {
     landUse = opts.landUse, initial = opts.landUse, takenAtMs = 0, confirmedOff = true, xpPending = 0, xpCarry = 0, xpMisses = 0,
     seedCursor = 0, pendingCalls = 0, buildingsAtCall = 0, calls = 0, added = 0, empty = 0, streak = 0, noRoad = 0,
     lastMs = 0, lastLogMs = 1e9, steered = 0, unsteered = 0,
@@ -277,3 +277,5 @@ test("density wiring: shops need a supplied market for level 3, except where no 
   _, by = upgradesAt({ landUse = SHORT_OF_SHOPS, stops = STOP, change = shop, noDepotMod = true })
   eq(by[100], true)
 end)
+
+_G.DISTRICT_SETUP = setup   -- TYPE-SHIFT TEST: type_shift_spec.lua uses this fake game

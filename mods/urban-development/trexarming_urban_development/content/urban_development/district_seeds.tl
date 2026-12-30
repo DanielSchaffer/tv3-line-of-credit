@@ -348,4 +348,20 @@ function M.follow(s : TownControlState, now : number, restoreTargets : function(
   return waiting
 end
 
+-- TYPE-SHIFT TEST: what type_shift_test.tl reuses, down to the return.
+M.internals = {
+  balance = balance, constructionAt = constructionAt, sameFile = sameFile, describe = describe, matchingFile = matchingFile,
+  levelOneFiles = function(landUse : integer) : {any} return levelOneFiles(landUse) as {any} end,
+  swapProposal = function(con : integer, file : string) : Proposal return swapProposal({ con = con, file = file } as TownDistrictSeed) end,
+  resendNeeds = function(town : integer)
+    local ids : {{integer}} = {}
+    local needs = (api.engine.getComponent(town, api.type.ComponentType.TOWN) as Engine.Component.Town).cargoNeeds
+    for i = 1, 3 do
+      ids[i] = {}
+      for k, need in ipairs(needs[i]) do ids[i][k] = need[1] as integer end
+    end
+    api.cmd.sendCommand(api.cmd.makeTownUpdateCargoNeedsCmd(town, ids, true))
+  end,
+}
+
 return M

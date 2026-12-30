@@ -24,6 +24,7 @@
         "urban_development/town_label.res.lua",
         "urban_development/town_label.script.tl",
         "urban_development/town_target.tl",
+        "urban_development/type_shift_test.tl",
         "urban_development/type_steering.tl",
         "urban_development/transport_reader.tl",
         "urban_development/xp.tl"

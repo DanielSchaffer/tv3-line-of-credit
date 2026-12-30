@@ -77,4 +77,9 @@ After `refreshConstruction` turned one home into a shop and another into an indu
 - Both were still standing, with their new type, after 30 days of the town developing by itself followed by saving and loading, and were the same after loading as before saving.
 - Their cargo list was empty (`paramCargo=[]`) and they had no stocks, so they probably ask for no cargo (**inferred**). Whether passing cargo in the params, or a later upgrade, changes that is not known.
 
-The construction file sets a town building's type; its capacity and cargo needs come from the construction's params (`capacity`, `cargoTypes`; `townbuildingutil.lua`, **files**). The construction reports a cost of 1000 and a bulldoze cost of 100 (same file, **files**). Not known: what a swap costs the player, and whether the town rebuilds the lost home elsewhere.
+The construction file sets a town building's type; its capacity and cargo needs come from the construction's params (`capacity`, `cargoTypes`; `townbuildingutil.lua`, **files**). The construction reports a cost of 1000 and a bulldoze cost of 100 (same file, **files**). A swap sent with `playerInitiated` false costs nothing: the balance stayed at 22,998,504 (**game**, one level 1 home, limited money). Not known: whether the town rebuilds the lost home elsewhere.
+
+- **Resending the town its own cargo needs gives the building its cargo list and empty stocks** (`makeTownUpdateCargoNeedsCmd(town, needs, true)`); the town's own building next to it kept its needs (**game**, level 1 swaps).
+- **The swapped building keeps its capacity**, because `refreshConstruction` keeps the params: 4 before and after (**game**, level 1). So a level 3 building probably becomes a level 1 building with a level 3's capacity (**inferred**).
+- **A matching level 1 file always exists.** Each era (until 1950, 1950 to 1990, from 1990), type and plot size (1x1, 1x2, 2x2, 2x3, 3x3, 3x4, 4x4) has 2 to 4 level 1 files. The files have no climate. The first era stops at level 2, the second at level 3, the third at level 4 (**files**, all 486 construction files).
+- What happens to the residents and workers of a swapped building is engine code and not known.

@@ -280,6 +280,7 @@ global record TownDistrictState
 end
 
 global record TownControlState
+	typeShift : TownTypeShiftTest.State   -- TYPE-SHIFT TEST
 	districts : TownDistrictState
 	version : integer
 	towns : {Engine.Entity : TownControlEntry}
@@ -417,6 +418,17 @@ end
 
 -- ENGINE: reads depots and markets, sends the swaps and logs what they did (district_seeds.tl).
 global record TownDistrictSeeds
+	record Internals   -- TYPE-SHIFT TEST, with the field below
+		balance : function() : number
+		constructionAt : function(x : number, y : number) : integer
+		sameFile : function(a : string, b : string) : boolean
+		describe : function(con : integer) : string
+		levelOneFiles : function(landUse : integer) : {any}
+		matchingFile : function(fileName : string, files : {any}) : string
+		swapProposal : function(con : integer, file : string) : Proposal
+		resendNeeds : function(town : integer)
+	end
+	internals : Internals
 	record Visit
 		s : TownControlState
 		now : number
@@ -432,4 +444,62 @@ global record TownDistrictSeeds
 	notePlaced : function(s : TownControlState, list : {TownDistrict}, buildings : {Engine.Entity : {Engine.Entity}}, siteOf : function(Engine.Entity) : TownBuildingSite)
 	visit : function(v : Visit) : boolean
 	follow : function(s : TownControlState, now : number, restoreTargets : function(integer)) : boolean
+end
+
+-- TYPE-SHIFT TEST: type_shift_test.tl.
+global record TownTypeShiftTest
+	record Request
+		what : string        -- "swap" or "reputation"
+		level : integer
+		to : string
+		town : string
+		capacity : integer
+		amount : number
+	end
+
+	record Shift
+		id : integer
+		phase : string       -- sent, needs, later, done or failed
+		con : integer
+		building : integer
+		town : integer
+		x : number
+		y : number
+		file : string
+		landUse : integer
+		sentMs : number
+		balance : number
+	end
+
+	record Penalty
+		phase : string       -- sent, recovering or done
+		town : integer
+		sentMs : number
+		before : number
+		nextLogMs : number
+	end
+
+	record State
+		requests : {Request}
+		shifts : {Shift}
+		penalties : {Penalty}
+	end
+
+	-- The part of the game's TownState the test reads.
+	record TownRatings
+		record Rating
+			value : number
+		end
+		record EventFactors
+			score : number
+			reasonToPenalty : {string : number}
+		end
+		authorityScore : number
+		cachedRatings : {string : Rating}
+		eventFactors : EventFactors
+	end
+
+	subscribe : function(state : GameScriptState<TownControlState>)
+	update : function(state : GameScriptState<TownControlState>, now : number, afterSwap : function(integer, integer))
+	handleEvent : function(state : GameScriptState<TownControlState>, name : string, param : any) : boolean
 end
