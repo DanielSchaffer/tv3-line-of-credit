@@ -10,7 +10,9 @@ Who decides the type of a new building: the place, not the shortage (**game**, o
 
 - Every one of 55 requested buildings had the type of the building nearest to the requested point, whatever type was short. At the single spot where "nearest" and "most common within 100 m" disagreed, the nearest won. Follow-up requests at a spot gave the same type in 44 of 44 cases.
 - With no building within 150 m of the spot, the new building still landed 130 to 258 m away, among existing buildings, and never started a new district.
-- Buildings landed 90 to 164 m from the requested point; upgrades 11 to 39 m.
+- Buildings landed 90 to 164 m from the requested point in those runs, and upgrades 11 to 39 m. Some later requests, made with a town building nearby, landed closer or farther: 8 to 172 m (**game**).
+- A player-placed depot or market (a test mod's industry constructions) does not count as the nearest building: 12 of 12 requests at one built homes, the type of the nearest town building, not anything of the depot's or market's (**game**).
+- A building swapped to another type by script does count: requests next to a swapped shop built shops (4 of 4) and next to a swapped industry building built industry (4 of 4). After saving and loading, one more request at each gave the same type (1 of 1 each), but the nearest building to the industry request was then another industry building, 9 m away (**game**; [below](#placing-a-building-by-script)).
 - Limits: one town, up to 250 m from the nearest building, scripted requests, targets forced by script. Whether the engine's own growth picks types the same way is **inferred**, not seen. In the untouched 21-town run, 33 of 55 new buildings were not typed, so that run does not show it either.
 - The base game keeps a district centre per type (`getTownDistrictCenter`), which fits clustering by type (**inferred**). Players report same-type neighbours in TF2 (unconfirmed).
 
@@ -67,4 +69,12 @@ See the upgrades section above: 88 engine removals in a year with development on
 
 ## Placing a building by script
 
-No command creates a town building with a town and parcels; `createProposalReplaceConstruction` could swap a file on an existing building. Neither was tested in game (**files**). Details: [`../api/towns.md`](../api/towns.md).
+No command creates a town building with a town and parcels (**files**), but the file of an existing one can be swapped, including for another type's. Calls and their pitfalls: [`../api/builder-proposals.md`](../api/builder-proposals.md#swapping-a-constructions-file-by-script).
+
+After `refreshConstruction` turned one home into a shop and another into an industry building (**game**):
+
+- Both kept a town and parcels, were in the town's building list with the new capacity type, and had no owner.
+- Both were the same after saving and loading.
+- Their cargo list was empty (`paramCargo=[]`) and they had no stocks, so they probably ask for no cargo (**inferred**). Whether passing cargo in the params, or a later upgrade, changes that is not known.
+
+The construction file sets a town building's type; its capacity and cargo needs come from the construction's params (`capacity`, `cargoTypes`; `townbuildingutil.lua`, **files**). The construction reports a cost of 1000 and a bulldoze cost of 100 (same file, **files**). Not known: what a swap costs the player, and whether the town rebuilds the lost home elsewhere.
