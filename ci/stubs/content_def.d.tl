@@ -76,6 +76,87 @@ global record GameScriptState<T>
 	subscribeToEvent : function(GameScriptState<T>, string)
 end
 
+global addModifier : function<T>(string, T) : T
+
+global record Type
+	type Proposal = Proposal
+	type ProposalData = ProposalData
+end
+
+global record TownMarketingMetadata
+	type ConstructionDesc = table
+end
+
+global record TownAuthorityEventFactors
+	enum EventType
+		"SeveredConnection"
+		"FailedSubsidy"
+		"DemolishedTownBuilding"
+	end
+	score : number
+	marketingInitiatedTimestamp : integer
+	marketingParams : TownMarketingParams
+end
+
+global record TownMarketingParams
+	durationMs : integer
+end
+
+global record TownState
+	record CachedRating
+		value : number
+		critical : boolean
+	end
+	record TownRef
+		entity : Engine.Entity
+	end
+	record Boni
+		reputationRecoveryBoost : number
+	end
+	townEntity : TownRef
+	authorityScore : number
+	deliveryRating : RatingLevel
+	constructionBoni : Boni
+	eventFactors : TownAuthorityEventFactors
+	lastApplyTime : integer
+	cachedRatings : {string : CachedRating}
+end
+
+global record TownsState
+	townStates : {TownState}
+end
+
+global record ProposalStats
+	townStats : {Engine.Entity : table}
+end
+
+global enum RatingLevel
+	"VeryPoor"
+	"Poor"
+	"Mediocre"
+	"Good"
+	"VeryGood"
+	"Excellent"
+end
+
+global record CompanyMarketingNotificationParams
+	companyEntity : Engine.Entity
+	townEntity : table
+	start : boolean
+	initiatedTimestamp : integer
+	totalDurationMs : integer
+end
+
+global record Notification
+	type : string
+	params : table
+	autoDismissDuration : integer
+end
+
+global record NotificationUtil
+	defaultAutoDismissDurationMs : integer
+end
+
 global record GameScript<T>
 	update : function(userParams : table, state : GameScriptState<T>, dt : number) : any
 	handleEvent : function(userParams : table, state : GameScriptState<T>, src : string, id : string, name : string, param : any) : any
@@ -113,6 +194,7 @@ end
 
 global record EntityUtil
 	getPosition : function(Engine.Entity) : Vec2f
+	makeEntityAndRevision : function(Engine.Entity) : table
 end
 
 global record TownUtil
@@ -121,6 +203,33 @@ global record TownUtil
 	getXpFactor : function(Engine.Entity) : number
 	externalGetTownState : function(Engine.Entity) : any
 	getRatingSensitivity : function(any, string) : number
+
+	record Rating
+		key : string
+		added : boolean
+		getRating : function(Engine.Entity, TownState) : number
+	end
+	record RatingDeliveries
+		ratingLevelNumber : integer
+	end
+	GrowthLevelCacheKey : string
+	SeveredConnectionPenalty : number
+	getAllRatings : function() : {Rating}
+	getRatingFromCache : function(Rating, Engine.Entity, TownState) : TownState.CachedRating
+	getFactorRatingLevel : function(number) : RatingLevel
+	getRatingLevel : function(integer) : RatingLevel
+	getRatingDeliveries : function(Engine.Entity) : RatingDeliveries
+	calculateGrowthLevelMultiplier : function(Engine.Entity, TownState) : number
+	findTownState : function(TownsState, Engine.Entity) : integer, TownState
+	logAuthorityRatings : function(Engine.Entity, TownState) : number
+	getSeveredMainConnections : function(Engine.Entity) : {Engine.Entity}
+	getProposalStats : function(Proposal, ProposalData, boolean) : ProposalStats
+	isMarketingActive : function(integer, TownAuthorityEventFactors) : boolean
+	applyEventDecay : function(TownAuthorityEventFactors, integer, integer, number) : TownAuthorityEventFactors
+	applyEventStats : function(TownAuthorityEventFactors, table) : TownAuthorityEventFactors
+	applyMarketingCampaign : function(TownAuthorityEventFactors, table) : TownAuthorityEventFactors
+	changeTownAuthorityPenalty : function(TownAuthorityEventFactors, TownAuthorityEventFactors.EventType, number, ? number) : number
+	recoverReputation : function(TownAuthorityEventFactors, number, {TownAuthorityEventFactors.EventType : number})
 end
 
 global record TownCargoUtil

@@ -41,7 +41,8 @@ global record Engine
 		end
 
 		record GameTime
-			gameTime : number
+			gameTime : integer
+			updateCount : integer
 		end
 
 		record GameScript<T>
@@ -240,7 +241,16 @@ global record ApiUtilCargo
 	getCargoQualityDataAtStation : function(Engine.Entity, integer) : ApiUtilCargoData
 end
 
+global record ProposalData
+	data : table
+end
+
+global record Proposal
+	data : table
+end
+
 global record ApiEngineUtil
+	getPlayer : function() : Engine.Entity
 	vehicle : ApiUtilVehicle
 	station : ApiUtilStation
 	line : ApiUtilLine

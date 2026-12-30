@@ -322,3 +322,17 @@ global record TownTransportReader
 	sample : function(s : TownControlState, now : number, controlled : {Engine.Entity}, allTowns : {Engine.Entity})
 	roadRatio : function(edge : Engine.Entity) : number | nil, number | nil
 end
+
+global record TownReputationHook
+  record ScriptRef
+    fileName : string
+  end
+
+  -- What town.gs.lua and the other game script resources return from data().
+  record GameScriptDesc
+    updateScript : ScriptRef
+    handleEventScript : ScriptRef
+  end
+
+  runFn : function(captureParams : any)
+end
