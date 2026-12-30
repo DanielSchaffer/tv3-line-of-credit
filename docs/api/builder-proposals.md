@@ -52,3 +52,12 @@ No script in base sources implements fund checks; insufficient cash is **engine-
 ## Permits
 
 `proposalCreate` uses `getCompanyProgressionState` and `guiState.reservedCountPerType`; `proposalPrepareForApply` reserves counts; `proposalApply` clears them (`company.script.tl:559–585`).
+
+## Swapping a construction's file by script
+
+`api.engine.util.proposal` has two calls that return a `Proposal` for `makeWorldBuildProposalCmd(proposal, nil, ignoreErrors, playerInitiated)`. Failures below are from the `TSEED` run of 2026-12-30 (**game**); the corrected calls have not run yet (**LIVE**).
+
+- **`refreshConstruction(entity, file)` drops the last extension of `file`.** Given `….con`, the game logged `Refreshing construction: 21512 for file …/c_com_l1_3x4_01`, found no such resource (`Assertion '(iindex)>(-1)' failed`) and made no proposal (**game**). The shipped missions that use it pass `….con.lua` (missions 04, 06 and 08, `substitute_constructions` with `useRefreshFn`; **files**).
+- **`createProposalReplaceConstruction(entity, params, file)` takes the `….con` name**: `landmark_requirements.tl` passes the name it has just looked up with `constructionRep.find` (**files**).
+- **Cargo types in a construction's `params` are names, not ids.** For a town building `params.cargoTypes` is `{ { name, factor }, … }` and goes straight into the stock list (`townbuildingutil.lua`, **files**). `TOWN.cargoNeeds` holds ids, so convert with `api.res.cargoTypeRep.getName(id)`. With ids the call fails: `Value is not a string, but a number`, then `Error in createProposalReplaceConstruction` (**game**).
+- **When either call fails it does not throw.** The type file says the replace call returns nil then. The error comes from the next call, `makeWorldBuildProposalCmd`: `Error decoding argument #2: The lua object can't be cast to desired type` (**game**). That is the missing proposal, not the nil context, which shipped scripts pass everywhere (**inferred**). The real cause is in the log lines just above it.

@@ -453,11 +453,12 @@ local function chooseHome(s : SeedState, seed : SeedState.Seed, strict : boolean
 end
 
 local function makeProposal(s : SeedState, seed : SeedState.Seed) : Proposal
-  if not seed.replace then return api.engine.util.proposal.refreshConstruction(seed.con, seed.file) end
+  -- refreshConstruction drops the last extension of the name, so it needs ".con.lua" (docs/api/builder-proposals.md).
+  if not seed.replace then return api.engine.util.proposal.refreshConstruction(seed.con, seed.file .. ".lua") end
   -- The building's own params, with the cargo needs of the new type (refreshConstruction cannot change them).
   local params = constructionOf(seed.con).params as {string : any}
   local needs : {{any}} = {}
-  for _, need in ipairs(townOf(s.town).cargoNeeds[seed.landUse + 1]) do needs[#needs + 1] = { need[1], need[2] } end
+  for _, need in ipairs(townOf(s.town).cargoNeeds[seed.landUse + 1]) do needs[#needs + 1] = { api.res.cargoTypeRep.getName(need[1]), need[2] } end   -- names, not ids
   params.cargoTypes = needs
   return api.engine.util.proposal.createProposalReplaceConstruction(seed.con, params as table, seed.file)
 end
