@@ -12,7 +12,7 @@ Who decides the type of a new building: the place, not the shortage (**game**, o
 - With no building within 150 m of the spot, the new building still landed 130 to 258 m away, among existing buildings, and never started a new district.
 - Buildings landed 90 to 164 m from the requested point in those runs, and upgrades 11 to 39 m. Some later requests, made with a town building nearby, landed closer or farther: 8 to 172 m (**game**).
 - A player-placed depot or market (a test mod's industry constructions) does not count as the nearest building: 12 of 12 requests at one built homes, the type of the nearest town building, not anything of the depot's or market's (**game**).
-- A building swapped to another type by script does count: requests next to a swapped shop built shops (4 of 4) and next to a swapped industry building built industry (4 of 4). After saving and loading, one more request at each gave the same type (1 of 1 each), but the nearest building to the industry request was then another industry building, 9 m away (**game**; [below](#placing-a-building-by-script)).
+- A building swapped to another type by script does count: requests next to a swapped shop built shops (4 of 4) and next to a swapped industry building built industry (4 of 4). After saving and loading, one more request at each gave the same type (1 of 1 each), but the nearest building to each request was then another building of the same type (11 m away for the shop, 9 m for industry), so these two requests do not show that the swapped buildings themselves are still copied after loading (**game**; [below](#placing-a-building-by-script)).
 - Limits: one town, up to 250 m from the nearest building, scripted requests, targets forced by script. Whether the engine's own growth picks types the same way is **inferred**, not seen. In the untouched 21-town run, 33 of 55 new buildings were not typed, so that run does not show it either.
 - The base game keeps a district centre per type (`getTownDistrictCenter`), which fits clustering by type (**inferred**). Players report same-type neighbours in TF2 (unconfirmed).
 
@@ -74,7 +74,7 @@ No command creates a town building with a town and parcels (**files**), but the 
 After `refreshConstruction` turned one home into a shop and another into an industry building (**game**):
 
 - Both kept a town and parcels, were in the town's building list with the new capacity type, and had no owner.
-- Both were the same after saving and loading.
+- Both were still standing, with their new type, after 30 days of the town developing by itself followed by saving and loading, and were the same after loading as before saving.
 - Their cargo list was empty (`paramCargo=[]`) and they had no stocks, so they probably ask for no cargo (**inferred**). Whether passing cargo in the params, or a later upgrade, changes that is not known.
 
 The construction file sets a town building's type; its capacity and cargo needs come from the construction's params (`capacity`, `cargoTypes`; `townbuildingutil.lua`, **files**). The construction reports a cost of 1000 and a bulldoze cost of 100 (same file, **files**). Not known: what a swap costs the player, and whether the town rebuilds the lost home elsewhere.
