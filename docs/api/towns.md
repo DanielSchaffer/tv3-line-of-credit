@@ -62,6 +62,8 @@ All **files** (the `town.gs` script `towns.script.tl`, `town_growth_metadata.tl`
 
 - The town script state is `TownsState { townStates, townEntity2index, version }`. Each `TownState` has `authorityScore` (0 to 1, the lowest of six ratings), `deliveryRating` (a `RatingLevel`), `constructionBoni`, `eventFactors` (reputation penalties per reason) and `cachedRatings`.
 - `RatingLevel` has six steps in 1/6 intervals: `VeryPoor`, `Poor`, `Mediocre`, `Good`, `VeryGood`, `Excellent`. The in-game growth names are Stagnant to Growing Lightning Fast.
+- Each town gets its regular visit (recovery, ratings, authority score) once per 120 updates, 24 s of game time at 200 ms steps, in 30 slots 4 updates apart. **files**
+- `state_native`, which `town_util.externalGetTownsStateNative()` returns for the towns script, declares `find`, `findPath`, `insert` and `remove` (`api/tealdef/api/type.d.tl`). A score written with it from another mod's script was still there about 8 seconds of game time later, and the towns script carried on from it. **game** (2026-12-30) Nothing says this is supported; whether it is safe over time is unknown.
 - A construction can give its closest town a bonus through `metadata.town_growth = { xpIncrease, trafficRatingIncrease, reputationRecoveryBoost }`. The town script sums them over the constructions that carry the metadata and refreshes the sums every 20 updates (`towns.script.tl`, `UpdateIntervalCheckConstructionBoni`).
 - The base `TownUtil.getTownCapacityUsages` wraps the `getTownCapacityUsage` call (table above) per land use as `residential`, `commercial`, `industrial`.
 
