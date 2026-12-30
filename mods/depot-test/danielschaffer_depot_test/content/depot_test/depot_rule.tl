@@ -37,8 +37,20 @@ end
 -- Counts one delivered item if it is an input. Returns whether it counted.
 function M.count(depot : DepotRule.Depot, cargo : string) : boolean
   if not M.WEIGHT[cargo] then return false end
-  depot.current[cargo] = (depot.current[cargo] or 0) + 1
+  M.add(depot, cargo)
   return true
+end
+
+-- Counts one delivered item whatever it is (a market counts the product with the same steps and window).
+function M.add(depot : DepotRule.Depot, cargo : string)
+  depot.current[cargo] = (depot.current[cargo] or 0) + 1
+end
+
+-- Items delivered in the finished steps of the window, all cargoes together.
+function M.delivered(depot : DepotRule.Depot) : integer
+  local n = 0
+  for _, count in pairs(M.totals(depot)) do n = n + count end
+  return n
 end
 
 function M.totals(depot : DepotRule.Depot) : {string : integer}

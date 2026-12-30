@@ -183,3 +183,13 @@ end)
 test("depot_rule: an idle depot keeps the productivity of the longest wait", function()
   near(rule.waitDays(rule.productivity({}, 1, 800), 800), rule.MAX_WAIT_DAYS, "wait")
 end)
+
+test("depot_rule: a market counts whatever is delivered, over the same window", function()
+  local market = rule.newDepot()
+  for _ = 1, 3 do rule.add(market, "danielschaffer_depot_test::/depot_test/supply.cargo") end
+  eq(rule.delivered(market), 0, "the step is not finished")
+  rule.closeStep(market)
+  eq(rule.delivered(market), 3)
+  for _ = 1, rule.WINDOW_STEPS do rule.closeStep(market) end
+  eq(rule.delivered(market), 0, "it has left the window")
+end)

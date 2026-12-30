@@ -67,4 +67,4 @@ See the upgrades section above: 88 engine removals in a year with development on
 
 ## Placing a building by script
 
-No command creates a town building with a town and parcels; `createProposalReplaceConstruction` could swap a file on an existing building. Neither was tested in game (**files**). Details: [`../api/towns.md`](../api/towns.md).
+No command creates a town building with a town and parcels; an existing one can be turned into another file's with `refreshConstruction` ([Swapping a building's file](../api/builder-proposals.md#swapping-a-buildings-file)); `createProposalReplaceConstruction` also takes a file (**files**). Details: [`../api/towns.md`](../api/towns.md).

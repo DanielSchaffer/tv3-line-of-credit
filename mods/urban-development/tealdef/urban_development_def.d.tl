@@ -75,6 +75,11 @@ global record TownControlConfig
 	NOISE_CAP : number
 	FREIGHT_RANGE_METRES : number
 	SUPPLY_REFRESH_DAYS : number
+	DISTRICT_RADIUS : number
+	DISTRICT_BONUS_MIN : number
+	DISTRICT_BONUS_MAX : number
+	DISTRICT_BUSY_ITEMS : number
+	DISTRICT_LOG_DAYS : number
 	ROAD_BONUS : number
 	ROAD_SENSITIVITY_CAP : number
 	FREE_FLOW_RATIO : number
@@ -195,7 +200,65 @@ global record TownStopRecord
 	sampledMs : number      -- game time of the last reading folded into share; nil before the first
 end
 
+-- A depot or market, as the depot-test mod publishes it in its script state (`districts`).
+global record TownDistrict
+	entity : integer        -- the INDUSTRY entity
+	kind : string           -- "depot" or "market"
+	x : number
+	y : number
+	delivered : integer     -- items delivered in the window: inputs to the industry around a depot, the product to a market
+end
+
+-- PURE: the seed decision and the odds near depots and markets (districts.tl).
+global record TownDistricts
+	record Params
+		radius : number
+		bonusMin : number
+		bonusMax : number
+		busy : number
+	end
+	record Home
+		con : integer
+		x : number
+		y : number
+		level : integer
+	end
+	PREFIX : string
+	TYPE_OF : {string : integer}
+	within : function(d : TownDistrict, x : number, y : number, radius : number) : boolean
+	bonus : function(delivered : number, p : Params) : number
+	factor : function(list : {TownDistrict}, landUse : integer, x : number, y : number, p : Params) : number, TownDistrict
+	seedDecision : function(sameType : integer, shortfall : number, homes : integer) : boolean, string
+	homeOrder : function(d : TownDistrict, homes : {Home}) : {Home}
+end
+
+-- One home turned into a shop or industry building (saved in the growth script state, keyed by the depot or market).
+global record TownDistrictSeed
+	phase : string          -- sent (swap sent), needs (cargo needs sent), placed, failed
+	kind : string
+	district : integer
+	town : integer
+	landUse : integer       -- 2 shops, 3 industry
+	con : integer           -- the construction; its id may change with the swap
+	x : number
+	y : number
+	file : string           -- what the home becomes
+	sentMs : number
+	needsMs : number
+	balance : number        -- the player's, at the last look before the swap was seen; nil when money is infinite
+	witness : integer       -- construction of the town's own nearest building of the type at the time of the swap
+	compared : boolean      -- logged beside a building the town built near it
+	nextLogMs : number
+end
+
+global record TownDistrictState
+	seen : {string : boolean}           -- depots and markets already logged
+	notes : {string : string}           -- last logged reason for no seed, per depot or market and town
+	seeds : {string : TownDistrictSeed}
+end
+
 global record TownControlState
+	districts : TownDistrictState
 	version : integer
 	towns : {Engine.Entity : TownControlEntry}
 	stops : {integer : TownStopRecord}
@@ -312,4 +375,22 @@ end
 global record TownTransportReader
 	sample : function(s : TownControlState, now : number, controlled : {Engine.Entity}, allTowns : {Engine.Entity})
 	roadRatio : function(edge : Engine.Entity) : number | nil, number | nil
+end
+
+-- ENGINE: reads depots and markets, sends the swaps and logs what they did (district_seeds.tl).
+global record TownDistrictSeeds
+	record Visit
+		s : TownControlState
+		now : number
+		town : Engine.Entity
+		list : {TownDistrict}
+		buildings : {Engine.Entity}        -- the town's
+		allBuildings : {Engine.Entity : {Engine.Entity}}
+		shortfall : {number}
+		siteOf : function(Engine.Entity) : TownBuildingSite
+	end
+	read : function() : {TownDistrict}
+	notePlaced : function(s : TownControlState, list : {TownDistrict}, buildings : {Engine.Entity : {Engine.Entity}}, siteOf : function(Engine.Entity) : TownBuildingSite)
+	visit : function(v : Visit) : boolean
+	follow : function(s : TownControlState, now : number, restoreTargets : function(integer)) : boolean
 end

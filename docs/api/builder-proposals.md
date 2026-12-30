@@ -52,3 +52,18 @@ No script in base sources implements fund checks; insufficient cash is **engine-
 ## Permits
 
 `proposalCreate` uses `getCompanyProgressionState` and `guiState.reservedCountPerType`; `proposalPrepareForApply` reserves counts; `proposalApply` clears them (`company.script.tl:559–585`).
+
+## Swapping a building's file
+
+A script can turn a standing town building into another town building file, on the same plot:
+
+```text
+proposal = api.engine.util.proposal.refreshConstruction(construction, file .. ".lua")   -- file ends in ".con"
+api.cmd.sendCommand(api.cmd.makeWorldBuildProposalCmd(proposal, nil, true, false))
+```
+
+- The call drops the last extension of the name it is given, hence `.con.lua` (**game**).
+- A home became a shop and an industry building this way, with a file of the same plot size and era; the town counted it as its new type and later buildings beside it took that type (**game**).
+- The swapped building had an empty `params.cargoTypes` and no stocks, also after a reload (**game**). `refreshConstruction` has no argument for params (**files**).
+- A town building's stocks are made from `params.cargoTypes`, one input stock per entry (`townbuildingutil.lua`), and `makeTownUpdateCargoNeedsCmd(town, needs, true)` "updates all buildings immediately" (`cmd.d.tl`) (**files**). Whether sending a town the needs it already has gives a swapped building its stocks, and what it does to the stocks of the other buildings, is **not tested in game**.
+- `proposal.makeProposalData(proposal).errorState` tells why a swap was refused (**files**).

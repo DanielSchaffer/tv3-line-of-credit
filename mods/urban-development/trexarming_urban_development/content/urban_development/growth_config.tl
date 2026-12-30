@@ -110,6 +110,16 @@ local M : TownControlConfig = {
   FREIGHT_RANGE_METRES = 200,
   SUPPLY_REFRESH_DAYS = 7,
 
+  -- Depots and markets (districts.tl). A site for industry within DISTRICT_RADIUS of a depot, or for shops within it of a market, has
+  -- its odds multiplied by DISTRICT_BONUS_MIN without deliveries, evenly up to DISTRICT_BONUS_MAX at DISTRICT_BUSY_ITEMS items
+  -- delivered in the depot-test mod's window (60 days; a depot with one busy truck line saw about 40).
+  DISTRICT_RADIUS = 300,
+  DISTRICT_BONUS_MIN = 2,
+  DISTRICT_BONUS_MAX = 5,
+  DISTRICT_BUSY_ITEMS = 40,
+  -- Game days between the log lines that compare a seed with the town's own buildings.
+  DISTRICT_LOG_DAYS = 30,
+
   -- Arguments of makeTownDevelopAtCmd(position, developStreets, upgradeBuildings). Streets stay off.
   DEVELOP_STREETS = false,
   UPGRADE_BUILDINGS = true,

@@ -12,6 +12,8 @@ local roads = ug_require "trexarming_urban_development::/urban_development/roads
 local score = ug_require "trexarming_urban_development::/urban_development/site_score.tl" as TownSiteScore
 local needs = ug_require "trexarming_urban_development::/urban_development/site_needs.tl" as TownSiteNeeds
 local steering = ug_require "trexarming_urban_development::/urban_development/type_steering.tl" as TownTypeSteering
+local districts = ug_require "trexarming_urban_development::/urban_development/districts.tl" as TownDistricts
+local districtSeeds = ug_require "trexarming_urban_development::/urban_development/district_seeds.tl" as TownDistrictSeeds
 local reader = ug_require "trexarming_urban_development::/urban_development/transport_reader.tl" as TownTransportReader
 local gstate = ug_require "trexarming_urban_development::/urban_development/growth_state.tl" as TownControlStateLogic
 local glog = ug_require "trexarming_urban_development::/urban_development/growth_log.tl" as TownControlLog
@@ -32,8 +34,9 @@ local sessionStarted = false
 local tierByCargo : {integer : integer} = {}
 local reported : {string : boolean} = {}
 local ticks = 0
-local buildingSites : {integer : TownBuildingSite} = {}   -- position and type per building, read once (neither changes)
+local buildingSites : {integer : TownBuildingSite} = {}   -- position and type per building, read once (only a seed's type changes; runStep drops those)
 local supplyRead : {integer : SupplyRead} = {}   -- per town: what was read about its industry, refreshed once a game week
+local seedWaits = false   -- a swap this copy knows of has not been read back yet: it is looked at on every update
 local usageFromMs : number = nil   -- no stop readings before this game time (a minute after the first step of this copy)
 
 local record SupplyRead
@@ -199,6 +202,7 @@ local record StepContext
   buildings : {Engine.Entity : {Engine.Entity}}
   node2edges : {Engine.Entity : {Engine.Entity}}
   world : {number}
+  districts : {TownDistrict}
 end
 
 local function streetEdgesNear(x : number, y : number, radius : number, into : {integer}, seen : {integer : boolean})
@@ -299,11 +303,42 @@ local function noiseAt(at : Vec2f) : number
   return api.engine.system.emissionGridSystem.getInterpolatedEmission(at, true, api.type.EmissionGrid.Type.Noise)
 end
 
+-- What one pick was drawn from: the candidate segments and their odds.
+local record SiteDraw
+  pool : {integer}
+  odds : function(integer) : number
+end
+
+-- Logs a pick of a site for shops or industry when any segment of the town, whatever it would become, is in the catchment of a
+-- market or a depot.
+local function logChoice(ctx : StepContext, e : Engine.Entity, pick : TownPick, draw : SiteDraw, points : {Vec2f}, p : TownDistricts.Params)
+  local reached = false
+  for _, at in ipairs(points) do
+    local _, from = districts.factor(ctx.districts, pick.type, at.x, at.y, p)
+    if from ~= nil then reached = true; break end
+  end
+  if not reached then return end
+  local total, inside : number, number = 0, 0
+  local count = 0
+  for _, i in ipairs(draw.pool) do
+    local odds = draw.odds(i)
+    total = total + odds
+    local _, from = districts.factor(ctx.districts, pick.type, points[i].x, points[i].y, p)
+    if from ~= nil then inside = inside + odds; count = count + 1 end
+  end
+  local at = points[pick.site]
+  local factor, from = districts.factor(ctx.districts, pick.type, at.x, at.y, p)
+  say(string.format("%s CHOICE %s %s at (%.0f,%.0f): %s; %d of %d sites are in a catchment, with %.0f%% of the odds", districts.PREFIX,
+    api.engine.util.getEntityName(e), pick.type == 2 and "shops" or "industry", at.x, at.y,
+    from and string.format("IN the catchment of %s %d (%d delivered, odds x%.1f)", from.kind, from.entity, from.delivered, factor) or "OUTSIDE",
+    count, #draw.pool, 100 * inside / total))
+end
+
 -- Which of the candidate segments to build on: `wanted` of them. For each call a type is drawn by how far it is below its
 -- target (type_steering.tl) and then a sub-type of it by share (growth_config.tl, SUB_TYPES); only segments whose nearest building
 -- of the town is of that type are drawn from, by the odds the sub-type gives them (site_needs.tl): closeness to the town centre, a
--- stop with room, free-flowing roads (scaled by the town's Traffic Sensitivity) and what the sub-type wants besides. Every segment keeps some
--- chance. What a want needs is read for the candidates only when a sub-type with that want is drawn, and once per request.
+-- stop with room, free-flowing roads (scaled by the town's Traffic Sensitivity) and what the sub-type wants besides, times the bonus of
+-- a depot (industry) or market (shops) in reach (districts.tl). Every segment keeps some chance. What a want needs is read for the candidates only when a sub-type with that want is drawn, and once per request.
 -- Returns the picks (index into `candidates`, type, whether it was aimed at a type).
 local function chooseSites(ctx : StepContext, s : TownControlState, e : Engine.Entity, candidates : {integer}, wanted : integer, buildings : {Engine.Entity}, shortfall : {number}) : {TownPick}
   local centre = entity_util.getPosition(e)
@@ -384,6 +419,10 @@ local function chooseSites(ctx : StepContext, s : TownControlState, e : Engine.E
     return supplyValue[i]
   end
 
+  local near300 : TownDistricts.Params = {
+    radius = config.DISTRICT_RADIUS, bonusMin = config.DISTRICT_BONUS_MIN, bonusMax = config.DISTRICT_BONUS_MAX, busy = config.DISTRICT_BUSY_ITEMS,
+  }
+  local draws : {SiteDraw} = {}   -- one per pick, in order: steering.choose asks for the weights once per pick
   local function weigh(kind : integer, pool : {integer}) : function(integer) : number
     local sub = config.FALLBACK_SUB_TYPE
     if kind > 0 then sub = needs.drawSubType(config.SUB_TYPES, kind, #sites, config.TOWN_SMALL_BUILDINGS, config.TOWN_LARGE_BUILDINGS, math.random) end
@@ -409,9 +448,15 @@ local function chooseSites(ctx : StepContext, s : TownControlState, e : Engine.E
       if wants.supply then v.supply = supplied(i) end
       values[i] = v
     end
-    return function(i : integer) : number return needs.odds(sub, values[i], params) end
+    local function odds(i : integer) : number
+      return needs.odds(sub, values[i], params) * (districts.factor(ctx.districts, kind, points[i].x, points[i].y, near300))
+    end
+    draws[#draws + 1] = { pool = pool, odds = odds }
+    return odds
   end
-  return steering.choose(steering.nearestTypes(points, sites), shortfall, wanted, math.random, weigh)
+  local picks = steering.choose(steering.nearestTypes(points, sites), shortfall, wanted, math.random, weigh)
+  for n, pick in ipairs(picks) do logChoice(ctx, e, pick, draws[n], points, near300) end
+  return picks
 end
 
 -- ---- experience ------------------------------------------------------------------------------------------------
@@ -498,11 +543,21 @@ local function visit(s : TownControlState, ctx : StepContext, e : Engine.Entity,
     config.SPEED_MULTIPLIER, config.MAX_CALLS_PER_VISIT)
   -- The game's own target (and the town label) follow the mod's target, not what was built last.
   restoreInitial(e, entry.landUse, town.sizeFactors as {number})
+
+  -- A seed counts towards what the town has, and swaps a home, so it needs no room under the total target. Nothing is
+  -- built at the same visit: a call could change the home that is being swapped.
+  local shortfall = steering.shortfalls(entry.landUse, built as {number})
+  if districtSeeds.visit({ s = s, now = ctx.now, town = e, list = ctx.districts, buildings = buildingList, allBuildings = ctx.buildings,
+      shortfall = shortfall, siteOf = siteOfBuilding }) then
+    seedWaits = true
+    restoreInitial(e, entry.landUse, town.sizeFactors as {number})
+    return
+  end
   if wanted <= 0 then return end
 
   local candidates = candidateEdges(ctx, e, entry)
   local made = 0
-  local picks = chooseSites(ctx, s, e, candidates, wanted, buildingList, steering.shortfalls(entry.landUse, built as {number}))
+  local picks = chooseSites(ctx, s, e, candidates, wanted, buildingList, shortfall)
   for _, pick in ipairs(picks) do
     local at = edgeMidpoint(candidates[pick.site])
     if at ~= nil then
@@ -541,6 +596,16 @@ local function summary(ctx : StepContext, e : Engine.Entity, entry : TownControl
     steered = entry.steered, unsteered = entry.unsteered, speed = config.SPEED_MULTIPLIER,
   }))
   entry.lastLogMs = ctx.now
+end
+
+-- Reads back the swaps that were sent.
+local function followSeeds(s : TownControlState, now : number)
+  seedWaits = districtSeeds.follow(s, now, function(town : integer)
+    local entry = s.towns[town as Engine.Entity]
+    if entry ~= nil and entry.landUse ~= nil then
+      restoreInitial(town as Engine.Entity, entry.landUse, townOf(town as Engine.Entity).sizeFactors as {number})
+    end
+  end)
 end
 
 -- ---- one step --------------------------------------------------------------------------------------------------
@@ -641,6 +706,13 @@ local function runStep(state : GameScriptState<TownControlState>, now : number)
   end
   ticks = 0
 
+  followSeeds(s, now)
+  for _, seed in pairs(s.districts.seeds) do
+    local c = api.engine.entityExists(seed.con as Engine.Entity)
+      and api.engine.getComponent(seed.con as Engine.Entity, api.type.ComponentType.CONSTRUCTION) as Engine.Component.Construction or nil
+    if c ~= nil and c.townBuildings[1] ~= nil then buildingSites[c.townBuildings[1] as integer] = nil end
+  end
+
   -- The towns due for a visit.
   local visits : {TownPace.Visit} = {}
   for e, entry in pairs(s.towns) do
@@ -649,7 +721,7 @@ local function runStep(state : GameScriptState<TownControlState>, now : number)
   local due = pace.pickDue(visits, now, config.VISIT_DAYS * dayMs(), config.MAX_TOWNS_PER_STEP)
 
   local ctx : StepContext = {
-    now = now, towns = towns, buildings = {}, node2edges = {}, world = {0, 0, 0},
+    now = now, towns = towns, buildings = {}, node2edges = {}, world = {0, 0, 0}, districts = {},
   }
   if #due > 0 then
     -- Whole-world maps, fetched only when a town is visited.
@@ -660,6 +732,8 @@ local function runStep(state : GameScriptState<TownControlState>, now : number)
       for i = 1, 3 do ctx.world[i] = ctx.world[i] + lu[i] end
     end
     gstate.saveOnError(s, function(saved : TownControlState) state:set(saved) end, function()
+      ctx.districts = districtSeeds.read()
+      districtSeeds.notePlaced(s, ctx.districts, ctx.buildings, siteOfBuilding)
       for _, id in ipairs(due) do
         local e = id as Engine.Entity
         visit(s, ctx, e, s.towns[e])
@@ -706,7 +780,14 @@ local ret : GameScript<TownControlState> = {
     ticks = ticks + 1
     local ok, err = pcall(function() : string
       local now = gameTimeMs()
-      if now < nextStepMs then return "" end
+      if now < nextStepMs then
+        if seedWaits then
+          local s = state:get()
+          followSeeds(s, now)
+          state:set(s)
+        end
+        return ""
+      end
       nextStepMs = now + config.STEP_DAYS * dayMs()
       runStep(state, now)
       return ""

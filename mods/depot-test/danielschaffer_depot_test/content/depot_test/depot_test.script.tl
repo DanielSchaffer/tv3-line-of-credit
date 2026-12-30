@@ -28,6 +28,9 @@ local record DepotTestState
   ticketLines : integer
   depotPositions : {DepotRule.Site}
   depots : {string : DepotRule.Depot}   -- delivery counts per depot entity
+  marketPositions : {DepotRule.Site}
+  markets : {string : DepotRule.Depot}  -- product delivered per market entity, counted like a depot's inputs
+  districts : {DepotRule.District}      -- read by Urban Development (district_seeds.tl): every depot and market, once a step
   nextDepotMs : number
   owned : {string : string}
   feeds : {string : DepotTestState.Feed}  -- trigger changes sent, to read their result on the next step
@@ -132,18 +135,20 @@ local function readSites(cargoId : integer, now : number)
   end, api.type.ComponentType.INDUSTRY)
 end
 
--- The depot positions deliveries are matched against. Cheap, so it runs every game day.
+-- The depot positions deliveries are matched against, and the markets. Cheap, so it runs every game day.
 local function refreshDepots(s : DepotTestState, cargoId : integer, now : number)
-  local positions : {DepotRule.Site} = {}
+  local positions : {string : {DepotRule.Site}} = { depot = {}, market = {} }
   api.engine.forEachEntityWithComponent(function(e : Engine.Entity)
     local stockList = api.engine.getComponent(e, api.type.ComponentType.STOCK_LIST) as Engine.Component.StockList
     local industry = api.engine.getComponent(e, api.type.ComponentType.INDUSTRY) as Engine.Component.Industry
-    if stockList and kindOf(stockList, cargoId) == "depot" then
+    local kind = stockList and kindOf(stockList, cargoId)
+    if kind then
       local p = position(industry.construction)
-      positions[#positions + 1] = { entity = e, x = p[1], y = p[2] }
+      table.insert(positions[kind], { entity = e, x = p[1], y = p[2] })
     end
   end, api.type.ComponentType.INDUSTRY)
-  s.depotPositions = positions
+  s.depotPositions = positions.depot
+  s.marketPositions = positions.market
   s.nextDepotMs = now + DEPOT_DAYS * dayMs()
 end
 
@@ -204,7 +209,23 @@ local function stepDepots(s : DepotTestState, cargoId : integer, triggerId : int
   end, api.type.ComponentType.INDUSTRY)
 end
 
--- The level the base town script keeps for a town (same lookup as town-rci's town_growth.script.tl).
+-- Every step: close the markets' counts and publish the depots and markets with what was delivered. Runs after stepDepots, which
+-- closes the depots' counts.
+local function publish(s : DepotTestState)
+  local list : {DepotRule.District} = {}
+  local function add(kind : string, sites : {DepotRule.Site}, counts : {string : DepotRule.Depot})
+    for _, site in ipairs(sites) do
+      local counted = counts[tostring(site.entity)]
+      list[#list + 1] = { entity = site.entity, kind = kind, x = site.x, y = site.y, delivered = counted and rule.delivered(counted) or 0 }
+    end
+  end
+  for _, market in pairs(s.markets) do rule.closeStep(market) end
+  add("depot", s.depotPositions, s.depots)
+  add("market", s.marketPositions, s.markets)
+  s.districts = list
+end
+
+-- The level the base town script keeps for a town (same lookup as urban-development's town_growth.script.tl).
 local VANILLA_GAME_SCRIPT <const> = "::/game_mechanics/towns/town_cargo.gs"
 
 local function townLevel(e : Engine.Entity) : string
@@ -279,6 +300,8 @@ local function runStep(state : GameScriptState<DepotTestState>)
     say("START mod " .. MOD_ID)
   end
   s.feeds = s.feeds or {}
+  s.markets = s.markets or {}
+  if s.marketPositions == nil then s.marketPositions = {}; s.nextDepotMs = 0 end   -- a save from before markets were counted
   if s.depots == nil then   -- state from the build before the rule: positions in the old shape, no counts
     s.depots = {}
     s.depotPositions = {}
@@ -307,6 +330,7 @@ local function runStep(state : GameScriptState<DepotTestState>)
     readSites(cargoId, now)
   end
   stepDepots(s, cargoId, api.res.cargoTypeRep.find(TRIGGER_NAME), now, logIt)
+  publish(s)
   state:set(s)
 end
 
@@ -345,6 +369,9 @@ local function logTicket(s : DepotTestState, p : CalcTicketPriceCargoEvent, carg
   end
   local industry = api.engine.getComponent(p.stockListEntity, api.type.ComponentType.INDUSTRY) as Engine.Component.Industry
   if industry and isTest then
+    local key = tostring(p.stockListEntity)
+    s.markets[key] = s.markets[key] or rule.newDepot()
+    rule.add(s.markets[key], cargoName(simCargo.cargoType))
     local balance = api.engine.util.finance.getPlayersBalance(api.engine.util.getPlayer())
     say(string.format("TICKET industry stock=%d cargo=%s price=%s distance=%s balance=%s",
       p.stockListEntity, cargoName(simCargo.cargoType), tostring(p.basePrice), tostring(p.distance), tostring(balance)))
@@ -366,7 +393,7 @@ local ret : GameScript<DepotTestState> = {
     if not (id == "TransportVehicleSystem" and name == "OnCalcTicketPrice") then return nil end
     local ok, err = pcall(function() : string
       local s = state:get()
-      if s == nil or s.depots == nil then return "" end
+      if s == nil or s.depots == nil or s.markets == nil then return "" end
       local cargoId = api.res.cargoTypeRep.find(CARGO_NAME)
       -- The same event can reach more than one copy; the first to see it logs it.
       local key = tostring(gameTimeMs()) .. ":" .. tostring((param as {CalcTicketPriceCargoEvent})[1].simEntity)

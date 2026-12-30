@@ -23,7 +23,7 @@ local function setup(opts)
   _G.api = {
     type = { ComponentType = { TOWN = TOWN, GAME_TIME = TIME, GAME_SCRIPT = SCRIPTC } },
     util = { getDefaultDayDuration = function() return 1000 end },
-    res = {},
+    res = { constructionRep = { find = function() return -1 end } },   -- the depot-test mod is not there
     engine = {
       config = { getModParams = function() return { trexarming_urban_development = { [KEY] = world.optionOn and 1 or 0 } } end },
       util = {

@@ -16,6 +16,15 @@ global record DepotRule
 		y : number
 	end
 
+	-- A depot or market as published in the script state for Urban Development, which declares the same shape as TownDistrict.
+	record District
+		entity : integer
+		kind : string            -- "depot" or "market"
+		x : number
+		y : number
+		delivered : integer      -- items in the window
+	end
+
 	-- One input's change at a step: `starts` true when it began, false when it stopped.
 	record Change
 		cargo : string
@@ -35,6 +44,8 @@ global record DepotRule
 
 	newDepot : function() : Depot
 	count : function(depot : Depot, cargo : string) : boolean
+	add : function(depot : Depot, cargo : string)
+	delivered : function(depot : Depot) : integer
 	closeStep : function(depot : Depot) : {string : integer}, {Change}
 	totals : function(depot : Depot) : {string : integer}
 	output : function(totals : {string : integer}) : number, integer
