@@ -229,7 +229,8 @@ local function siteOfBuilding(b : Engine.Entity) : TownBuildingSite
 end
 
 -- The segments a town may be asked to build along: those near its own buildings (a sample, taken in turn) and its
--- centre, then the connected segments from those, so a new empty road is found. Locked roads are not targets.
+-- centre, then the connected segments from those, so a new empty road is found. Locked roads, tunnels and bridges are not
+-- targets: a tunnel under a building (a tram's, say) is found like the street beside it.
 local function candidateEdges(ctx : StepContext, e : Engine.Entity, entry : TownControlEntry) : {integer}
   local seeds : {integer} = {}
   local seen : {integer : boolean} = {}
@@ -257,7 +258,7 @@ local function candidateEdges(ctx : StepContext, e : Engine.Entity, entry : Town
   end
   local function usable(id : integer) : boolean
     local base = api.engine.getComponent(id as Engine.Entity, api.type.ComponentType.BASE_EDGE) as Engine.Component.BaseEdge
-    return base ~= nil and not base.roadDevelopmentLocked
+    return base ~= nil and base.type == api.type["enum"].BaseEdgeType.NORMAL and not base.roadDevelopmentLocked
   end
   return roads.collect(seeds, neighbours, usable, config.MAX_HOPS, config.MAX_CANDIDATES)
 end
