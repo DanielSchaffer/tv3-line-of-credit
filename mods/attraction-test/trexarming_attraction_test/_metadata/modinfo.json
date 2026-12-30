@@ -1,0 +1,15 @@
+{
+    "authors": [
+        {
+            "name": "Daniel Schaffer",
+            "role": "CREATOR"
+        }
+    ],
+    "description": "Throwaway test build. Adds three placeholder attractions people can visit instead of a shop, and a log of who comes. Not for real games.",
+    "name": "Attraction Test (throwaway)",
+    "summary": "Test only: three attractions and a visitor log",
+    "tags": [
+        "Script Mod"
+    ],
+    "url": ""
+}

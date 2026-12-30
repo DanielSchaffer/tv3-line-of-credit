@@ -100,9 +100,18 @@ global record Engine
 			stockDatas : {StockData}
 		end
 
+		record Construction
+			fileName : string
+		end
+
 		record PersonCapacity
+			record PathfindingPreference
+				destinationWeight : number
+				disallowedMoveModes : {integer}
+			end
 			type : integer
 			capacity : integer
+			pathfindingPreference : PathfindingPreference
 		end
 
 		record SimCargo
@@ -112,6 +121,7 @@ global record Engine
 		record SimPerson
 			targetOrAtEntity : Engine.Entity
 			lastMoveMode : integer
+			moveModes : {integer}
 			lastNonResType : integer
 			destinations : {Engine.Entity}
 		end
@@ -125,6 +135,7 @@ global record ApiTypeComponentType
 	BASE_EDGE : integer
 	BASE_EDGE_STREET : integer
 	TOWN_BUILDING : integer
+	CONSTRUCTION : integer
 	STOCK_LIST : integer
 	PERSON_CAPACITY : integer
 	SIM_CARGO : integer
@@ -137,7 +148,15 @@ global record ApiTypeComponentType
 end
 
 global record ApiTypeMoveMode
+	WALK : integer
+	DRIVE : integer
 	LINES : integer
+end
+
+global record ApiTypeLandUseType
+	RESIDENTIAL : integer
+	COMMERCIAL : integer
+	INDUSTRIAL : integer
 end
 
 global record ApiTypeDateFormat
@@ -161,6 +180,7 @@ global record ApiTypeEnum
 	TransportMode : table
 	LineProblem : table
 	MoveMode : ApiTypeMoveMode
+	LandUseType : ApiTypeLandUseType
 	DateFormat : ApiTypeDateFormat
 end
 
@@ -175,7 +195,13 @@ global record ApiType
 	["enum"] : ApiTypeEnum
 end
 
+global record ApiTownCapacityUsage
+	used : integer
+	capacity : integer
+end
+
 global record ApiTownUtil
+	getTownCapacityUsage : function(Engine.Entity) : {ApiTownCapacityUsage}
 	isLineStoppingInTown : function(Engine.Entity, Engine.Entity) : boolean
 	computeActualTownBuildingCapacityPerType : function(Engine.Entity) : {{integer}}
 	computeWeightedTargetTownBuildingCapacityPerType : function(Engine.Entity) : {{integer}}
@@ -240,6 +266,17 @@ end
 
 global record ApiTownBuildingSystem
 	getTown2BuildingMap : function() : {Engine.Entity : {Engine.Entity}}
+	getCargoSupplyAndLimit : function(Engine.Entity, integer) : {integer : {number}}
+end
+
+global record ApiSimPersonSystem
+	getCount : function() : integer
+	getSimPersonsForDestination : function(Engine.Entity) : {Engine.Entity}
+end
+
+global record ApiStreetConnectorSystem
+	getConstructionEntityForSubconstruction : function(Engine.Entity) : Engine.Entity
+	getConstructionClosestTown : function(Engine.Entity) : Engine.Entity
 end
 
 global record ApiStreetSystem
@@ -269,6 +306,8 @@ global record ApiEmissionGridSystem
 end
 
 global record ApiEngineSystem
+	simPersonSystem : ApiSimPersonSystem
+	streetConnectorSystem : ApiStreetConnectorSystem
 	emissionGridSystem : ApiEmissionGridSystem
 	lineSystem : ApiLineSystem
 	transportVehicleSystem : ApiTransportVehicleSystem
@@ -328,6 +367,7 @@ end
 
 global record ApiResCargoTypeRep
 	get : function(integer) : ApiResCargoType
+	getName : function(integer) : string
 	getPassengerCargoTypeId : function() : integer
 end
 
@@ -353,7 +393,12 @@ global record ApiResModelRep
 	get : function(integer) : table
 end
 
+global record ApiResConstructionRep
+	find : function(string) : integer
+end
+
 global record ApiRes
+	constructionRep : ApiResConstructionRep
 	modelRep : ApiResModelRep
 	genericRep : ApiResGenericRep
 	cargoTypeRep : ApiResCargoTypeRep

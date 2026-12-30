@@ -1,0 +1,12 @@
+{
+    "archives": null,
+    "files": [
+        "attraction_test/attraction_config.lua",
+        "attraction_test/attraction_test.gs.lua",
+        "attraction_test/attraction_test.script.tl",
+        "attraction_test/attraction_w1.con.lua",
+        "attraction_test/attraction_w2.con.lua",
+        "attraction_test/attraction_w2_lines.con.lua",
+        "attraction_test/site.script.lua"
+    ]
+}
