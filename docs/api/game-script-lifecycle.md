@@ -96,6 +96,12 @@ api.engine.system.gameScriptSystem.getEntityForGameScript(resName) → Entity
 api.engine.getComponent(entity, api.type.ComponentType.GAME_SCRIPT)
 ```
 
+`api.engine.forEachEntityWithComponent` does not accept every component type:
+
+- `PERSON_CAPACITY` is refused with `Cannot loop over this component type` (**tested in game**, 2026-12-30), although the declaration takes any `ComponentType`.
+- `TOWN` can be looped over (**tested in game**: Urban Development's growth control).
+- To find person capacities outside town buildings, take each town's `streetConnectorSystem.getTownClosestConstructions(town)`, then the `CONSTRUCTION` component's `subconstructions`, and read `PERSON_CAPACITY` on each (**read from files, not tested**: `api/tealdef/api/engine/system.d.tl`, `engine.d.tl`).
+
 ## Mod game scripts that handle events
 
 `town_growth.gs.lua` (urban-development) sets `updateScript` and `handleEventScript` like the base `town_cargo.gs.lua`, and calls `state:subscribeToEvent(name)` for `OnCalcTicketPrice`, `OnToArriveAtDestination` and `addExperiencePercentage` from `update`. That a mod's game script resource in `content/` is found and updated every step: **game** (the growth experiment's `growth_test.gs.lua` logged each cycle). A mod script that subscribes to `OnCalcTicketPrice` from `update` receives it in `handleEvent`, once per delivered item (**game**: a test script's item count rose with the town's `getTownDeliveriesStats` total, and a second mod subscribed in the same run received the events too; [cargo-industry-stocks.md](cargo-industry-stocks.md)). The other two events were not checked this way.

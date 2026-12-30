@@ -102,6 +102,7 @@ global record Engine
 
 		record Construction
 			fileName : string
+			subconstructions : {Engine.Entity}
 		end
 
 		record PersonCapacity
@@ -277,6 +278,7 @@ end
 global record ApiStreetConnectorSystem
 	getConstructionEntityForSubconstruction : function(Engine.Entity) : Engine.Entity
 	getConstructionClosestTown : function(Engine.Entity) : Engine.Entity
+	getTownClosestConstructions : function(Engine.Entity) : {Engine.Entity}
 end
 
 global record ApiStreetSystem

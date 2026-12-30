@@ -88,15 +88,30 @@ local function person(e : Engine.Entity) : Engine.Component.SimPerson
   return api.engine.getComponent(e, api.type.ComponentType.SIM_PERSON) as Engine.Component.SimPerson
 end
 
-local function findAttractions() : {Engine.Entity}
+local function towns() : {Engine.Entity}
   local found : {Engine.Entity} = {}
   api.engine.forEachEntityWithComponent(function(e : Engine.Entity)
-    local capacity = api.engine.getComponent(e, api.type.ComponentType.PERSON_CAPACITY) as Engine.Component.PersonCapacity
-    if capacity.type == api.type["enum"].LandUseType.COMMERCIAL
-        and not api.engine.getComponent(e, api.type.ComponentType.TOWN_BUILDING) then
-      found[#found + 1] = e
+    found[#found + 1] = e
+  end, api.type.ComponentType.TOWN)
+  return found
+end
+
+-- The game refuses to loop over PERSON_CAPACITY, so go through each town's constructions (every construction has a
+-- closest town) and their subconstructions, which are the entities that hold the capacity.
+local function findAttractions() : {Engine.Entity}
+  local found : {Engine.Entity} = {}
+  for _, town in ipairs(towns()) do
+    for _, construction in ipairs(api.engine.system.streetConnectorSystem.getTownClosestConstructions(town)) do
+      local c = api.engine.getComponent(construction, api.type.ComponentType.CONSTRUCTION) as Engine.Component.Construction
+      for _, e in ipairs(c.subconstructions) do
+        local capacity = api.engine.getComponent(e, api.type.ComponentType.PERSON_CAPACITY) as Engine.Component.PersonCapacity
+        if capacity and capacity.type == api.type["enum"].LandUseType.COMMERCIAL
+            and not api.engine.getComponent(e, api.type.ComponentType.TOWN_BUILDING) then
+          found[#found + 1] = e
+        end
+      end
     end
-  end, api.type.ComponentType.PERSON_CAPACITY)
+  end
   return found
 end
 
@@ -154,9 +169,10 @@ local function logTrips(s : AttractionTestState, town : Engine.Entity)
   local people, own, other, attraction, none = 0, 0, 0, 0, 0
   for _, building in ipairs(buildings) do
     if building % s.strides[key] == 0 then
-      local capacity = api.engine.getComponent(building, api.type.ComponentType.PERSON_CAPACITY) as Engine.Component.PersonCapacity
+      local home = (api.engine.getComponent(building, api.type.ComponentType.TOWN_BUILDING) as Engine.Component.TownBuilding).personCapacity
+      local capacity = api.engine.getComponent(home, api.type.ComponentType.PERSON_CAPACITY) as Engine.Component.PersonCapacity
       if capacity and capacity.type == api.type["enum"].LandUseType.RESIDENTIAL then
-        for _, p in ipairs(api.engine.system.simPersonSystem.getSimPersonsForDestination(building)) do
+        for _, p in ipairs(api.engine.system.simPersonSystem.getSimPersonsForDestination(home)) do
           local shop = person(p).destinations[SHOP_DESTINATION]
           people = people + 1
           if shop == nil or shop < 0 then
@@ -184,10 +200,7 @@ local function startReport(s : AttractionTestState, now : number)
     api.engine.system.simPersonSystem.getCount(), #attractions))
   for _, e in ipairs(attractions) do logAttraction(s, e) end
   s.arrivals = {}
-  s.queue = {}
-  api.engine.forEachEntityWithComponent(function(e : Engine.Entity)
-    s.queue[#s.queue + 1] = e
-  end, api.type.ComponentType.TOWN)
+  s.queue = towns()
 end
 
 local function logRegistration()

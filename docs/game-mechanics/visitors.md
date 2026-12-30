@@ -21,6 +21,7 @@ What people travel for, and what a building other than a town's own needs to get
 All **files**:
 
 - The `PERSON_CAPACITY` component is on the subconstruction entity, which is also the entity in `destinations`. `streetConnectorSystem.getConstructionEntityForSubconstruction(e)` gives the construction, and `getConstructionClosestTown(construction)` the nearest town. A town building has both `PERSON_CAPACITY` and `TOWN_BUILDING`.
+- The game refuses to loop over `PERSON_CAPACITY`; how to find these entities is under [Entity lookup](../api/game-script-lifecycle.md#entity-lookup).
 - `simPersonSystem.getSimPersonsForDestination(e)` lists everyone assigned to a building, wherever they are now; the game's windows show its length over the capacity as occupancy.
 - Event `OnToArriveAtDestination` (id `SimPersonSystem`) carries `param.entities`, the people arriving; `lastMoveMode` says how they came. It also fires for trips home, so compare `targetOrAtEntity` with `destinations[2]` to count shop visits only.
 - `industry_workers.script.tl` treats any non-town building visited by line as an industry, and may send it a stock list modifier command when half full. Finished landmarks, which have no stocks either, take the same path, so this is presumably harmless (**inferred**).
