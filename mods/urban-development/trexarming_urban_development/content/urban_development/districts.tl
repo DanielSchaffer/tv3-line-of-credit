@@ -12,6 +12,14 @@ function M.within(d : TownDistrict, x : number, y : number, radius : number) : b
   return (d.x - x) ^ 2 + (d.y - y) ^ 2 <= radius ^ 2
 end
 
+-- Whether a point is in the catchment of a depot or market (`kind`) that got at least `least` items.
+function M.served(list : {TownDistrict}, kind : string, x : number, y : number, radius : number, least : integer) : boolean
+  for _, d in ipairs(list) do
+    if d.kind == kind and d.delivered >= least and M.within(d, x, y, radius) then return true end
+  end
+  return false
+end
+
 -- What standing in the catchment multiplies a site's odds by: from `bonusMin` without deliveries, evenly up to `bonusMax`
 -- at `busy` delivered items or more.
 function M.bonus(delivered : number, p : TownDistricts.Params) : number

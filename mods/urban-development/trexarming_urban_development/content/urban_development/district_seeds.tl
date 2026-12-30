@@ -96,9 +96,14 @@ local function describe(con : integer) : string
     e, tb.town, TYPE_NAMES[(pc.type as integer) + 1], tb.level, pc.capacity, table.concat(stocks, ","))
 end
 
+-- Whether depots and markets can be built in this game at all (the depot-test mod is loaded).
+function M.supported() : boolean
+  return api.res.constructionRep.find(DEPOT_FILE) >= 0
+end
+
 -- The depots and markets the depot-test mod knows, with what was delivered to each in its window. Empty without that mod.
 function M.read() : {TownDistrict}
-  if api.res.constructionRep.find(DEPOT_FILE) < 0 then return {} end
+  if not M.supported() then return {} end
   local entity = api.engine.system.gameScriptSystem.getEntityForGameScript(DEPOT_SCRIPT)
   local comp = api.engine.getComponent(entity, api.type.ComponentType.GAME_SCRIPT) as Engine.Component.GameScript<{string : any}>
   if comp.state_native then

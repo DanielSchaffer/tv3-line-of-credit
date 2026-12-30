@@ -27,7 +27,7 @@ local function setup(opts)
     engine = {
       config = { getModParams = function() return { trexarming_urban_development = { [KEY] = world.optionOn and 1 or 0 } } end },
       util = {
-        getWorld = function() return 0 end,
+        getWorld = function() return 0 end, getEntityName = function(e) return "town" .. tostring(e) end,
         town = { computeActualTownBuildingCapacityPerType = function() return { { 5 }, { 5 }, { 5 } } end },
       },
       getComponent = function(e, kind)

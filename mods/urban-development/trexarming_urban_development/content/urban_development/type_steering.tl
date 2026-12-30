@@ -45,8 +45,9 @@ end
 -- `count` different sites. Each: a type is drawn by shortfall among the short types that still have a site (`siteTypes[i]`
 -- is the type of the building nearest to site i), then a site of that type by weight. `weigh(type, pool)` gives the weight
 -- function of the sites in `pool` for that type (the caller draws a sub-type there); the type is 0 when no short type has a
--- site left and the site is drawn from all that are left, as without steering. Returns the picks in order.
-function M.choose(siteTypes : {integer}, shortfall : {number}, count : integer, rand : function() : number, weigh : function(integer, {integer}) : function(integer) : number) : {TownPick}
+-- site left and the site is drawn from all that are left, as without steering. Returns the picks in order. `enough`, if given, is
+-- called with each pick and stops the drawing when it returns true.
+function M.choose(siteTypes : {integer}, shortfall : {number}, count : integer, rand : function() : number, weigh : (function(integer, {integer}) : (function(integer) : number)), enough? : function(TownPick) : boolean) : {TownPick}
   local left : {integer} = {}
   for i = 1, #siteTypes do left[i] = i end
   local out : {TownPick} = {}
@@ -67,6 +68,7 @@ function M.choose(siteTypes : {integer}, shortfall : {number}, count : integer, 
     end
     local site = drawOne(pool, weigh(kind, pool), rand)
     out[#out + 1] = { site = site, type = kind, steered = kind > 0 }
+    if enough ~= nil and enough(out[#out]) then break end
     for k, i in ipairs(left) do
       if i == site then table.remove(left, k); break end
     end

@@ -93,6 +93,12 @@ global record TownControlConfig
 	LINES_PER_SAMPLE : integer
 	DEVELOP_STREETS : boolean
 	UPGRADE_BUILDINGS : boolean
+	DENSITY_MIN_BUILDINGS : integer
+	DENSITY_REACH_METRES : number
+	DENSITY_STOP_SCORE : number
+	DENSITY_SHOPS : integer
+	DENSITY_DELIVERED : integer
+	DENSITY_EXTRA_CALLS : integer
 	LOG_DAYS : number
 	TOP_UP_MISS_LIMIT : integer
 	SLOW_MS : number
@@ -108,7 +114,9 @@ end
 
 global record TownControlOption
 	KEY : string
+	DENSITY_KEY : string
 	isOn : function(raw : any) : boolean
+	isDensityOn : function(raw : any) : boolean
 end
 
 global record TownTarget
@@ -137,7 +145,7 @@ global record TownPace
 	end
 
 	callsNeeded : function(built : {number}, target : {number}, buildings : integer, fallbackCapacity : number, speed : number, maxCalls : integer) : integer
-	settle : function(calls : integer, buildingsBefore : integer, buildingsNow : integer) : integer, integer
+	settle : function(calls : integer, buildingsBefore : integer, buildingsNow : integer, held : integer) : integer, integer
 	nextStreak : function(streak : integer, calls : integer, added : integer) : integer
 	pickDue : function(towns : {Visit}, nowMs : number, intervalMs : number, maxCount : integer) : {integer}
 	pickBatch : function(count : integer, cursor : integer, batch : integer) : {integer}, integer
@@ -164,6 +172,7 @@ global record TownControlLog
 		streak : integer
 		steered : integer
 		unsteered : integer
+		held : integer
 		speed : number
 	end
 
@@ -195,6 +204,9 @@ global record TownControlEntry
 	lastLogMs : number
 	steered : integer           -- calls sent to a site whose nearest building is of a short type
 	unsteered : integer         -- calls sent without that (no short type had a site)
+	pendingHeld : integer       -- of pendingCalls, those sent with upgrades off by the density rule
+	held : integer              -- all calls sent with upgrades off by the density rule
+	lastDensityMs : number      -- game time of the last density line in the log
 end
 
 -- One stop near a controlled town (saved in the growth script state, keyed by the station entity).
@@ -234,6 +246,7 @@ global record TownDistricts
 	end
 	PREFIX : string
 	TYPE_OF : {string : integer}
+	served : function(list : {TownDistrict}, kind : string, x : number, y : number, radius : number, least : integer) : boolean
 	within : function(d : TownDistrict, x : number, y : number, radius : number) : boolean
 	bonus : function(delivered : number, p : Params) : number
 	factor : function(list : {TownDistrict}, landUse : integer, x : number, y : number, p : Params) : number, TownDistrict
@@ -365,12 +378,28 @@ global record TownPick
 	site : integer           -- index of the site
 	type : integer           -- the type drawn (1..3), 0 when the call was not aimed at a type
 	steered : boolean
+	upgrades : boolean       -- its call may upgrade buildings; set by the growth script (density.tl)
+end
+
+-- PURE: what a place needs before its buildings may go up a level, and the log lines about it (density.tl).
+global record TownDensity
+	record Building
+		type : integer       -- 1..3 = homes, shops, industry
+		level : integer      -- 1..4
+	end
+	PREFIX : string
+	NEEDS : {{{string}}}     -- per type and level
+	NEED_NAMES : {string}
+	missing : function(reach : {Building}, has : function(string) : boolean) : {string}
+	levelText : function(levels : {integer}) : string
+	requestLine : function(town : string, type : integer, x : number, y : number, reach : {Building}, missing : {string}) : string
+	townLine : function(town : string, levels : {integer}, missingPerSite : {{string}}) : string
 end
 
 global record TownTypeSteering
 	shortfalls : function(target : {number}, built : {number}) : {number}
 	nearestTypes : function(points : {Vec2f}, buildings : {TownBuildingSite}) : {integer}
-	choose : function(siteTypes : {integer}, shortfall : {number}, count : integer, rand : function() : number, weigh : function(integer, {integer}) : function(integer) : number) : {TownPick}
+	choose : function(siteTypes : {integer}, shortfall : {number}, count : integer, rand : function() : number, weigh : (function(integer, {integer}) : (function(integer) : number)), enough? : function(TownPick) : boolean) : {TownPick}
 end
 
 global record TownStopUsage
@@ -398,6 +427,7 @@ global record TownDistrictSeeds
 		shortfall : {number}
 		siteOf : function(Engine.Entity) : TownBuildingSite
 	end
+	supported : function() : boolean
 	read : function() : {TownDistrict}
 	notePlaced : function(s : TownControlState, list : {TownDistrict}, buildings : {Engine.Entity : {Engine.Entity}}, siteOf : function(Engine.Entity) : TownBuildingSite)
 	visit : function(v : Visit) : boolean

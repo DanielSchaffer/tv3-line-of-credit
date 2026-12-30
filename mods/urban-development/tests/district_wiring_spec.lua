@@ -15,10 +15,16 @@ local function setup(opts)
     [303] = { x = -900, y = 0, type = 2, level = 1, file = FACTORY },
   }
   if opts.industryInside then buildings[303].x = -200 end
+  for e, b in pairs(opts.change or {}) do for k, v in pairs(b) do buildings[e][k] = v end end
+  local ids = { 301, 302, 303 }
+  for i = 1, opts.extraHomes or 0 do   -- far away, only to make the town bigger
+    ids[#ids + 1] = 303 + i
+    buildings[303 + i] = { x = 9000, y = 0, type = 0, level = 1, file = HOUSE }
+  end
   w.buildings = buildings
   local town = { developmentActive = false, initialLandUseCapacities = { 10, 10, 10 }, sizeFactors = { 1, 1, 1 },
     cargoNeeds = { { { 1, 0 } }, { { 2, 0 } }, { { 3, 0 }, { 4, 0 } } } }
-  local files = { [1] = HOUSE, [2] = FACTORY, [3] = "danielschaffer_depot_test::/depot_test/depot.con" }
+  local files = { [1] = HOUSE, [2] = FACTORY, [3] = not opts.noDepotMod and "danielschaffer_depot_test::/depot_test/depot.con" or nil }
   local descs = {}
   for id, landUse in pairs({ 0, 2 }) do
     descs[id] = { townBuildingParams = { level = 1, landUseType = landUse, parcelSize = { x = 1, y = 2 } }, availability = { yearFrom = 0, yearTo = 0 } }
@@ -56,7 +62,7 @@ local function setup(opts)
       },
     },
     engine = {
-      config = { getModParams = function() return { trexarming_urban_development = { [KEY] = 1 } } end },
+      config = { getModParams = function() return { trexarming_urban_development = { [KEY] = 1, town_density_needs = opts.densityOption } } end },
       util = {
         getWorld = function() return 0 end, getPlayer = function() return 5 end, getEntityName = function() return "Bootle" end,
         finance = { getPlayersBalance = function() return w.balance end },
@@ -75,14 +81,14 @@ local function setup(opts)
       system = {
         gameScriptSystem = { getEntityForGameScript = function() return 99 end },
         streetSystem = { getNode2StreetEdgeMap = function() return {} end },
-        townBuildingSystem = { getTown2BuildingMap = function() return { [TOWN] = { 301, 302, 303 } } end },
+        townBuildingSystem = { getTown2BuildingMap = function() return { [TOWN] = ids } end },
         emissionGridSystem = { getInterpolatedEmission = function() return 1 end },
       },
     },
     cmd = {
       makeTownSetDevelopmentActiveCmd = function(_, active) return { kind = "dev", active = active } end,
       makeTownSetInitialLandUseCapacitiesCmd = function(_, v) return { kind = "init", v = v } end,
-      makeTownDevelopAtCmd = function(p) return { kind = "develop", x = p.x } end,
+      makeTownDevelopAtCmd = function(p, streets, upgrades) return { kind = "develop", x = p.x, streets = streets, upgrades = upgrades } end,
       makeTownUpdateCargoNeedsCmd = function(_, needs, update) return { kind = "needs", needs = needs, update = update } end,
       makeWorldBuildProposalCmd = function(p) return { kind = "swap", p = p } end,
       sendCommand = function(cmd)
@@ -109,7 +115,7 @@ local function setup(opts)
   LOADER.loaded[SCRIPT] = nil
   local script = realRequire("trexarming_urban_development::/" .. SCRIPT)
   _G.ug_require = realRequire
-  local saved = { version = 1, usageMs = 1e9, stops = {}, towns = { [TOWN] = {
+  local saved = { version = 1, usageMs = 1e9, stops = opts.stops or {}, towns = { [TOWN] = {
     landUse = opts.landUse, initial = opts.landUse, takenAtMs = 0, confirmedOff = true, xpPending = 0, xpCarry = 0, xpMisses = 0,
     seedCursor = 0, pendingCalls = 0, buildingsAtCall = 0, calls = 0, added = 0, empty = 0, streak = 0, noRoad = 0,
     lastMs = 0, lastLogMs = 1e9, steered = 0, unsteered = 0,
@@ -204,4 +210,70 @@ test("district wiring: without depots or markets nothing is swapped or logged", 
   eq(w.logged("TDIST"), nil)
   ok(w.count("develop") > 0)
   w.restore()
+end)
+
+-- The density rule (density.tl) through the real script. The segments beside 301 (x=100) and 302 (x=50) each have one building
+-- in reach; 100 far homes put the town over the size where the rule starts.
+local SHORT_OF_HOMES, SHORT_OF_SHOPS = { 10, 5, 5 }, { 5, 10, 5 }
+local STOP = { [50] = { x = 100, y = 10, working = true, room = 1, share = 0, classifiedMs = 0, sampledMs = 0 } }
+
+-- Runs some visits and returns the fake world and, per segment x, the upgrade argument its requests had ("mixed" if it changed).
+local function upgradesAt(opts)
+  opts.extraHomes = opts.extraHomes or 100
+  local w = setup(opts)
+  for _ = 1, 10 do w.step() end
+  w.restore()
+  eq(w.logged("PROBLEM"), nil)
+  local by = {}
+  for _, c in ipairs(w.sent) do
+    if c.kind == "develop" then
+      eq(c.streets, false)
+      if by[c.x] == nil or by[c.x] == c.upgrades then by[c.x] = c.upgrades else by[c.x] = "mixed" end
+    end
+  end
+  return w, by
+end
+
+test("density wiring: without a stop homes are held back, still get requests, and the town is not seen as stalled", function()
+  local w, by = upgradesAt({ landUse = SHORT_OF_HOMES })
+  eq(by[100], false); eq(by[50], false)
+  ok(w.logged("TDENSITY REQUEST Bootle homes at (100,10): in reach homes L1=1 L2=0 L3=0 L4=0; HELD BACK, missing stop"))
+  ok(w.logged("TDENSITY REQUEST Bootle homes at (50,10): in reach homes L1=0 L2=1 L3=0 L4=0; HELD BACK, missing stop+shops"))
+  ok(w.logged("TDENSITY TOWN Bootle: buildings L1=102 L2=1 L3=0 L4=0; 3 of 3 sites held back, missing stop=2 shops=1 market=0 freight=1 depot=0"))
+  local entry = w.state().towns[TOWN]
+  ok(entry.held > 0); eq(entry.held, entry.calls)
+  eq(entry.empty, 0); eq(entry.streak, 0)
+end)
+
+test("density wiring: a stop with room frees level 2; level 3 also needs shops", function()
+  local w, by = upgradesAt({ landUse = SHORT_OF_HOMES, stops = STOP })
+  eq(by[100], true); eq(by[50], false)
+  ok(w.logged("at (100,10): in reach homes L1=1 L2=0 L3=0 L4=0; upgrades ALLOWED"))
+  ok(w.logged("HELD BACK, missing shops"))
+end)
+
+test("density wiring: a small town is exempt, and the setting turns the rule off", function()
+  local w, by = upgradesAt({ landUse = SHORT_OF_HOMES, extraHomes = 0 })
+  eq(by[100], true); eq(by[50], true)
+  eq(w.logged("TDENSITY REQUEST"), nil)
+  ok(w.logged("TDENSITY TOWN Bootle: exempt, 3 buildings"))
+  w, by = upgradesAt({ landUse = SHORT_OF_HOMES, densityOption = 0 })
+  eq(by[100], true); eq(by[50], true)
+  eq(w.logged("TDENSITY REQUEST"), nil); eq(w.logged("TDENSITY TOWN"), nil)
+  ok(w.logged("the rule is off"))
+end)
+
+test("density wiring: shops need a supplied market for level 3, except where no market can be built", function()
+  local function market(delivered) return { { entity = DEPOT, kind = "market", x = 0, y = 0, delivered = delivered } } end
+  local shop = { [301] = { type = 1, level = 2 } }
+  local w, by = upgradesAt({ landUse = SHORT_OF_SHOPS, stops = STOP, change = shop })
+  eq(by[100], false)
+  ok(w.logged("HELD BACK, missing market"))
+  local _
+  _, by = upgradesAt({ landUse = SHORT_OF_SHOPS, stops = STOP, change = shop, districts = market(0) })
+  eq(by[100], false, "nothing delivered")
+  _, by = upgradesAt({ landUse = SHORT_OF_SHOPS, stops = STOP, change = shop, districts = market(3) })
+  eq(by[100], true)
+  _, by = upgradesAt({ landUse = SHORT_OF_SHOPS, stops = STOP, change = shop, noDepotMod = true })
+  eq(by[100], true)
 end)

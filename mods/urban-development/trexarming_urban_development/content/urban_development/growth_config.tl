@@ -122,6 +122,24 @@ local M : TownControlConfig = {
   -- Game days between the log lines that compare a seed with the town's own buildings.
   DISTRICT_LOG_DAYS = 30,
 
+  -- Density needs (density.tl): what a place must have before its buildings may go up a level. A town with fewer buildings than
+  -- DENSITY_MIN_BUILDINGS is exempt. New towns start with about 35 to 50 buildings, and in the growth measurement the towns that
+  -- grew had 162 or more, those that stood still 127 or fewer: 100 lets a village roughly double before it needs a plan.
+  DENSITY_MIN_BUILDINGS = 100,
+  -- An upgrade can hit any building this near to the requested point: requests at a road hit buildings 11 to 39 m away, requests
+  -- at a building 0 to 25 m (seen in the density and Bootle test runs).
+  DENSITY_REACH_METRES = 40,
+  -- "Local stop with room": the best stop score within STOP_RANGE_METRES must be above this. NO_ROOM_FACTOR is the most a stop
+  -- can score whose lines are all full, so such a stop never counts, nor does one that is full half the time.
+  DENSITY_STOP_SCORE = 0.3,
+  -- "Shops nearby": this many within NEAR_METRES, enough for a small local centre (NEAR_SHOPS_FULL is a busy one).
+  DENSITY_SHOPS = 5,
+  -- "Supplied" market and "active" depot: this many items delivered in the depot-test mod's window (60 days).
+  DENSITY_DELIVERED = 1,
+  -- Held-back requests often build nothing, so a visit goes on drawing sites until MAX_CALLS_PER_VISIT of them may upgrade, but
+  -- sends at most this many calls more, and never more than the buildings the town is short of.
+  DENSITY_EXTRA_CALLS = 4,
+
   -- Arguments of makeTownDevelopAtCmd(position, developStreets, upgradeBuildings). Streets stay off.
   DEVELOP_STREETS = false,
   UPGRADE_BUILDINGS = true,

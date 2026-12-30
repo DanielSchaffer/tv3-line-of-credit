@@ -8,6 +8,7 @@ local M : TownControlStateLogic = {}
 local ENTRY_DEFAULTS : {string : number} = {
   takenAtMs = 0, lastMs = 0, xpPending = 0, xpCarry = 0, xpMisses = 0, seedCursor = 0,
   pendingCalls = 0, buildingsAtCall = 0, calls = 0, added = 0, empty = 0, streak = 0, noRoad = 0, lastLogMs = 0, steered = 0, unsteered = 0,
+  pendingHeld = 0, held = 0, lastDensityMs = 0,
 }
 
 function M.fresh(version : integer) : TownControlState

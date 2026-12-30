@@ -24,17 +24,19 @@ function M.callsNeeded(built : {number}, target : {number}, buildings : integer,
 end
 
 -- Buildings added since the calls were made, and how many calls added none (the calls the engine ignored or could
--- not place). Another source of buildings can only make `wasted` smaller.
-function M.settle(calls : integer, buildingsBefore : integer, buildingsNow : integer) : integer, integer
+-- not place). Another source of buildings can only make `wasted` smaller. `held` of the calls were sent with upgrades off by the
+-- density rule: they are expected to build nothing in a full district, so they are never counted as wasted.
+function M.settle(calls : integer, buildingsBefore : integer, buildingsNow : integer, held : integer) : integer, integer
   local added = math.max(0, buildingsNow - buildingsBefore)
   if added > calls then added = calls end
-  return added, calls - added
+  return added, math.max(0, calls - held - added)
 end
 
--- Visits in a row that made calls and added nothing. Visits without calls leave it as it is.
+-- Visits in a row that made calls and added nothing. Visits without calls leave it as it is (`calls` leaves out the ones
+-- the density rule held back, see settle).
 function M.nextStreak(streak : integer, calls : integer, added : integer) : integer
-  if calls <= 0 then return streak end
   if added > 0 then return 0 end
+  if calls <= 0 then return streak end
   return streak + 1
 end
 
