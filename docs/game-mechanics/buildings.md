@@ -39,3 +39,9 @@ Vanilla towns removed 13 buildings against 55 added in the 21-town run (**game**
 ## Placing a building by script
 
 No command creates a town building with a town and parcels; `createProposalReplaceConstruction` could swap a file on an existing building. Neither was tested in game (**files**). Details: [`../api/towns.md`](../api/towns.md).
+
+A swap to another type (the first shop or factory of a new district) is what the `TSEED` test tries (`mods/depot-test/`, `seeding_test.script.tl`, branch `seeding-test`; no result yet). Known from the files so far, none of it seen in game on a town building:
+
+- Shipped mission scripts swap a construction for another file with both calls, `refreshConstruction(entity, file)` (`mission/tasks/utility/substitute_constructions.tl`) and `createProposalReplaceConstruction(entity, params, file)` (`landmark_requirements.tl`), sent with `makeWorldBuildProposalCmd` (**files**). None of them does it to a town building.
+- The construction file sets a town building's type; its capacity and cargo needs come from the construction's params (`capacity`, `cargoTypes`; `townbuildingutil.lua`) (**files**). So if `refreshConstruction` keeps the params, a home swapped to a shop keeps the home's capacity and cargo needs (**inferred**). `createProposalReplaceConstruction` takes new params, so the needs of the new type (`TOWN.cargoNeeds[type + 1]`) can be passed.
+- A town building's construction reports a cost of 1000 and a bulldoze cost of 100 (`townbuildingutil.lua`, **files**). Whether the player pays for a swap is open.
