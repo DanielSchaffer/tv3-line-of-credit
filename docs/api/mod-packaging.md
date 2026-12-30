@@ -28,6 +28,8 @@ A hook is referenced as `<modId>::/<file>@<functionKey>`, where `functionKey` is
 
 **`runFn`** — called when the mod loads; the wiki gives `(configDict, allModParams)` after `captureParams`, and bundled mods declare fewer (`urbangames_vehicles_no_end_year`: `(captureParams, settings)`). It can register file filters and resource modifiers such as `addModifier("loadModel", …)` (`urbangames_vehicles_no_end_year`). The wiki recommends filtering and altering resources in `postRunFn` when possible.
 
+`addModifier("loadGameScript", fn)` exists for game scripts: the base helper `treevisitor` in `::/mission/modifier.lua` registers one, whose function gets the resource name (`<modId>::/path/file`) and the `data()` table and returns the table. No caller of `treevisitor` was found in the game files or bundled mods, so whether the game calls the hook, and for the base's own scripts, is unknown. The base `town.gs.lua` names its functions relatively (`towns.script@update`), so a modifier that redirects it must set absolute names. **files**, not tested in game; `mods/reputation-test` tests it.
+
 **`postRunFn`** — once after all resources are loaded; `(captureParams, configDict, allModParams, startGameVersion)`. The wiki lists the first three; the fourth, an integer, is in the `urbangames_tycoon` signature and its meaning is not documented. It can use `api.res.*` (e.g. Tycoon `enforcedLevel`).
 
 `configDict` holds the selected climate, economy and name list. `allModParams[getCurrentModId()]` holds this mod's parameters.

@@ -21,7 +21,7 @@ Six ratings, each 0 to 1, are cached per town (`townState.cachedRatings`). The *
 
 ## Reputation
 
-All **files** (`towns.script.tl`, `town_util.tl`, `town_react_util.tl`); none of it is tested in game yet.
+All **files** (`towns.script.tl`, `town_util.tl`, `town_react_util.tl`); not tested in game, except where a bullet says **game**.
 
 - The rating is `eventFactors.score`, 0 to 1, starting at 1. `eventFactors.reasonToPenalty` holds the penalty per reason.
 - What lowers it:
@@ -37,7 +37,7 @@ All **files** (`towns.script.tl`, `town_util.tl`, `town_react_util.tl`); none of
 - It recovers by 1/6 per 360 s of game time (3 months of 120 s), three times as fast during a marketing campaign. All reasons shrink together. First deliveries, first line use and town level-ups give a one-off amount back.
 - **A mod can add a penalty** with the event `makeScriptingSendEventCmd("", "Towns", "decreaseReputation", { townEntity, amount, reason })`. A negative `amount` lowers the score, a positive one raises it. `reason` is one of the names above.
 - The town window lists the known reasons above 0.5 % ("Demolished Buildings" and so on). A reason of a mod's own lowers the score but gets no row.
-- **While a town's development is off, its reputation is frozen**: the event, demolition penalties, recovery and the authority score are all skipped. Urban Development's growth control switches development off.
+- **While a town's development is off, its reputation is frozen**: the event, demolition penalties, recovery and the authority score are all skipped. **game** for the event: a 30-point penalty changed nothing in Helston (2026-12-30); the rest is **files**. Urban Development's growth control switches development off.
 - At sensitivity Off the rating is always 1.
 - No player notification for a lower score was found; only the achievements script listens to `ScoreDecreased`.
 
