@@ -55,7 +55,7 @@ end
 -- The factors of one site for one sub-type; each is 1 when the sub-type has no such want or the value was not read.
 function M.factors(sub : TownSubType, v : TownSiteValues, p : TownNeedsParams) : TownSiteFactors
   local w = sub.wants
-  local f : TownSiteFactors = { pull = v.closeness ^ sub.pull, stop = 1, road = 1 + p.roadBonus * (w.fastRoads and not p.routes and v.fastRoad or v.road), shops = 1, homes = 1, quiet = 1, supply = 1, trip = 1 }
+  local f : TownSiteFactors = { pull = v.closeness ^ sub.pull, stop = 1, road = 1 + p.roadBonus * (w.fastRoads and v.fastRoad or v.road), shops = 1, homes = 1, quiet = 1, supply = 1 }
   -- A stop with room raises the odds by up to `stop`; an overcrowded one divides them by up to `crowdDivisor`, evenly from neutral.
   if v.stop >= 0 then
     f.stop = 1 + (w.stop or 0) * v.stop
@@ -75,13 +75,12 @@ function M.factors(sub : TownSubType, v : TownSiteValues, p : TownNeedsParams) :
     f.quiet = strength ^ (1 - 2 * v.noiseRank)
   end
   if w.supply and v.supply then f.supply = 1 + w.supply * v.supply end
-  if w.trip and v.trip then f.trip = v.trip end
   return f
 end
 
 function M.odds(sub : TownSubType, v : TownSiteValues, p : TownNeedsParams) : number
   local f = M.factors(sub, v, p)
-  return f.pull * f.stop * f.road * f.shops * f.homes * f.quiet * f.supply * f.trip
+  return f.pull * f.stop * f.road * f.shops * f.homes * f.quiet * f.supply
 end
 
 return M

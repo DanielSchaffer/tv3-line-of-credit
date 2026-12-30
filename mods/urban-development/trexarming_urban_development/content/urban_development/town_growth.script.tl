@@ -13,7 +13,6 @@ local score = ug_require "trexarming_urban_development::/urban_development/site_
 local needs = ug_require "trexarming_urban_development::/urban_development/site_needs.tl" as TownSiteNeeds
 local steering = ug_require "trexarming_urban_development::/urban_development/type_steering.tl" as TownTypeSteering
 local reader = ug_require "trexarming_urban_development::/urban_development/transport_reader.tl" as TownTransportReader
-local routes = ug_require "trexarming_urban_development::/urban_development/route_reader.tl" as TownRouteReader
 local gstate = ug_require "trexarming_urban_development::/urban_development/growth_state.tl" as TownControlStateLogic
 local glog = ug_require "trexarming_urban_development::/urban_development/growth_log.tl" as TownControlLog
 local timing = ug_require "trexarming_urban_development::/urban_development/timing.tl" as TownTiming
@@ -313,11 +312,7 @@ local function chooseSites(ctx : StepContext, s : TownControlState, e : Engine.E
   local stops : {TownStopRecord} = {}
   for _, rec in pairs(s.stops) do stops[#stops + 1] = rec end
   local townState = town_util.externalGetTownState(e)
-  -- Truck trip times of the segments beside industry (route_reader.tl); nil until a search has finished.
-  local tripTimes : {integer : number} = s.trips and s.trips.times and s.trips.times[e as integer]
-  local tripOdds, tripMedian = score.tripOdds(tripTimes or {})
   local params : TownNeedsParams = {
-    routes = tripTimes ~= nil,
     roadBonus = score.roadBonus(config.ROAD_BONUS, town_util.getRatingSensitivity(townState, "traffic_congestion"), config.ROAD_SENSITIVITY_CAP),
     shopsFull = config.NEAR_SHOPS_FULL, homesFull = config.NEAR_HOMES_FULL,
     noiseSensitivity = town_util.getRatingSensitivity(townState, "noise"), noiseCap = config.NOISE_CAP,
@@ -335,7 +330,6 @@ local function chooseSites(ctx : StepContext, s : TownControlState, e : Engine.E
       stop = score.bestStop(at.x, at.y, stops, config.STOP_RANGE_METRES, config.NO_ROOM_FACTOR),
       road = score.roadValue(ratio, config.FREE_FLOW_RATIO),
       fastRoad = score.roadValue(speed, config.FREE_FLOW_RATIO * config.FAST_ROAD_LIMIT),
-      trip = tripOdds[id] or 1,
     }
   end
   timing.slow("visit-site-values", since, e)
@@ -418,7 +412,7 @@ local function chooseSites(ctx : StepContext, s : TownControlState, e : Engine.E
     end
     local values : {integer : TownSiteValues} = {}
     for _, i in ipairs(pool) do
-      local v : TownSiteValues = { closeness = base[i].closeness, stop = base[i].stop, road = base[i].road, fastRoad = base[i].fastRoad, trip = base[i].trip }
+      local v : TownSiteValues = { closeness = base[i].closeness, stop = base[i].stop, road = base[i].road, fastRoad = base[i].fastRoad }
       if wants.quiet then v.noiseRank = ranks[i] end
       if wants.shops or wants.homesNotShops then
         local counts = nearbyCounts(i)
@@ -435,16 +429,6 @@ local function chooseSites(ctx : StepContext, s : TownControlState, e : Engine.E
   since = timing.ms()
   local picks = steering.choose(siteTypes, shortfall, wanted, math.random, weigh)
   timing.slow("visit-picks", since, e)
-  if tripTimes then
-    for _, pick in ipairs(picks) do
-      local edge = candidates[pick.site]
-      if pick.type == 3 then
-        say(string.format("%s ROUTES %s: industry call to segment %d, trip %s (median %.0f s), odds x%.2f", glog.PREFIX,
-          api.engine.util.getEntityName(e), edge, tripTimes[edge] and string.format("%.0f s", tripTimes[edge]) or "none",
-          tripMedian, base[pick.site].trip))
-      end
-    end
-  end
   return picks
 end
 
@@ -746,8 +730,6 @@ local function subscribe(state : GameScriptState<TownControlState>)
   state:subscribeToEvent("addExperiencePercentage")
 end
 
-local routeHooks : TownRouteHooks = { isOn = readOption, siteOf = siteOfBuilding }
-
 local ret : GameScript<TownControlState> = {
   update = function(_userParams : table, state : GameScriptState<TownControlState>, dt : number) : any
     if stopped then return end
@@ -757,7 +739,6 @@ local ret : GameScript<TownControlState> = {
     local since = timing.ms()
     local ok, err = pcall(function() : string
       local now = gameTimeMs()
-      routes.update(state, now, routeHooks)
       if now < nextStepMs then return "" end
       nextStepMs = now + config.STEP_DAYS * dayMs()
       runStep(state, now)

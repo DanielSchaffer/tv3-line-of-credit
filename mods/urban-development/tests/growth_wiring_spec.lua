@@ -72,7 +72,6 @@ local function setup(opts)
     return realRequire(path)
   end
   LOADER.loaded[SCRIPT] = nil
-  LOADER.loaded["urban_development/route_reader.tl"] = nil
   local script = realRequire("trexarming_urban_development::/" .. SCRIPT)
   _G.ug_require = realRequire
   world.restore = function() _G.print = realPrint; _G.api = nil end

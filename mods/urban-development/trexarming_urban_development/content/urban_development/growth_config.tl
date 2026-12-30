@@ -53,18 +53,6 @@ local M : TownControlConfig = {
   -- with this speed limit (metres per second; 27.78 is 100 km/h, the slowest highway) or faster, less for a slower or jammed
   -- one. Shipped speed limits: town streets 30 to 60 km/h, country roads 60 and 80, highways 100 and 120 (street templates).
   FAST_ROAD_LIMIT = 27.78,
-  -- Industry sites and truck routes (route_reader.tl). A site's value is its mean round-trip driving time, weighted by
-  -- unmet demand, to the other towns that have some; lower is better. The odds of an industry site go by the rank of its
-  -- time within its town (site_score.tl, tripOdds). While a town has times, fast roads count for industry as for other
-  -- buildings (free flow only), since the route already counts speed.
-  ROUTE_TIME_FACTOR = 1.43,   -- real driving over lane length / speed, measured
-  ROUTE_SITE_RADIUS = 200,    -- streets this close to an industry building get a trip time
-  ROUTE_START_MS = 60000,     -- nothing is searched in the first minute of a session
-  ROUTE_REFRESH_MS = 900000,  -- simulation time between the end of one search round and the next
-  ROUTE_BUDGET_MS = 50,       -- search work per update of the one copy doing it
-  ROUTE_BEAT_MS = 5000,       -- how often that copy says it is still working, and the others look
-  ROUTE_TAKEOVER_MS = 120000, -- silence after which another copy starts over
-  ROUTE_PROGRESS_MS = 60000,  -- simulation time between progress lines of a round
   -- A part of the growth control's work that takes longer (real time) is logged (timing.tl).
   SLOW_MS = 30,
   -- The Traffic Sensitivity setting (a multiplier, 0 Off to 3 Extreme, 1 Normal) scales ROAD_BONUS for the town, but at
@@ -104,7 +92,7 @@ local M : TownControlConfig = {
     { name = "neighbourhood shops", type = 2, pull = 0, crowdDivisor = OVERCROWD_DIVISOR, shareSmall = 2 / 3, shareLarge = 1 / 3,
       wants = { homesNotShops = HOMES_NOT_SHOPS, stop = STOP_WEAK } },
     { name = "industry", type = 3, pull = 0.25, crowdDivisor = 1, shareSmall = 1, shareLarge = 1,
-      wants = { supply = SUPPLY, stop = STOP_FAINT, fastRoads = true, trip = true } },
+      wants = { supply = SUPPLY, stop = STOP_FAINT, fastRoads = true } },
   },
   -- Used when no short type has a site (calls are then not aimed at a type): pull as before and a stop with room.
   FALLBACK_SUB_TYPE = { name = "any", type = 0, pull = 1, crowdDivisor = OVERCROWD_DIVISOR, shareSmall = 1, shareLarge = 1,

@@ -97,9 +97,6 @@ end
 global record CalcTicketPriceCargoEvent
 	stockListEntity : Engine.Entity
 	simEntity : Engine.Entity
-	vehicleEntity : Engine.Entity
-	basePrice : number
-	distance : number
 end
 
 global record CargoTypeSupplyDemand
@@ -115,7 +112,7 @@ global record CargoTypeSupplyDemands
 end
 
 global record EntityUtil
-	getPosition : function(Engine.Entity) : Vec3f
+	getPosition : function(Engine.Entity) : Vec2f
 end
 
 global record TownUtil

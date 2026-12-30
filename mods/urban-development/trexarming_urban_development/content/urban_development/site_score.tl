@@ -62,33 +62,4 @@ function M.pick(weights : {number}, count : integer, rand : function() : number)
   return out
 end
 
-function M.median(values : {number}) : number
-  local sorted : {number} = {}
-  for i, v in ipairs(values) do sorted[i] = v end
-  table.sort(sorted)
-  local n = #sorted
-  if n == 0 then return 0 end
-  return (sorted[math.floor((n + 1) / 2)] + sorted[math.floor(n / 2) + 1]) / 2
-end
-
--- The odds factor of each of a town's industry sites by the rank of its trip time among them: 2 for the quickest, 1 for
--- the median and 0.5 for the slowest, smooth between; sites with equal times share a rank. Also returns the median time.
-function M.tripOdds(times : {integer : number}) : {integer : number}, number
-  local sorted : {number} = {}
-  for _, t in pairs(times) do sorted[#sorted + 1] = t end
-  table.sort(sorted)
-  local first : {number : integer} = {}
-  local last : {number : integer} = {}
-  for i, t in ipairs(sorted) do
-    first[t] = first[t] or i
-    last[t] = i
-  end
-  local odds : {integer : number} = {}
-  for site, t in pairs(times) do
-    local rank = #sorted > 1 and ((first[t] + last[t]) / 2 - 1) / (#sorted - 1) or 0.5
-    odds[site] = 2 ^ (1 - 2 * rank)
-  end
-  return odds, M.median(sorted)
-end
-
 return M

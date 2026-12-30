@@ -23,7 +23,6 @@ function M.migrate(s : TownControlState, current : integer) : TownControlState
   out.usageMs = type(s.usageMs) == "number" and s.usageMs or 0
   out.searchCursor = type(s.searchCursor) == "number" and s.searchCursor or 0
   out.stops = type(s.stops) == "table" and s.stops or {}
-  out.trips = type(s.trips) == "table" and s.trips or nil
   for e, entry in pairs(s.towns) do
     -- Whatever is saved for a town, it stays in the list: a town in it is switched off, and must be given back. A
     -- malformed entry becomes a minimal one (defaults, no saved initial), and give-back falls back to an estimate.
