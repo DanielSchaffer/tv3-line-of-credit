@@ -20,6 +20,23 @@
             "defaultIndex": 0,
             "yearFrom": 0,
             "yearTo": 0
+        },
+        {
+            "key": "town_density_needs",
+            "name": "Taller buildings need good planning (with town growth control)",
+            "tooltip": "On: in towns with 100 or more buildings, buildings only grow denser where the place has what they need. Homes and shops need a stop with room nearby, industry needs working freight. The densest homes also need shops nearby. Nothing is ever downgraded or removed. Off: buildings grow denser anywhere. Does nothing while town growth control is off.",
+            "uiType": "ComboBox",
+            "values": [
+                "Off",
+                "On"
+            ],
+            "numbers": [
+                0.0,
+                1.0
+            ],
+            "defaultIndex": 1,
+            "yearFrom": 0,
+            "yearTo": 0
         }
     ],
     "postRunScript": {
