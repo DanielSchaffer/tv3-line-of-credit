@@ -15,6 +15,7 @@ local steering = ug_require "trexarming_urban_development::/urban_development/ty
 local reader = ug_require "trexarming_urban_development::/urban_development/transport_reader.tl" as TownTransportReader
 local gstate = ug_require "trexarming_urban_development::/urban_development/growth_state.tl" as TownControlStateLogic
 local glog = ug_require "trexarming_urban_development::/urban_development/growth_log.tl" as TownControlLog
+local timing = ug_require "trexarming_urban_development::/urban_development/timing.tl" as TownTiming
 local demand = ug_require "trexarming_urban_development::/urban_development/demand.tl" as TownRciDemand
 local entity_util = ug_require "::/scripts/entity_util.tl" as EntityUtil
 local town_util = ug_require "::/game_mechanics/towns/town_util.tl" as TownUtil
@@ -227,7 +228,8 @@ local function siteOfBuilding(b : Engine.Entity) : TownBuildingSite
 end
 
 -- The segments a town may be asked to build along: those near its own buildings (a sample, taken in turn) and its
--- centre, then the connected segments from those, so a new empty road is found. Locked roads are not targets.
+-- centre, then the connected segments from those, so a new empty road is found. Locked roads, tunnels and bridges are not
+-- targets: a tunnel under a building (a tram's, say) is found like the street beside it.
 local function candidateEdges(ctx : StepContext, e : Engine.Entity, entry : TownControlEntry) : {integer}
   local seeds : {integer} = {}
   local seen : {integer : boolean} = {}
@@ -255,7 +257,7 @@ local function candidateEdges(ctx : StepContext, e : Engine.Entity, entry : Town
   end
   local function usable(id : integer) : boolean
     local base = api.engine.getComponent(id as Engine.Entity, api.type.ComponentType.BASE_EDGE) as Engine.Component.BaseEdge
-    return base ~= nil and not base.roadDevelopmentLocked
+    return base ~= nil and base.type == api.type["enum"].BaseEdgeType.NORMAL and not base.roadDevelopmentLocked
   end
   return roads.collect(seeds, neighbours, usable, config.MAX_HOPS, config.MAX_CANDIDATES)
 end
@@ -315,6 +317,7 @@ local function chooseSites(ctx : StepContext, s : TownControlState, e : Engine.E
     shopsFull = config.NEAR_SHOPS_FULL, homesFull = config.NEAR_HOMES_FULL,
     noiseSensitivity = town_util.getRatingSensitivity(townState, "noise"), noiseCap = config.NOISE_CAP,
   }
+  local since = timing.ms()
   local points : {Vec2f} = {}
   local base : {TownSiteValues} = {}
   for i, id in ipairs(candidates) do
@@ -329,6 +332,8 @@ local function chooseSites(ctx : StepContext, s : TownControlState, e : Engine.E
       fastRoad = score.roadValue(speed, config.FREE_FLOW_RATIO * config.FAST_ROAD_LIMIT),
     }
   end
+  timing.slow("visit-site-values", since, e)
+  since = timing.ms()
   local sites : {TownBuildingSite} = {}
   local siteBuildings : {Engine.Entity} = {}   -- the building of each entry of `sites`
   if shortfall[1] > 0 or shortfall[2] > 0 or shortfall[3] > 0 then
@@ -337,6 +342,8 @@ local function chooseSites(ctx : StepContext, s : TownControlState, e : Engine.E
       if site ~= nil then sites[#sites + 1] = site; siteBuildings[#sites] = b end
     end
   end
+
+  timing.slow("visit-building-scan", since, e)
 
   -- Readings that wait for a sub-type that wants them, each kept for the rest of the request.
   local noise : {integer : number} = {}
@@ -347,8 +354,10 @@ local function chooseSites(ctx : StepContext, s : TownControlState, e : Engine.E
     if near[i] == nil then
       local homes, shops = 0, 0
       local limit = config.NEAR_METRES ^ 2
+      local x, y = points[i].x, points[i].y
       for _, b in ipairs(sites) do
-        if (b.x - points[i].x) ^ 2 + (b.y - points[i].y) ^ 2 <= limit then
+        local dx, dy = b.x - x, b.y - y
+        if dx * dx + dy * dy <= limit then
           if b.type == 1 then homes = homes + 1 elseif b.type == 2 then shops = shops + 1 end
         end
       end
@@ -369,13 +378,16 @@ local function chooseSites(ctx : StepContext, s : TownControlState, e : Engine.E
         end
       end
       local value = 0
+      local x, y = points[i].x, points[i].y
       for _, rec in ipairs(freightStops) do
-        if (rec.x - points[i].x) ^ 2 + (rec.y - points[i].y) ^ 2 <= config.FREIGHT_RANGE_METRES ^ 2 then value = 1; break end
+        local dx, dy = rec.x - x, rec.y - y
+        if dx * dx + dy * dy <= config.FREIGHT_RANGE_METRES ^ 2 then value = 1; break end
       end
       if value == 0 then
         local best : number = math.huge
         for k, b in ipairs(sites) do
-          local d = (b.x - points[i].x) ^ 2 + (b.y - points[i].y) ^ 2
+          local dx, dy = b.x - x, b.y - y
+          local d = dx * dx + dy * dy
           if b.type == 3 and d < best then best = d; value = read.supplied[siteBuildings[k] as integer] and 1 or 0 end
         end
       end
@@ -411,7 +423,13 @@ local function chooseSites(ctx : StepContext, s : TownControlState, e : Engine.E
     end
     return function(i : integer) : number return needs.odds(sub, values[i], params) end
   end
-  return steering.choose(steering.nearestTypes(points, sites), shortfall, wanted, math.random, weigh)
+  since = timing.ms()
+  local siteTypes = steering.nearestTypes(points, sites)
+  timing.slow("visit-nearest-types", since, e)
+  since = timing.ms()
+  local picks = steering.choose(siteTypes, shortfall, wanted, math.random, weigh)
+  timing.slow("visit-picks", since, e)
+  return picks
 end
 
 -- ---- experience ------------------------------------------------------------------------------------------------
@@ -500,7 +518,9 @@ local function visit(s : TownControlState, ctx : StepContext, e : Engine.Entity,
   restoreInitial(e, entry.landUse, town.sizeFactors as {number})
   if wanted <= 0 then return end
 
+  local since = timing.ms()
   local candidates = candidateEdges(ctx, e, entry)
+  timing.slow("visit-candidates", since, e)
   local made = 0
   local picks = chooseSites(ctx, s, e, candidates, wanted, buildingList, steering.shortfalls(entry.landUse, built as {number}))
   for _, pick in ipairs(picks) do
@@ -554,7 +574,7 @@ local function listTowns() : {Engine.Entity : Engine.Component.Town}
 end
 
 local function runStep(state : GameScriptState<TownControlState>, now : number)
-  local s = state:get()
+  local s = timing.get(state)
   s = gstate.migrate(s, STATE_VERSION)
   if not sessionStarted then
     sessionStarted = true
@@ -563,11 +583,13 @@ local function runStep(state : GameScriptState<TownControlState>, now : number)
 
   if not readOption() then
     giveAllBack(s, "option is off")
-    state:set(s)
+    timing.set(state, s)
     return
   end
 
+  local since = timing.ms()
   local towns = listTowns()
+  timing.slow("list-towns", since)
   local stepMs = config.STEP_DAYS * dayMs()
 
   -- Towns that were removed, or whose development someone else switched back on.
@@ -607,7 +629,7 @@ local function runStep(state : GameScriptState<TownControlState>, now : number)
     end
   end
   if #taken > 0 then
-    state:set(s)
+    timing.set(state, s)
     for _, e in ipairs(taken) do sendDevelopment(e, false) end
     if wereOff > 0 then say(string.format("%s took over %d towns whose development was already off", glog.PREFIX, wereOff)) end
   end
@@ -622,18 +644,20 @@ local function runStep(state : GameScriptState<TownControlState>, now : number)
     if #controlled > 0 then
       table.sort(controlled, function(a : Engine.Entity, b : Engine.Entity) : boolean return (a as integer) < (b as integer) end)
       s.usageMs = now
-      state:set(s)
+      timing.set(state, s)
       local all : {Engine.Entity} = {}
       for e, _ in pairs(towns) do all[#all + 1] = e end
       -- A failed reading must not give the towns back: the sites are then chosen with what was saved.
+      since = timing.ms()
       local ok, err = pcall(function() : string reader.sample(s, now, controlled, all); return "" end)
+      timing.slow("stop-sample", since)
       if not ok then problem("usage", "reading stop usage failed: " .. tostring(err)) end
     end
   end
 
   -- Experience from per-tick growth (the base value is 0, so normally nothing).
   if town_cargo_util.growthPerTick > 0 and ticks > 0 then
-    gstate.saveOnError(s, function(saved : TownControlState) state:set(saved) end, function()
+    gstate.saveOnError(s, function(saved : TownControlState) timing.set(state, saved) end, function()
       for e, entry in pairs(s.towns) do
         if entry.confirmedOff then addExperience(entry, e, town_cargo_util.growthPerTick * ticks, 0) end
       end
@@ -653,28 +677,36 @@ local function runStep(state : GameScriptState<TownControlState>, now : number)
   }
   if #due > 0 then
     -- Whole-world maps, fetched only when a town is visited.
+    since = timing.ms()
     ctx.buildings = api.engine.system.townBuildingSystem.getTown2BuildingMap()
+    timing.slow("town-building-map", since)
+    since = timing.ms()
     ctx.node2edges = api.engine.system.streetSystem.getNode2StreetEdgeMap()
+    timing.slow("street-map", since)
     for e, town in pairs(towns) do
       local lu = s.towns[e] and s.towns[e].landUse or currentLandUse(town)
       for i = 1, 3 do ctx.world[i] = ctx.world[i] + lu[i] end
     end
-    gstate.saveOnError(s, function(saved : TownControlState) state:set(saved) end, function()
+    gstate.saveOnError(s, function(saved : TownControlState) timing.set(state, saved) end, function()
       for _, id in ipairs(due) do
         local e = id as Engine.Entity
+        since = timing.ms()
         visit(s, ctx, e, s.towns[e])
+        timing.slow("visit", since, e)
       end
     end)
   end
 
   -- Saved before anything else can fail: experience the visits sent must not be sent again by a later give-back.
-  state:set(s)
+  timing.set(state, s)
 
   -- A short summary per town now and then.
+  since = timing.ms()
   for e, entry in pairs(s.towns) do
     if entry.confirmedOff and entry.landUse ~= nil and now - (entry.lastLogMs or 0) >= config.LOG_DAYS * dayMs() then summary(ctx, e, entry) end
   end
-  state:set(s)
+  timing.slow("summaries", since)
+  timing.set(state, s)
 end
 
 -- Something failed: log once, give every town back its development, and stay out of the way until the save is reloaded.
@@ -682,9 +714,9 @@ local function fail(state : GameScriptState<TownControlState>, err : any)
   stopped = true
   say(glog.problem("error, towns get their own development back: " .. tostring(err)))
   local ok, restoreErr = pcall(function() : string
-    local s = gstate.migrate(state:get(), STATE_VERSION)
+    local s = gstate.migrate(timing.get(state), STATE_VERSION)
     giveAllBack(s, "after error")
-    state:set(s)
+    timing.set(state, s)
     return ""
   end)
   if not ok then say(glog.problem("restoring development failed: " .. tostring(restoreErr))) end
@@ -704,6 +736,7 @@ local ret : GameScript<TownControlState> = {
     subscribe(state)
     if dt == 0.0 then return end
     ticks = ticks + 1
+    local since = timing.ms()
     local ok, err = pcall(function() : string
       local now = gameTimeMs()
       if now < nextStepMs then return "" end
@@ -712,6 +745,7 @@ local ret : GameScript<TownControlState> = {
       return ""
     end)
     if not ok then fail(state, err) end
+    timing.slow("update", since)
   end,
 
   -- Counts the experience the base script drops for towns with development off. Mirrors addExperience's own check:
@@ -722,8 +756,9 @@ local ret : GameScript<TownControlState> = {
       or (id == "SimPersonSystem" and name == "OnToArriveAtDestination")
       or (id == "Towns" and name == "addExperiencePercentage")
     if not relevant then return nil end
+    local since = timing.ms()
     local ok, err = pcall(function() : string
-      local s = state:get()
+      local s = timing.get(state)
       if s == nil or s.topUpBroken then return "" end
       local changed = false
       local function controlled(e : Engine.Entity) : TownControlEntry
@@ -791,10 +826,11 @@ local ret : GameScript<TownControlState> = {
           changed = true
         end
       end
-      if changed then state:set(s) end
+      if changed then timing.set(state, s) end
       return ""
     end)
     if not ok then problem("event", "counting experience failed: " .. tostring(err)) end
+    timing.slow("handleEvent " .. name, since)
     return nil
   end,
 }
