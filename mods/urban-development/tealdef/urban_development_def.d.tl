@@ -115,8 +115,9 @@ end
 global record TownControlOption
 	KEY : string
 	DENSITY_KEY : string
+	ADAPTIVE_KEY : string
 	isOn : function(raw : any) : boolean
-	isDensityOn : function(raw : any) : boolean
+	isOnByDefault : function(raw : any) : boolean
 end
 
 global record TownTarget
@@ -145,6 +146,7 @@ global record TownPace
 	end
 
 	callsNeeded : function(built : {number}, target : {number}, buildings : integer, fallbackCapacity : number, speed : number, maxCalls : integer) : integer
+	nextPace : function(current : integer, sent : integer, gained : number, maxCalls : integer) : integer
 	settle : function(calls : integer, buildingsBefore : integer, buildingsNow : integer, held : integer) : integer, integer
 	nextStreak : function(streak : integer, calls : integer, added : integer) : integer
 	pickDue : function(towns : {Visit}, nowMs : number, intervalMs : number, maxCount : integer) : {integer}
@@ -177,6 +179,7 @@ global record TownControlLog
 	end
 
 	PREFIX : string
+	visitLine : function(name : string, pace : integer, sent : integer, gained : number, totalSent : integer, totalGained : number) : string
 	summaryLine : function(s : Summary) : string
 	problem : function(text : string) : string
 end
@@ -195,6 +198,8 @@ global record TownControlEntry
 	xpMisses : integer
 	seedCursor : integer
 	pendingCalls : integer      -- calls made at the last visit, not yet settled
+	pace : integer              -- cap on calls per visit (pace.nextPace); 0 before the first visit
+	capacityAtCall : number     -- built capacity, all land uses, when those calls were made
 	buildingsAtCall : integer
 	calls : integer             -- all calls made
 	added : integer             -- buildings those calls added
@@ -287,6 +292,8 @@ global record TownControlState
 	usageMs : number        -- game time of the last stop sample (the gate for the one copy that samples)
 	searchCursor : integer  -- which controlled town the next sample searches around
 	topUpBroken : boolean
+	requestsSent : integer  -- over all towns, the requests whose result has been looked at
+	capacityGained : number -- and the capacity gained with them (losses count as 0)
 end
 
 global record TownControlStateLogic

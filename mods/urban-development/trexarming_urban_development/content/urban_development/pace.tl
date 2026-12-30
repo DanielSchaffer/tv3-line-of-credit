@@ -23,6 +23,16 @@ function M.callsNeeded(built : {number}, target : {number}, buildings : integer,
   return math.min(need, cap)
 end
 
+-- The adaptive cap on calls for one town's next visit, 1 to `maxCalls`. `current` is the last one (0 for a town without one
+-- starts at `maxCalls`), `sent` the calls made at the last visit and `gained` the built capacity added since. Calls that
+-- gained nothing halve it, a gain doubles it, no calls leave it.
+function M.nextPace(current : integer, sent : integer, gained : number, maxCalls : integer) : integer
+  local at = (current >= 1 and current <= maxCalls) and current or maxCalls
+  if sent <= 0 then return at end
+  if gained > 0 then return math.min(maxCalls, at * 2) end
+  return math.max(1, math.floor(at / 2))
+end
+
 -- Buildings added since the calls were made, and how many calls added none (the calls the engine ignored or could
 -- not place). Another source of buildings can only make `wasted` smaller. `held` of the calls were sent with upgrades off by the
 -- density rule: they are expected to build nothing in a full district, so they are never counted as wasted.

@@ -40,6 +40,7 @@ local ticks = 0
 local buildingSites : {integer : TownBuildingSite} = {}   -- position and type per building, read once (only a seed's type changes; runStep drops those)
 local supplyRead : {integer : SupplyRead} = {}   -- per town: what was read about its industry, refreshed once a game week
 local densityOn = true   -- the density option, read at every step
+local adaptiveOn = true   -- the adaptive request pace option, read at every step
 local seedWaits = false   -- a swap this copy knows of has not been read back yet: it is looked at on every update
 local usageFromMs : number = nil   -- no stop readings before this game time (a minute after the first step of this copy)
 
@@ -84,11 +85,16 @@ local function readOption() : boolean
     reported["option-read"] = true
     say(string.format("%s option %s = %s (%s)", glog.PREFIX, option.KEY, tostring(raw), type(raw)))
   end
-  densityOn = option.isDensityOn(mine and (mine as {string : any})[option.DENSITY_KEY])
+  densityOn = option.isOnByDefault(mine and (mine as {string : any})[option.DENSITY_KEY])
   if not reported["density-read"] then
     reported["density-read"] = true
     say(string.format("%s option %s = %s: the rule is %s", density.PREFIX, option.DENSITY_KEY,
       tostring(mine and (mine as {string : any})[option.DENSITY_KEY]), densityOn and "on" or "off"))
+  end
+  adaptiveOn = option.isOnByDefault(mine and (mine as {string : any})[option.ADAPTIVE_KEY])
+  if not reported["adaptive-read"] then
+    reported["adaptive-read"] = true
+    say(string.format("%s option %s: the request pace is %s", glog.PREFIX, option.ADAPTIVE_KEY, adaptiveOn and "adaptive" or "fixed"))
   end
   if raw == nil then problem("option-missing", "mod option " .. option.KEY .. " not found in the mod params; treated as off") end
   return option.isOn(raw)
@@ -588,6 +594,8 @@ local function visit(s : TownControlState, ctx : StepContext, e : Engine.Entity,
   local buildingList = ctx.buildings[e] or {}
   local buildingsNow = #buildingList
 
+  local sent = entry.capacityAtCall > 0 and entry.pendingCalls or 0   -- the last visit's requests, to be judged below
+
   -- Did the last calls add buildings?
   if (entry.pendingCalls or 0) > 0 then
     local added, wasted = pace.settle(entry.pendingCalls, entry.buildingsAtCall, buildingsNow, entry.pendingHeld)
@@ -620,8 +628,16 @@ local function visit(s : TownControlState, ctx : StepContext, e : Engine.Entity,
 
   -- Build while below it.
   local built = demand.totals(api.engine.util.town.computeActualTownBuildingCapacityPerType(e))
+  -- A request's result shows within about 2 game days (docs/api/towns.md) and visits are VISIT_DAYS apart.
+  local capacity = built[1] + built[2] + built[3]
+  local gained = sent > 0 and capacity - entry.capacityAtCall or 0
+  local cap = config.MAX_CALLS_PER_VISIT
+  entry.pace = adaptiveOn and pace.nextPace(entry.pace, sent, gained, cap) or cap
+  s.requestsSent = s.requestsSent + sent
+  s.capacityGained = s.capacityGained + math.max(0, gained)
+  say(glog.visitLine(api.engine.util.getEntityName(e), entry.pace, sent, gained, s.requestsSent, s.capacityGained))
   local wanted = pace.callsNeeded(built as {number}, entry.landUse, buildingsNow, config.FALLBACK_BUILDING_CAPACITY,
-    config.SPEED_MULTIPLIER, config.MAX_CALLS_PER_VISIT)
+    config.SPEED_MULTIPLIER, entry.pace)
   -- The game's own target (and the town label) follow the mod's target, not what was built last.
   restoreInitial(e, entry.landUse, town.sizeFactors as {number})
 
@@ -635,9 +651,10 @@ local function visit(s : TownControlState, ctx : StepContext, e : Engine.Entity,
     return
   end
   if wanted <= 0 then return end
-  -- With calls held back by the density rule more may go out, but never more than the buildings the town is short of.
+  -- With calls held back by the density rule more may go out (fewer at a slower pace), but never more than the buildings
+  -- the town is short of.
   local most = pace.callsNeeded(built as {number}, entry.landUse, buildingsNow, config.FALLBACK_BUILDING_CAPACITY,
-    config.SPEED_MULTIPLIER, config.MAX_CALLS_PER_VISIT + config.DENSITY_EXTRA_CALLS)
+    config.SPEED_MULTIPLIER, entry.pace + math.floor(config.DENSITY_EXTRA_CALLS * entry.pace / cap))
 
   local since = timing.ms()
   local candidates = candidateEdges(ctx, e, entry)
@@ -665,6 +682,7 @@ local function visit(s : TownControlState, ctx : StepContext, e : Engine.Entity,
   entry.held = entry.held + held
   entry.pendingHeld = held
   entry.buildingsAtCall = buildingsNow
+  entry.capacityAtCall = capacity
 end
 
 local function summary(ctx : StepContext, e : Engine.Entity, entry : TownControlEntry)
@@ -758,7 +776,7 @@ local function runStep(state : GameScriptState<TownControlState>, now : number)
         initial = copyNumbers(town.initialLandUseCapacities as {number}), landUse = currentLandUse(town), takenAtMs = now, confirmedOff = false,
         xpPending = 0, xpCarry = 0, xpMisses = 0, seedCursor = 0, pendingCalls = 0, buildingsAtCall = 0,
         calls = 0, added = 0, empty = 0, streak = 0, noRoad = 0, lastLogMs = now, steered = 0, unsteered = 0,
-        pendingHeld = 0, held = 0, lastDensityMs = 0,
+        pendingHeld = 0, held = 0, lastDensityMs = 0, pace = 0, capacityAtCall = 0,
       }
       taken[#taken + 1] = e
     end

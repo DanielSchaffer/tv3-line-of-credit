@@ -18,6 +18,13 @@ function M.summaryLine(s : TownControlLog.Summary) : string
     s.buildings, s.calls, s.added, s.empty, s.streak, s.steered, s.unsteered, s.held, s.speed)
 end
 
+-- One line per visit: the requests of the town's last visit, the built capacity gained since, the pace from now on, and the
+-- totals of both over all towns.
+function M.visitLine(name : string, pace : integer, sent : integer, gained : number, totalSent : integer, totalGained : number) : string
+  return string.format("%s VISIT %s pace=%d sent=%d gained=%.0f total-sent=%d total-gained=%.0f",
+    M.PREFIX, name, pace, sent, gained, totalSent, totalGained)
+end
+
 -- A problem line, logged once per cause.
 function M.problem(text : string) : string
   return string.format("%s PROBLEM %s", M.PREFIX, text)

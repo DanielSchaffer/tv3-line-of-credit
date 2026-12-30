@@ -143,3 +143,24 @@ test("roads: collect stops at the hop and count limits and does not repeat segme
   eq(table.concat(found, ","), "2,3,1,4")
   eq(#roads.collect({}, line(4), function() return true end, 3, 10), 0)
 end)
+
+test("pace: nextPace starts at the cap", function()
+  eq(pace.nextPace(0, 0, 0, 4), 4)
+end)
+
+test("pace: nextPace halves after calls that gained nothing, never below 1", function()
+  eq(pace.nextPace(4, 4, 0, 4), 2)
+  eq(pace.nextPace(2, 2, -3, 4), 1)
+  eq(pace.nextPace(1, 1, 0, 4), 1)
+end)
+
+test("pace: nextPace doubles after a gain, up to the cap", function()
+  eq(pace.nextPace(1, 1, 2, 4), 2)
+  eq(pace.nextPace(2, 2, 12, 4), 4)
+  eq(pace.nextPace(4, 4, 12, 4), 4)
+end)
+
+test("pace: nextPace is unchanged when no calls were sent", function()
+  eq(pace.nextPace(2, 0, 0, 4), 2)
+  eq(pace.nextPace(1, 0, 20, 4), 1)
+end)

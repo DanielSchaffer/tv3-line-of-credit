@@ -55,7 +55,7 @@ test("density: a district serves the points in its catchment once something was 
 end)
 
 test("density: the setting is on unless it was set to off", function()
-  ok(option.isDensityOn(nil)); ok(option.isDensityOn(1)); ok(option.isDensityOn(1.0)); ok(not option.isDensityOn(0))
+  ok(option.isOnByDefault(nil)); ok(option.isOnByDefault(1)); ok(option.isOnByDefault(1.0)); ok(not option.isOnByDefault(0))
 end)
 
 test("density: the town line counts a site once and each of its needs", function()

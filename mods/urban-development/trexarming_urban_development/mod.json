@@ -37,6 +37,23 @@
             "defaultIndex": 1,
             "yearFrom": 0,
             "yearTo": 0
+        },
+        {
+            "key": "town_adaptive_requests",
+            "name": "Adaptive build requests (test, with town growth control)",
+            "tooltip": "On: a town whose build requests added no capacity gets fewer of them per visit, down to 1, and more again once they do. Off: the fixed cap of 4 per visit. Does nothing while town growth control is off.",
+            "uiType": "ComboBox",
+            "values": [
+                "Off",
+                "On"
+            ],
+            "numbers": [
+                0.0,
+                1.0
+            ],
+            "defaultIndex": 1,
+            "yearFrom": 0,
+            "yearTo": 0
         }
     ],
     "postRunScript": {
