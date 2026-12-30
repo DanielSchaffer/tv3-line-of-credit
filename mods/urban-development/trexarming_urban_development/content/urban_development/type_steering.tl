@@ -19,8 +19,10 @@ function M.nearestTypes(points : {Vec2f}, buildings : {TownBuildingSite}) : {int
   local out : {integer} = {}
   for i, p in ipairs(points) do
     local best, bestType = math.huge, 0
+    local x, y = p.x, p.y   -- read once: a Vec2f field is read from the engine's object each time
     for _, b in ipairs(buildings) do
-      local d = (b.x - p.x) ^ 2 + (b.y - p.y) ^ 2
+      local dx, dy = b.x - x, b.y - y
+      local d = dx * dx + dy * dy
       if d < best then best, bestType = d, b.type end
     end
     out[i] = bestType

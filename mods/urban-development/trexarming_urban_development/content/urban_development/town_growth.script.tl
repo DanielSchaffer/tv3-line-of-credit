@@ -361,8 +361,10 @@ local function chooseSites(ctx : StepContext, s : TownControlState, e : Engine.E
     if near[i] == nil then
       local homes, shops = 0, 0
       local limit = config.NEAR_METRES ^ 2
+      local x, y = points[i].x, points[i].y
       for _, b in ipairs(sites) do
-        if (b.x - points[i].x) ^ 2 + (b.y - points[i].y) ^ 2 <= limit then
+        local dx, dy = b.x - x, b.y - y
+        if dx * dx + dy * dy <= limit then
           if b.type == 1 then homes = homes + 1 elseif b.type == 2 then shops = shops + 1 end
         end
       end
@@ -383,13 +385,16 @@ local function chooseSites(ctx : StepContext, s : TownControlState, e : Engine.E
         end
       end
       local value = 0
+      local x, y = points[i].x, points[i].y
       for _, rec in ipairs(freightStops) do
-        if (rec.x - points[i].x) ^ 2 + (rec.y - points[i].y) ^ 2 <= config.FREIGHT_RANGE_METRES ^ 2 then value = 1; break end
+        local dx, dy = rec.x - x, rec.y - y
+        if dx * dx + dy * dy <= config.FREIGHT_RANGE_METRES ^ 2 then value = 1; break end
       end
       if value == 0 then
         local best : number = math.huge
         for k, b in ipairs(sites) do
-          local d = (b.x - points[i].x) ^ 2 + (b.y - points[i].y) ^ 2
+          local dx, dy = b.x - x, b.y - y
+          local d = dx * dx + dy * dy
           if b.type == 3 and d < best then best = d; value = read.supplied[siteBuildings[k] as integer] and 1 or 0 end
         end
       end
@@ -426,7 +431,10 @@ local function chooseSites(ctx : StepContext, s : TownControlState, e : Engine.E
     return function(i : integer) : number return needs.odds(sub, values[i], params) end
   end
   since = timing.ms()
-  local picks = steering.choose(steering.nearestTypes(points, sites), shortfall, wanted, math.random, weigh)
+  local siteTypes = steering.nearestTypes(points, sites)
+  timing.slow("visit-nearest-types", since, e)
+  since = timing.ms()
+  local picks = steering.choose(siteTypes, shortfall, wanted, math.random, weigh)
   timing.slow("visit-picks", since, e)
   if tripScores then
     for _, pick in ipairs(picks) do

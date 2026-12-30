@@ -20,7 +20,7 @@ local M : TownControlConfig = {
   STEP_DAYS = 0.5,
   -- A town is visited at most this often, and a step visits at most MAX_TOWNS_PER_STEP towns.
   VISIT_DAYS = 3,
-  MAX_TOWNS_PER_STEP = 2,
+  MAX_TOWNS_PER_STEP = 1,
 
   -- Most makeTownDevelopAtCmd calls for one town in one visit, before SPEED_MULTIPLIER.
   MAX_CALLS_PER_VISIT = 4,
