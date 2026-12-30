@@ -313,3 +313,75 @@ global record TownTransportReader
 	sample : function(s : TownControlState, now : number, controlled : {Engine.Entity}, allTowns : {Engine.Entity})
 	roadRatio : function(edge : Engine.Entity) : number | nil, number | nil
 end
+
+-- The density test (throwaway build).
+global record DensityBuilding
+	x : number
+	y : number
+	type : integer   -- 1..3 = homes, shops, industry
+	level : integer
+	capacity : integer
+end
+
+global record DensitySpot
+	x : number
+	y : number
+	type : integer
+	place : string   -- "full" or "edge"
+	half : string    -- "west" or "east"
+	near : integer   -- buildings within 100 m
+	open : integer   -- buildings below level 3 within 40 m
+end
+
+global record DensityChange
+	id : integer
+	kind : string
+	type : integer
+	half : string
+	crossed : boolean   -- the building is in the other half than the request
+	dist : number
+	levelWas : integer
+	level : integer
+	capacityWas : integer
+	capacity : integer
+end
+
+global record DensityResult
+	upgrades : boolean
+	place : string
+	type : integer
+	changes : {DensityChange}
+end
+
+global record DensityHold
+	town : integer
+	active : boolean   -- the growth control leaves the town alone while true
+end
+
+global record DensityTestState
+	phase : string   -- wait, settle, run, done
+	nextMs : number
+	hold : DensityHold
+	lineX : number
+	spots : {DensitySpot}
+	wanted : {number}
+	before : {integer : DensityBuilding}
+	round : integer
+	index : integer
+	upgrades : boolean
+	sentMs : number
+	changedMs : number
+	results : {DensityResult}
+end
+
+global record TownDensityTest
+	PREFIX : string
+	typeName : function(t : integer) : string
+	middle : function(buildings : {integer : DensityBuilding}) : number
+	halfOf : function(x : number, lineX : number) : string
+	pickSpots : function(buildings : {integer : DensityBuilding}, lineX : number, perGroup : integer) : {DensitySpot}
+	diff : function(before : {integer : DensityBuilding}, after : {integer : DensityBuilding}, spot : DensitySpot, lineX : number) : {DensityChange}
+	changeText : function(c : DensityChange) : string
+	summary : function(results : {DensityResult}) : {string}
+	halfText : function(buildings : {integer : DensityBuilding}, lineX : number, half : string) : string
+end

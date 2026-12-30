@@ -23,6 +23,7 @@ local town_cargo_util = ug_require "::/game_mechanics/towns/town_cargo_util.tl" 
 local MOD_ID <const> = "trexarming_urban_development"
 local STATE_VERSION <const> = 1
 local VANILLA_GAME_SCRIPT <const> = "::/game_mechanics/towns/town_cargo.gs"
+local DENSITY_TEST_SCRIPT <const> = "trexarming_urban_development::/urban_development/density_test.gs"
 
 -- Caches only: game scripts run in several Lua states, so durable data lives in the script state.
 local nextStepMs : number = 0
@@ -94,6 +95,20 @@ local function vanillaTownData(e : Engine.Entity) : TownsGrowthState.TownData
   end
   local st = comp.state
   return st and st.townState and st.townState[e] or nil
+end
+
+-- The town the density test (throwaway build) is using, or nil.
+local function densityTestTown() : integer
+  local scriptEntity = api.engine.system.gameScriptSystem.getEntityForGameScript(DENSITY_TEST_SCRIPT)
+  local comp = api.engine.getComponent(scriptEntity, api.type.ComponentType.GAME_SCRIPT) as Engine.Component.GameScript<DensityTestState>
+  local hold : DensityHold = nil
+  if comp.state_native then
+    local found = comp.state_native:findPath({"hold"}) as NativeLuaTable
+    hold = found and found:asTable() as DensityHold or nil
+  elseif comp.state then
+    hold = comp.state.hold
+  end
+  return hold and hold.active and hold.town or nil
 end
 
 local function clamp(x : number, lo : number, hi : number) : number
@@ -458,6 +473,7 @@ local function visit(s : TownControlState, ctx : StepContext, e : Engine.Entity,
   local vanilla = vanillaTownData(e)
   if vanilla == nil then return end   -- the base script has not seen this town yet; try again next step
   entry.lastMs = ctx.now
+  if densityTestTown() == (e as integer) then return end   -- the density test sends this town's requests
   if entry.landUse == nil then entry.landUse = currentLandUse(town) end   -- an entry rebuilt by migrate
 
   local buildingList = ctx.buildings[e] or {}

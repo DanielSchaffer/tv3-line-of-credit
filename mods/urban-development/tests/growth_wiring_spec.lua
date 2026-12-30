@@ -419,3 +419,20 @@ test("wiring: towns already off and not in the list are taken over, and given ba
   eq(next(w.state().towns), nil)
   w.restore()
 end)
+
+test("wiring: the town the density test holds is left alone, the others are not", function()
+  local w = setup({ optionOn = true, towns = { [1] = false, [2] = false }, saved = { version = 1, usageMs = 1e9, towns = {
+    [1] = entry({ lastMs = 0, lastLogMs = 1e9, landUse = { 5, 5, 5 }, initial = { 5, 5, 5 } }),
+    [2] = entry({ lastMs = 0, lastLogMs = 1e9, landUse = { 5, 5, 5 }, initial = { 5, 5, 5 } }),
+  } } })
+  local realGet = _G.api.engine.getComponent
+  _G.api.engine.getComponent = function(e, kind)
+    local got = realGet(e, kind)
+    if kind == _G.api.type.ComponentType.GAME_SCRIPT then got.state.hold = { town = 1, active = true } end
+    return got
+  end
+  w.step()
+  w.restore()
+  eq(w.count("init", 1), 0, table.concat(w.log, "|"))
+  ok(w.count("init", 2) > 0, "town 2 is visited")
+end)

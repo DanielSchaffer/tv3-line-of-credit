@@ -59,6 +59,13 @@ Target capacities are tables `[type 1..3][level 1..4]`, and the level mix is ste
 - **Outer areas as the centre grows** (year A, growing towns): the share of level-1 buildings that went up in level was 12.7% at 0-100 m, 17% at 100-200 m, 23.3% at 200-300 m, 16.8% at 300-400 m, 9.1% at 400-500 m, 1.3% at 500-600 m and 0 of 349 beyond 600 m. The level 2 share rose from 24% to 35% at 300-400 m and from 7% to 13% at 400-500 m. So the dense zone moved outward by about one band in a year (**inferred** from two snapshots), and areas more than 500 m out stayed level 1. How far out depends on the town's size, and one year of 10 growing towns cannot show a limit.
 - New buildings: 466 in year A (the log's `new`, all level 1), 407 of them more than 300 m out (0-100 m 6, 100-200 m 7, 200-300 m 46, 300-400 m 85, 400-500 m 118, 500-600 m 109, 600 m and more 95). By type: homes 47%, shops 32%, industry 21%.
 
+## Holding upgrades back in one place
+
+Whether a script can keep one district low while another gets denser is being tested on branch `density-test` (log prefix `TDENS`); no game result yet.
+
+- `makeTownDevelopAtCmd`'s third argument is declared only as "Whether to upgrade buildings", and its command as adding "new buildings or street segments ... at the given position" (`api/tealdef/api/cmd.d.tl`, **files**). Whether `false` rules out every rise in level or capacity, and what it does where a district is full, is not stated.
+- Development is switched per town, and the custom distribution weights are also per town (`makeTownCustomDistributionWeightsCmd(town, weights)`, "level to capacities distribution weights for each land use type", **files**), so neither can tell two districts of a town apart. The request's position and its `upgradeBuildings` flag are the per-place controls to test. `makeTownBuildingSetBlockedDevelopmentCmd` works per building, but its help text says such a building "can still level up" (next section).
+
 ## Historic preservation and blocking
 
 `TOWN_BUILDING.blockedDevelopment` is set with `makeTownBuildingSetBlockedDevelopmentCmd` (the "Historic Preservation" checkbox in the building window: "Preserves the appearance of the building but it can still level up"). Whether it blocks removal is not stated (**files**).
