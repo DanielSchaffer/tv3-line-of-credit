@@ -32,6 +32,10 @@ check:
 log file="":
     @scripts/staging.sh log {{quote(file)}}
 
+# Snapshot the game's readable files into ~/Workspace/tv3-game-files, commit and tag build-<buildid>
+snapshot-game:
+    @python3 -I scripts/snapshot_game.py --commit
+
 # Run the game's own mod validator on a staged mod (starts the game program briefly; refuses if the game is running)
 validate mod="urban-development":
     @scripts/validate.sh {{quote(mod)}}
