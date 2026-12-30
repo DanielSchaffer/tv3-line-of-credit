@@ -8,6 +8,15 @@ React recipes: `ug_require "/gui/main/react.lua"`. Extension points use resource
 2. **Script** — `react.RegisterPluginRecipe(extensionPoint, "UniqueName", function() → TreeNodeId end)`.
 3. **Sort** — plugins sort by **`order`** (optional `condition` filePath). `priority` in earnings plugin res is **ignored**; use `order` (`game_bar_display_earnings_plugin/game_bar_display_earnings.res.lua`).
 
+## What a recipe may return
+
+A recipe made with `RegisterRecipe` or `RegisterPluginRecipe` must return a **layout** (`BoxLayout`, `FloatingLayout`, `TableLayout`, ...), never a widget such as `Button` or `TextView`. Put a single widget in `builtin.BoxLayout{ children = { widget } }`.
+
+- **Seen in game** (2026-12-30): a `MainModButtonAreaExtension` plugin that returned a `Button` failed with `Recipe child must be a layout`, and the whole game UI did not load ("Failed during startup"). The type check does not catch it, because every node is a `TreeNodeId`.
+- `nil` (draws nothing) is also accepted: base plugins do that in the map editor (**files**).
+- A `RegisterWrapperRecipe` recipe returns the thing it wraps, e.g. `builtin.Window` (**files**: `react.lua`).
+- Children of a layout, and the `content` of `Window`, `Button`, `ComboBoxItem` and `ScrollArea`, may be widgets or recipes; `Component` takes a layout in `layout` (**files**: how the base GUI uses them).
+
 ## Extension points (base-registered)
 
 | Point | Where registered |
