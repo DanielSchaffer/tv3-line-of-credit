@@ -46,6 +46,26 @@ Module-level globals can exist in multiple Lua VM copies; durable data belongs i
 - **game**: the log shows `Resetting Lua StateProvider` shortly after the load finished. The copies look like extra Lua states the engine creates, not reloads of the script's saved state (inferred).
 - **game** (2026-12-29, a save with 16 towns, normal speed): the calls are shared out between the copies rather than each copy getting every step. One copy, doing work only it held, got 283 `update` calls in about 590 s of game time, one in about 10 of the 200 ms simulation steps (the step length is **inferred** from logged `gameTime` values, all multiples of 200). Time a copy's work by how many calls it gets, not by steps. Not measured at higher game speeds.
 
+## Threads and parallel work
+
+### Game scripts
+
+- The [wiki's Game Scripts page](https://wiki.transportfever3.com/doku.php?id=modding:scripting:gamescripts), which says it is not yet adapted for TF3, has `updateScript` "executed in parallel for every game script" and says it "may not write the state itself". It speaks of every game script, not of copies of one. The base TF3 `loan.script.tl` calls `state:set()` from `update`, so the second statement does not describe TF3 (**files**).
+- "The engine runs game scripts on its Sim Pool threads, each with its own Lua state": **community**, reverse-engineered ([road names notes](https://github.com/k8se10/TF3OpenAPI/blob/main/re_notes/map_export/road_names.md); [Lua VM notes](https://github.com/k8se10/TF3OpenAPI/blob/main/re_notes/scripting/lua_vm.md) list the Sim Pool threads as running `update`). This would explain the module copies above (**inferred**).
+- The game binary has a symbol for `ThreadPool::Enqueue` of `GameScriptSystem::Update` work that returns a `JoiningFuture` (**files**). That the simulation waits for that work is **inferred** from the name.
+- Unknown: whether copies of one script run at the same time, when the engine adds copies, and whether an `update` has a time budget.
+
+### GUI: work in another thread
+
+These are GUI (react) calls (`base/tealdef/scripts/react.d.tl`, `gui/main/react.lua`, `gui/main/engine_react_util.tl`). All **files**, not tested in game.
+
+- `react.enqueueParallel(useFnName, params, join)` "computes result in another thread". `useFnName` is a `file.script@table.function` reference. The function gets `params`; its return value is passed to `join(result, params)` on the main thread, once the parallel react work is complete.
+- `engine_react_util.useStepStateParallel(useFnName, params, finalize, …)` wraps it as react state: it calls the function directly for the first value, then enqueues it on every GUI step and stores `finalize(result, params, old)` when that differs.
+- The function is not limited to its params. The base `town_util_parallel.script` functions, used by the town windows, `ug_require` modules and read the engine through `api.engine` (components, systems, `util`), another game script's state among them, and `api.res`. Unknown: whether it may send commands or call GUI APIs, and what module-level variables it sees.
+- `react.enqueueDeferredStep(fn, scope)` runs `fn` "with restricted api, in parallel to rendering preparations"; the restriction is not listed. `onStepTimer` callbacks run this way.
+- `getGameStepTimes()` returns the simulation update time and is GUI only (`api/tealdef/api/gui.d.tl`).
+- `Async<T>` (`api/tealdef/api/type.d.tl`) wraps the game's own tasks, such as listing savegames. No declaration that submits a mod's function as one was found.
+
 ## Lifecycle events (`id == ""`)
 
 | `name` | Typical base behavior |

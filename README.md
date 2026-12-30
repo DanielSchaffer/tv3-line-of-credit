@@ -108,6 +108,20 @@ Exit codes: 0 passed (also with warnings), 1 failed (`criticalPc` or `criticalCo
 4. In a settled town, with Debug Mode on, compare the row with the capacity table in the town's debug panel; set `TARGET_MODE` in `config.tl` to `"unweighted"` to compare.
 5. Load a map with many towns and watch the frame rate.
 
+## Snapshotting the game files
+
+`just snapshot-game` copies the readable files of the installed Transport Fever 3 build into `~/Workspace/tv3-game-files` (or `TF3_SNAPSHOT_DIR`), commits them and tags the commit `build-<buildid>`, so builds can be compared after a game update. A repeat run on the same build leaves the tag where it is. It takes about a minute and only reads the install.
+
+After a game update, start the game once first: the game version comes from its log. Then compare two tags:
+
+```fish
+git -C ~/Workspace/tv3-game-files tag
+git -C ~/Workspace/tv3-game-files diff --stat build-<old> build-<new>
+git -C ~/Workspace/tv3-game-files diff build-<old> build-<new> -- files/<path>
+```
+
+That is a local git repository with no remote, holding the publisher's files: never push it or copy its contents here. See its `SNAPSHOT.md` for what is included.
+
 ## Switching the staging link between branches
 
 Instead of copying a mod into the staging area, symlink it to a branch with [`just`](https://github.com/casey/just) (`tools/setup.sh` installs it; put mise's tools on your PATH with `mise activate`, or run `mise exec -- just ...`). Run these from the main checkout or any worktree:
