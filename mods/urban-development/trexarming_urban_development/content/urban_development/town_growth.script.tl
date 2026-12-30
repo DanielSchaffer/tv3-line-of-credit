@@ -313,13 +313,11 @@ local function chooseSites(ctx : StepContext, s : TownControlState, e : Engine.E
   local stops : {TownStopRecord} = {}
   for _, rec in pairs(s.stops) do stops[#stops + 1] = rec end
   local townState = town_util.externalGetTownState(e)
-  -- Truck route scores of the segments beside industry (route_reader.tl); nil until a search has finished.
-  local tripScores : {integer : number} = s.routes and s.routes.scores and s.routes.scores[e as integer]
-  local tripValues : {number} = {}
-  for _, value in pairs(tripScores or {}) do tripValues[#tripValues + 1] = value end
-  local tripMedian = score.median(tripValues)
+  -- Truck trip times of the segments beside industry (route_reader.tl); nil until a search has finished.
+  local tripTimes : {integer : number} = s.trips and s.trips.times and s.trips.times[e as integer]
+  local tripOdds, tripMedian = score.tripOdds(tripTimes or {})
   local params : TownNeedsParams = {
-    routes = tripScores ~= nil,
+    routes = tripTimes ~= nil,
     roadBonus = score.roadBonus(config.ROAD_BONUS, town_util.getRatingSensitivity(townState, "traffic_congestion"), config.ROAD_SENSITIVITY_CAP),
     shopsFull = config.NEAR_SHOPS_FULL, homesFull = config.NEAR_HOMES_FULL,
     noiseSensitivity = town_util.getRatingSensitivity(townState, "noise"), noiseCap = config.NOISE_CAP,
@@ -337,7 +335,7 @@ local function chooseSites(ctx : StepContext, s : TownControlState, e : Engine.E
       stop = score.bestStop(at.x, at.y, stops, config.STOP_RANGE_METRES, config.NO_ROOM_FACTOR),
       road = score.roadValue(ratio, config.FREE_FLOW_RATIO),
       fastRoad = score.roadValue(speed, config.FREE_FLOW_RATIO * config.FAST_ROAD_LIMIT),
-      trip = score.tripFactor(tripScores and tripScores[id], tripMedian, config.ROUTE_POWER, config.ROUTE_CAP),
+      trip = tripOdds[id] or 1,
     }
   end
   timing.slow("visit-site-values", since, e)
@@ -437,12 +435,12 @@ local function chooseSites(ctx : StepContext, s : TownControlState, e : Engine.E
   since = timing.ms()
   local picks = steering.choose(siteTypes, shortfall, wanted, math.random, weigh)
   timing.slow("visit-picks", since, e)
-  if tripScores then
+  if tripTimes then
     for _, pick in ipairs(picks) do
       local edge = candidates[pick.site]
       if pick.type == 3 then
-        say(string.format("%s ROUTES %s: industry call to segment %d, score %s (median %.2f), odds x%.2f", glog.PREFIX,
-          api.engine.util.getEntityName(e), edge, tripScores[edge] and string.format("%.2f", tripScores[edge]) or "none",
+        say(string.format("%s ROUTES %s: industry call to segment %d, trip %s (median %.0f s), odds x%.2f", glog.PREFIX,
+          api.engine.util.getEntityName(e), edge, tripTimes[edge] and string.format("%.0f s", tripTimes[edge]) or "none",
           tripMedian, base[pick.site].trip))
       end
     end

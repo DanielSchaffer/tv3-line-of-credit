@@ -1,7 +1,7 @@
--- ENGINE: scores the street segments beside industry by their truck routes to the towns that want cargo
--- (destinations.tl), for the growth control to prefer good ones. Its own search (route_graph.tl) over every street's
--- truck lanes, a slice per update. One copy of the script does it and saves the scores in the script state; a round is
--- started again ROUTE_REFRESH_MS after the last ended. A failure drops the scores, so industry is placed by the other
+-- ENGINE: times the truck routes from the street segments beside industry to the towns that want cargo
+-- (destinations.tl), for the growth control to prefer quick ones. Its own search (route_graph.tl) over every street's
+-- truck lanes, a slice per update. One copy of the script does it and saves the times in the script state; a round is
+-- started again ROUTE_REFRESH_MS after the last ended. A failure drops the times, so industry is placed by the other
 -- needs alone. Log prefix: TGROW ROUTES.
 local config = ug_require "trexarming_urban_development::/urban_development/growth_config.tl" as TownControlConfig
 local graph = ug_require "trexarming_urban_development::/urban_development/route_graph.tl" as TownRouteGraph
@@ -23,10 +23,8 @@ end
 
 local record Candidate
   edge : integer
-  x : number
-  y : number
   lanes : {Lane}
-  sum : number
+  trips : {integer : number}   -- round-trip driving seconds, per destination it has a route to and from
 end
 
 local record TownWork
@@ -146,8 +144,7 @@ local function candidateStep(town : TownWork, siteOf : function(Engine.Entity) :
               and api.engine.getComponent(e, api.type.ComponentType.BASE_EDGE_STREET) ~= nil then
               local lanes = truckLanes(e)
               if #lanes > 0 then
-                town.candidates[#town.candidates + 1] = { edge = e as integer, x = (base.position0.x + base.position1.x) / 2,
-                  y = (base.position0.y + base.position1.y) / 2, lanes = lanes, sum = 0 }
+                town.candidates[#town.candidates + 1] = { edge = e as integer, lanes = lanes, trips = {} }
               end
             end
           end
@@ -194,7 +191,7 @@ local function graphStep(work : Job) : function() : boolean
   end
 end
 
--- One destination: the search back to it (times there) and from it (times back), then what each site gets from it.
+-- One destination: the search back to it (times there) and from it (times back), then the trip of each site.
 local function destinationStep(work : Job, dest : TownMarket) : function() : boolean
   local starts : {string} = nil
   local there : Search = nil
@@ -225,13 +222,12 @@ local function destinationStep(work : Job, dest : TownMarket) : function() : boo
           local out = graph.trip(there, c.lanes, true)
           local home = graph.trip(back, c.lanes, false)
           if out ~= nil and home ~= nil then
-            local straight = math.sqrt((c.x - dest.x) ^ 2 + (c.y - dest.y) ^ 2)
-            c.sum = c.sum + dest.weight * score.tripRate(straight, out as number, home as number, config.ROUTE_TIME_FACTOR, config.ROUTE_STOP_SECONDS)
+            c.trips[dest.id] = config.ROUTE_TIME_FACTOR * (out as number + home as number)
           end
         end
       end
     end
-    timing.slow("route-score-sites " .. dest.name, since)
+    timing.slow("route-site-times " .. dest.name, since)
     return true
   end
 end
@@ -247,7 +243,7 @@ local function newJob(now : number, controlled : {Engine.Entity}, hooks : TownRo
     work.dests = destinations.choose(markets())
     timing.slow("route-markets", since)
     if work.truck == nil or #work.dests == 0 then
-      say(work.truck == nil and "no truck on sale, industry not scored" or "no town has unmet demand, industry not scored")
+      say(work.truck == nil and "no truck on sale, industry routes not timed" or "no town has unmet demand, industry routes not timed")
       work.steps = { work.steps[1] }
       return true
     end
@@ -266,24 +262,36 @@ local function newJob(now : number, controlled : {Engine.Entity}, hooks : TownRo
   return work
 end
 
--- The score of each site is the mean over the destinations other than its own town, weighted by unmet demand.
+-- The time of each site is the mean over the destinations other than its own town, weighted by unmet demand. Every site
+-- of a town counts the same destinations, those any of them has a route to: a site without one counts the slowest time
+-- another site of the town has to it, so that missing a far town does not make it look quick.
 local function result(work : Job) : {integer : {integer : number}}
   local out : {integer : {integer : number}} = {}
   for _, town in ipairs(work.towns) do
     local weight = 0.0
+    local sums : {number} = {}
+    for i = 1, #town.candidates do sums[i] = 0 end
     for _, d in ipairs(work.dests) do
-      if d.id ~= town.id then weight = weight + d.weight end
+      local slowest : number = nil
+      for _, c in ipairs(town.candidates) do
+        local t = c.trips[d.id]
+        if t ~= nil and (slowest == nil or t > slowest) then slowest = t end
+      end
+      if slowest ~= nil then
+        weight = weight + d.weight
+        for i, c in ipairs(town.candidates) do sums[i] = sums[i] + d.weight * (c.trips[d.id] or slowest) end
+      end
     end
-    if weight > 0 and #town.candidates > 0 then
-      local scores : {integer : number} = {}
+    if weight > 0 then
+      local times : {integer : number} = {}
       local values : {number} = {}
       for i, c in ipairs(town.candidates) do
-        values[i] = c.sum / weight
-        scores[c.edge] = values[i]
+        values[i] = sums[i] / weight
+        times[c.edge] = values[i]
       end
-      out[town.id] = scores
+      out[town.id] = times
       table.sort(values)
-      say(string.format("%s: %d sites scored, score p10 %.2f median %.2f p90 %.2f (straight m per s)", town.name, #values,
+      say(string.format("%s: %d sites timed, trip time p10 %.0f median %.0f p90 %.0f s", town.name, #values,
         values[math.ceil(#values * 0.1)], score.median(values), values[math.ceil(#values * 0.9)]))
     end
   end
@@ -304,7 +312,7 @@ local function claim(state : GameScriptState<TownControlState>, now : number, ho
   if not hooks.isOn() then return end
   local s = timing.get(state)
   if s == nil or s.towns == nil then return end
-  local routes : TownRouteState = s.routes or {}
+  local routes : TownRouteState = s.trips or {}
   local silentMs : number = nil   -- set when another copy's round is taken over
   if routes.owner ~= nil then
     silentMs = now - routes.beatMs
@@ -316,7 +324,7 @@ local function claim(state : GameScriptState<TownControlState>, now : number, ho
   if #controlled == 0 then return end
   if silentMs ~= nil then say(string.format("taking over a round silent for %.0f s of game time", silentMs / 1000)) end
   routes.owner, routes.beatMs = me, now
-  s.routes = routes
+  s.trips = routes
   timing.set(state, s)
   job = newJob(now, controlled, hooks)
 end
@@ -324,20 +332,20 @@ end
 -- Says this copy is still at it; false when another has taken over or the option is off.
 local function beat(state : GameScriptState<TownControlState>, now : number, hooks : TownRouteHooks) : boolean
   local s = timing.get(state)
-  if s.routes == nil or s.routes.owner ~= me then return false end
+  if s.trips == nil or s.trips.owner ~= me then return false end
   local on = hooks.isOn()
-  if on then s.routes.beatMs = now else s.routes.owner = nil end
+  if on then s.trips.beatMs = now else s.trips.owner = nil end
   timing.set(state, s)
   return on
 end
 
 local function publish(state : GameScriptState<TownControlState>, now : number)
   local s = timing.get(state)
-  if s.routes == nil or s.routes.owner ~= me then return end
+  if s.trips == nil or s.trips.owner ~= me then return end
   local since = timing.ms()
-  local scores = result(job)
+  local times = result(job)
   timing.slow("route-result", since)
-  s.routes = { doneMs = now, beatMs = now, scores = scores }
+  s.trips = { doneMs = now, beatMs = now, times = times }
   timing.set(state, s)
   say(string.format("done: %.0f s of game time, %d updates, longest %.0f ms", (now - job.startMs) / 1000, job.updates, job.longestMs))
 end
@@ -388,7 +396,7 @@ function M.update(state : GameScriptState<TownControlState>, now : number, hooks
   end
   pcall(function() : string
     local s = timing.get(state)
-    s.routes = { doneMs = now, beatMs = now }
+    s.trips = { doneMs = now, beatMs = now }
     timing.set(state, s)
     return ""
   end)

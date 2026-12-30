@@ -62,12 +62,6 @@ function M.pick(weights : {number}, count : integer, rand : function() : number)
   return out
 end
 
--- What a truck is paid for, per second: straight distance over the round trip's driving time (`there` + `back`, seconds,
--- from lane lengths and speeds; `factor` brings them to real driving) plus the time at the two stops.
-function M.tripRate(straight : number, there : number, back : number, factor : number, stops : number) : number
-  return straight / (factor * (there + back) + stops)
-end
-
 function M.median(values : {number}) : number
   local sorted : {number} = {}
   for i, v in ipairs(values) do sorted[i] = v end
@@ -77,11 +71,24 @@ function M.median(values : {number}) : number
   return (sorted[math.floor((n + 1) / 2)] + sorted[math.floor(n / 2) + 1]) / 2
 end
 
--- The odds factor of an industry site from its score against the town's median score: (score / median) ^ power, kept
--- between 1 / cap and cap, so it is a preference and rules nothing out. 1 for a site with no score.
-function M.tripFactor(score : number | nil, median : number, power : number, cap : number) : number
-  if score == nil or median <= 0 then return 1 end
-  return math.max(1 / cap, math.min(cap, (score as number / median) ^ power))
+-- The odds factor of each of a town's industry sites by the rank of its trip time among them: 2 for the quickest, 1 for
+-- the median and 0.5 for the slowest, smooth between; sites with equal times share a rank. Also returns the median time.
+function M.tripOdds(times : {integer : number}) : {integer : number}, number
+  local sorted : {number} = {}
+  for _, t in pairs(times) do sorted[#sorted + 1] = t end
+  table.sort(sorted)
+  local first : {number : integer} = {}
+  local last : {number : integer} = {}
+  for i, t in ipairs(sorted) do
+    first[t] = first[t] or i
+    last[t] = i
+  end
+  local odds : {integer : number} = {}
+  for site, t in pairs(times) do
+    local rank = #sorted > 1 and ((first[t] + last[t]) / 2 - 1) / (#sorted - 1) or 0.5
+    odds[site] = 2 ^ (1 - 2 * rank)
+  end
+  return odds, M.median(sorted)
 end
 
 return M

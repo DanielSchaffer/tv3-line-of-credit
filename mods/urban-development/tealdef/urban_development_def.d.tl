@@ -91,9 +91,6 @@ global record TownControlConfig
 	LOG_DAYS : number
 	TOP_UP_MISS_LIMIT : integer
 	ROUTE_TIME_FACTOR : number
-	ROUTE_STOP_SECONDS : number
-	ROUTE_POWER : number
-	ROUTE_CAP : number
 	ROUTE_SITE_RADIUS : number
 	ROUTE_START_MS : number
 	ROUTE_REFRESH_MS : number
@@ -222,7 +219,7 @@ global record TownControlState
 	usageMs : number        -- game time of the last stop sample (the gate for the one copy that samples)
 	searchCursor : integer  -- which controlled town the next sample searches around
 	topUpBroken : boolean
-	routes : TownRouteState  -- nil until the first search of industry routes
+	trips : TownRouteState   -- nil until the first search of industry routes
 end
 
 global record TownControlStateLogic
@@ -244,9 +241,8 @@ global record TownSiteScore
 	roadValue : function(lowestRatio : number | nil, freeAt : number) : number
 	roadBonus : function(base : number, sensitivity : number, cap : number) : number
 	pick : function(weights : {number}, count : integer, rand : function() : number) : {integer}
-	tripRate : function(straight : number, there : number, back : number, factor : number, stops : number) : number
 	median : function(values : {number}) : number
-	tripFactor : function(score : number | nil, median : number, power : number, cap : number) : number
+	tripOdds : function(times : {integer : number}) : {integer : number}, number
 end
 
 global record TownBuildingSite
@@ -286,7 +282,7 @@ global record TownSiteValues
 	homes : number
 	noiseRank : number       -- 0 the quietest of the pool, 1 the loudest
 	supply : number          -- 1 when supplied, else 0
-	trip : number            -- the factor from the site's truck route score, 1 when it has none
+	trip : number            -- the factor from the rank of the site's trip time, 1 when it has none
 end
 
 global record TownNeedsParams
@@ -295,7 +291,7 @@ global record TownNeedsParams
 	homesFull : number
 	noiseSensitivity : number
 	noiseCap : number
-	routes : boolean         -- the town has route scores, so fastRoads counts free flow only
+	routes : boolean         -- the town has trip times, so fastRoads counts free flow only
 end
 
 global record TownSiteFactors
@@ -388,7 +384,7 @@ global record TownRouteState
 	owner : string           -- the copy of the script searching now; nil between rounds
 	beatMs : number          -- when it last said so
 	doneMs : number          -- when the last round ended
-	scores : {integer : {integer : number}}   -- per town, per street segment
+	times : {integer : {integer : number}}    -- mean round-trip seconds, per town, per street segment
 end
 
 global record TownRouteHooks

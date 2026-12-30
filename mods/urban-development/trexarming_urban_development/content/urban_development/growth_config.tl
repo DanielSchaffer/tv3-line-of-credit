@@ -53,16 +53,12 @@ local M : TownControlConfig = {
   -- with this speed limit (metres per second; 27.78 is 100 km/h, the slowest highway) or faster, less for a slower or jammed
   -- one. Shipped speed limits: town streets 30 to 60 km/h, country roads 60 and 80, highways 100 and 120 (street templates).
   FAST_ROAD_LIMIT = 27.78,
-  -- Industry sites and truck routes (route_reader.tl). A site's score is the mean, over the ROUTE_DESTINATIONS towns
-  -- with the most unmet demand (weighted by it), of straight distance / (round trip driving time x ROUTE_TIME_FACTOR +
-  -- ROUTE_STOP_SECONDS). The odds of an industry site are times (score / the town's median) ^ ROUTE_POWER, kept within
-  -- 1 / ROUTE_CAP and ROUTE_CAP. While a town has scores, fast roads count for industry as for other buildings (free
-  -- flow only), since the route already counts speed.
+  -- Industry sites and truck routes (route_reader.tl). A site's value is its mean round-trip driving time, weighted by
+  -- unmet demand, to the other towns that have some; lower is better. The odds of an industry site go by the rank of its
+  -- time within its town (site_score.tl, tripOdds). While a town has times, fast roads count for industry as for other
+  -- buildings (free flow only), since the route already counts speed.
   ROUTE_TIME_FACTOR = 1.43,   -- real driving over lane length / speed, measured
-  ROUTE_STOP_SECONDS = 120,
-  ROUTE_POWER = 4,            -- the 90th percentile site's score is 5 to 32% above the 10th's (measured in one save)
-  ROUTE_CAP = 1.5,
-  ROUTE_SITE_RADIUS = 200,    -- streets this close to an industry building are scored
+  ROUTE_SITE_RADIUS = 200,    -- streets this close to an industry building get a trip time
   ROUTE_START_MS = 60000,     -- nothing is searched in the first minute of a session
   ROUTE_REFRESH_MS = 900000,  -- simulation time between the end of one search round and the next
   ROUTE_BUDGET_MS = 50,       -- search work per update of the one copy doing it

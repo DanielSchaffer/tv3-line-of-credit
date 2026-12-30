@@ -1,4 +1,4 @@
--- Specs for the industry truck routes: the search (route_graph.tl), the choice of destinations, the scoring, and a
+-- Specs for the industry truck routes: the search (route_graph.tl), the choice of destinations, the odds, and a
 -- whole search round of route_reader.tl against a fake engine.
 local test, eq, ok = T.test, T.eq, T.ok
 local graph = ug_require "/urban_development/route_graph.tl"
@@ -42,17 +42,18 @@ test("routes: destinations are all towns with unmet demand, the most first", fun
   eq(#chosen, 3); eq(chosen[1].id, 3); eq(chosen[2].id, 1); eq(chosen[3].id, 4)
 end)
 
-test("routes: score is straight distance over round trip time with stops; the factor is relative to the median and capped", function()
-  near(score.tripRate(3000, 100, 100, 1.43, 120), 3000 / 406)
+test("routes: odds go by rank of trip time, 2 for the quickest, 1 for the median, 0.5 for the slowest", function()
   near(score.median({ 3, 1, 2 }), 2); near(score.median({ 4, 1, 2, 3 }), 2.5); eq(score.median({}), 0)
-  near(score.tripFactor(1.05, 1, 4, 1.5), 1.05 ^ 4)
-  near(score.tripFactor(10, 1, 4, 1.5), 1.5)
-  near(score.tripFactor(0, 1, 4, 1.5), 1 / 1.5)
-  eq(score.tripFactor(nil, 1, 4, 1.5), 1)
-  eq(score.tripFactor(1, 0, 4, 1.5), 1)
+  local odds, median = score.tripOdds({ [1] = 900, [2] = 300, [3] = 400, [4] = 350, [5] = 500 })
+  near(median, 400)
+  near(odds[2], 2); near(odds[4], 2 ^ 0.5); near(odds[3], 1); near(odds[5], 2 ^ -0.5); near(odds[1], 0.5)
+  local tied = score.tripOdds({ [1] = 100, [2] = 100, [3] = 200 })
+  near(tied[1], 2 ^ 0.5); near(tied[2], tied[1]); near(tied[3], 0.5)
+  near(score.tripOdds({ [7] = 100 })[7], 1)
+  eq(next((score.tripOdds({}))), nil)
 end)
 
-test("routes: only industry takes the route factor, and with route scores its roads count free flow only", function()
+test("routes: only industry takes the route factor, and with trip times its roads count free flow only", function()
   local params = { roadBonus = 1, shopsFull = 40, homesFull = 40, noiseSensitivity = 1, noiseCap = 3, routes = true }
   local v = { closeness = 1, stop = 0, road = 1, fastRoad = 0.5, trip = 1.3 }
   for _, sub in ipairs(config.SUB_TYPES) do
@@ -64,7 +65,7 @@ end)
 
 -- A road of five lane nodes from town 1's industry (segment 10) to town 2, with a second segment (11) further from it.
 local function world()
-  local w = { log = {}, on = true, clock = 0, tick = 0, removed = {} }   -- tick: microseconds per clock reading
+  local w = { log = {}, on = true, clock = 0, tick = 0, removed = {}, demanding = {} }   -- tick: microseconds per clock reading
   local TRUCK, NORMAL, ROAD = 7, 1, 2
   local function lane(from, to) return { conns = { { entity = from, index = 0 }, { entity = to, index = 0 } },
     geometry = { length = 500 }, speedLimit = 10, curveSpeedLimit = 0, forwardOnly = false, transportModes = { [TRUCK] = true } } end
@@ -112,7 +113,7 @@ local function world()
   _G.ug_require = function(path)
     if path == "::/scripts/entity_util.tl" then return { getPosition = function(e) return { x = (e - 1) * 3000, y = 0 } end } end
     if path == "::/game_mechanics/towns/town_util.tl" then
-      return { getCargoSupplyDemands = function(e) return { commercial = e == 2 and { { demand = 8, supply = 0 } } or {} } end }
+      return { getCargoSupplyDemands = function(e) return { commercial = (e == 2 or w.demanding[e]) and { { demand = 8, supply = 0 } } or {} } end }
     end
     return realRequire(path)
   end
@@ -132,25 +133,66 @@ end
 local function runRound(w)
   for now = 0, 200000, 2000 do
     w.step(now)
-    if w.saved.routes and w.saved.routes.doneMs then return now end
+    if w.saved.trips and w.saved.trips.doneMs then return now end
   end
 end
 
-test("routes: a round starts after a minute, scores the industry segments and saves them", function()
+test("routes: a round starts after a minute, times the industry segments and saves the times", function()
   local w = world()
   w.step(0); w.step(59000)
-  eq(w.saved.routes, nil)
+  eq(w.saved.trips, nil)
   local done = runRound(w)
   w.restore()
   ok(done, "the round did not finish: " .. w.text())
-  local scores = w.saved.routes.scores[1]
-  ok(scores[10] and scores[11], w.text())
-  eq(w.saved.routes.owner, nil)
+  local times = w.saved.trips.times[1]
+  eq(w.saved.trips.owner, nil)
   ok(w.text():find("truck fast 90 km/h", 1, true), w.text())
   ok(w.text():find("town2 0/8/0", 1, true), w.text())
-  -- segment 10: straight 2750 m; there 25 + 50 + 50 s, back the same
-  near(scores[10], score.tripRate(2750, 125, 125, config.ROUTE_TIME_FACTOR, config.ROUTE_STOP_SECONDS))
+  -- segment 10: there 25 + 50 + 50 s, back the same; segment 11 is one lane (50 s) nearer each way
+  near(times[10], config.ROUTE_TIME_FACTOR * 250)
+  near(times[11], config.ROUTE_TIME_FACTOR * 150)
+  ok(w.text():find("town1: 2 sites timed, trip time p10 214 median 286 p90 358 s", 1, true), w.text())
   ok(not w.text():find("failed", 1, true), w.text())
+end)
+
+test("routes: a far site with a slow trip ranks behind a near quick one", function()
+  local w = world()
+  -- segment 10 is now 3000 m further from town 2 in a straight line, and still the slower to drive from
+  local getComponent = _G.api.engine.getComponent
+  _G.api.engine.getComponent = function(e, kind)
+    if kind == "EDGE" and e == 10 then return { type = 1, position0 = { x = -3000, y = 0 }, position1 = { x = -2500, y = 0 } } end
+    return getComponent(e, kind)
+  end
+  runRound(w)
+  w.restore()
+  local odds = score.tripOdds(w.saved.trips.times[1])
+  near(odds[10], 0.5, w.text()); near(odds[11], 2, w.text())
+end)
+
+test("routes: a site without a route to a destination counts the town's slowest time to it", function()
+  local w = world()
+  local forEach = _G.api.engine.forEachEntityWithComponent
+  _G.api.engine.forEachEntityWithComponent = function(fn) forEach(fn); fn(3) end
+  -- town 3 wants as much as town 2; segment 11 is cut off from both, segment 12 joins 10's end to town 2
+  local nodes = _G.api.engine.util.octree.findTransportNetworkNodesInCircle
+  _G.api.engine.util.octree.findTransportNetworkNodesInCircle = function(at)
+    if at.x == 6000 then return { { entity = 101, index = 0 } } end
+    return nodes(at)
+  end
+  local getComponent = _G.api.engine.getComponent
+  _G.api.engine.getComponent = function(e, kind)
+    local found = getComponent(e, kind)
+    if kind == "NET" and e == 11 then found.edges[1].conns = { { entity = 200, index = 0 }, { entity = 201, index = 0 } } end
+    if kind == "NET" and e == 12 then found.edges[1].conns[1] = { entity = 101, index = 0 } end
+    return found
+  end
+  w.demanding[3] = true
+  runRound(w)
+  w.restore()
+  local times = w.saved.trips.times[1]
+  -- segment 10: round trips of 150 s to town 2 and 50 s to town 3
+  near(times[10], config.ROUTE_TIME_FACTOR * 100)
+  near(times[11], config.ROUTE_TIME_FACTOR * 100)
 end)
 
 test("routes: a street or building removed during a round is skipped", function()
@@ -169,21 +211,21 @@ end)
 
 test("routes: another copy's round is left alone until it falls silent, and the next waits for the refresh time", function()
   local w = world()
-  w.saved.routes = { owner = "other", beatMs = 100000 }
+  w.saved.trips = { owner = "other", beatMs = 100000 }
   w.step(0); w.step(100000); w.step(110000)
-  eq(w.saved.routes.owner, "other")
+  eq(w.saved.trips.owner, "other")
   w.step(100000 + config.ROUTE_TAKEOVER_MS)
-  ok(w.saved.routes.owner ~= "other", "taken over")
+  ok(w.saved.trips.owner ~= "other", "taken over")
   ok(w.text():find("taking over a round silent for 120 s of game time", 1, true), w.text())
-  w.saved.routes = { doneMs = 200000, beatMs = 200000 }
+  w.saved.trips = { doneMs = 200000, beatMs = 200000 }
   w.restore()
   w = world()
-  w.saved.routes = { doneMs = 100000, beatMs = 100000 }
+  w.saved.trips = { doneMs = 100000, beatMs = 100000 }
   w.step(0); w.step(100000 + config.ROUTE_REFRESH_MS - 1)
-  eq(w.saved.routes.owner, nil)
+  eq(w.saved.trips.owner, nil)
   w.step(100000 + config.ROUTE_REFRESH_MS + config.ROUTE_BEAT_MS)
   w.restore()
-  ok(w.saved.routes.owner ~= nil or w.saved.routes.doneMs > 100000, "a new round")
+  ok(w.saved.trips.owner ~= nil or w.saved.trips.doneMs > 100000, "a new round")
 end)
 
 test("routes: a long round reports its progress, and slow slices are logged with their stage", function()
@@ -199,14 +241,14 @@ test("routes: a long round reports its progress, and slow slices are logged with
   ok(w.text():find("TGROW SLOW route-slice search town2", 1, true), w.text())
 end)
 
-test("routes: a failing search is logged once and drops the scores", function()
+test("routes: a failing search is logged once and drops the times", function()
   local w = world()
-  w.saved.routes = { doneMs = 0, beatMs = 0, scores = { [1] = { [10] = 1 } } }
+  w.saved.trips = { doneMs = 0, beatMs = 0, times = { [1] = { [10] = 1 } } }
   _G.api.res.modelRep.forEachModelWithMetadata = function() error("no models", 0) end
   w.step(0)
   w.step(config.ROUTE_REFRESH_MS + 60000); w.step(config.ROUTE_REFRESH_MS + 70000)
   w.restore()
-  eq(w.saved.routes.scores, nil)
+  eq(w.saved.trips.times, nil)
   local _, count = w.text():gsub("searching truck routes failed", "")
   eq(count, 1, w.text())
 end)
