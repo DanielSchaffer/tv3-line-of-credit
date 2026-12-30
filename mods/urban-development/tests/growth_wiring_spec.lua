@@ -21,7 +21,7 @@ local function setup(opts)
     if not (opts.noBase and opts.noBase[e]) then scriptState.townState[e] = { experience = 0 } end
   end
   _G.api = {
-    type = { ComponentType = { TOWN = TOWN, GAME_TIME = TIME, GAME_SCRIPT = SCRIPTC } },
+    type = { Clock = { new = function() return { getTime = function() return 0 end } end }, ComponentType = { TOWN = TOWN, GAME_TIME = TIME, GAME_SCRIPT = SCRIPTC } },
     util = { getDefaultDayDuration = function() return 1000 end },
     res = { constructionRep = { find = function() return -1 end } },   -- the depot-test mod is not there
     engine = {
@@ -261,8 +261,8 @@ test("wiring: a failing stop reading is logged once and does not give the town b
 end)
 
 -- A visit: the town needs one building and three segments are candidates; the one next to a free stop is drawn most.
--- Runs 300 steps with the given saved stops and returns the develop commands sent.
-local function visits(stops)
+-- Runs 300 steps with the given saved stops (and segment types, normal when not given) and returns the develop commands sent.
+local function visits(stops, types)
   local w = setup({ optionOn = true, towns = { [1] = false }, saved = { version = 1, usageMs = 1e9, towns = { [1] = entry({
     lastMs = 0, lastLogMs = 1e9, landUse = { 5, 5, 11 }, initial = { 5, 5, 11 },
   }) }, stops = stops } })
@@ -274,7 +274,7 @@ local function visits(stops)
   _G.api.engine.getComponent = function(e, kind)
     if kind == "BE" then
       local p = ids[e]
-      return { node0 = e, node1 = e, roadDevelopmentLocked = false, position0 = { x = p.x, y = p.y }, position1 = { x = p.x, y = p.y } }
+      return { node0 = e, node1 = e, type = types and types[e] or 0, roadDevelopmentLocked = false, position0 = { x = p.x, y = p.y }, position1 = { x = p.x, y = p.y } }
     end
     if kind == "BES" then return {} end
     if kind == "NET" then return { edges = {} } end
@@ -284,7 +284,7 @@ local function visits(stops)
   _G.api.engine.util.town.computeActualTownBuildingCapacityPerType = function() return { { 5 }, { 5 }, { 5 } } end
   _G.api.res.getBaseConfig = function() return { economy = { townDevelopment = { townGrowthMinDistrictFraction = 0 } } } end
   _G.api.engine.system.townBuildingSystem.getTown2BuildingMap = function() return { [1] = {} } end
-  _G.api.type["enum"] = { TransportMode = { CAR = 1 } }
+  _G.api.type["enum"] = { BaseEdgeType = { NORMAL = 0, BRIDGE = 1, TUNNEL = 2 }, TransportMode = { CAR = 1 } }
   local at = {}
   _G.api.cmd.makeTownDevelopAtCmd = function(p) return { kind = "develop", e = 1, x = p.x, y = p.y } end
   local realSend = _G.api.cmd.sendCommand
@@ -316,6 +316,12 @@ test("wiring: a town builds less often next to an overcrowded stop than next to 
   ok(full > 0.1, "not ruled out: " .. full)
 end)
 
+test("wiring: tunnels and bridges are never asked to build along", function()
+  local at = visits({}, { [201] = 2, [202] = 1 })
+  ok(#at >= 250, "it kept building: " .. #at)
+  eq(share(at, 0), 1, "every call goes to the street on the ground")
+end)
+
 -- The wiring to the engine: building types arrive as 0/1/2 (PERSON_CAPACITY.type) and the steering works on 1/2/3, and the
 -- town's buildings are turned into sites. Homes, shops and industry stand apart, three segments each lie next to one of
 -- them, and only shops are short: every call must go to the segment whose nearest building is a shop.
@@ -334,7 +340,7 @@ test("wiring: with only shops short, every call goes to the segment next to a sh
   _G.api.engine.getComponent = function(e, kind)
     if kind == "BE" then
       local p = edges[e]
-      return { node0 = e, node1 = e, roadDevelopmentLocked = false, position0 = { x = p.x, y = p.y }, position1 = { x = p.x, y = p.y } }
+      return { node0 = e, node1 = e, type = 0, roadDevelopmentLocked = false, position0 = { x = p.x, y = p.y }, position1 = { x = p.x, y = p.y } }
     end
     if kind == "BES" then return {} end
     if kind == "NET" then return { edges = {} } end
@@ -346,7 +352,7 @@ test("wiring: with only shops short, every call goes to the segment next to a sh
   _G.api.engine.util.town.computeActualTownBuildingCapacityPerType = function() return { { 5 }, { 5 }, { 5 } } end
   _G.api.res.getBaseConfig = function() return { economy = { townDevelopment = { townGrowthMinDistrictFraction = 0 } } } end
   _G.api.engine.system.townBuildingSystem.getTown2BuildingMap = function() return { [1] = { 301, 302, 303 } } end
-  _G.api.type["enum"] = { TransportMode = { CAR = 1 } }
+  _G.api.type["enum"] = { BaseEdgeType = { NORMAL = 0, BRIDGE = 1, TUNNEL = 2 }, TransportMode = { CAR = 1 } }
   local at = {}
   _G.api.cmd.makeTownDevelopAtCmd = function(p) return { kind = "develop", e = 1, x = p.x, y = p.y } end
   local realSend = _G.api.cmd.sendCommand
@@ -375,7 +381,7 @@ test("wiring: a town with no freight still builds industry, next to its industry
   _G.api.engine.getComponent = function(e, kind)
     if kind == "BE" then
       local p = edges[e]
-      return { node0 = e, node1 = e, roadDevelopmentLocked = false, position0 = { x = p.x, y = p.y }, position1 = { x = p.x, y = p.y } }
+      return { node0 = e, node1 = e, type = 0, roadDevelopmentLocked = false, position0 = { x = p.x, y = p.y }, position1 = { x = p.x, y = p.y } }
     end
     if kind == "BES" then return {} end
     if kind == "NET" then return { edges = {} } end
@@ -388,7 +394,7 @@ test("wiring: a town with no freight still builds industry, next to its industry
   _G.api.engine.util.town.computeActualTownBuildingCapacityPerType = function() return { { 5 }, { 5 }, { 5 } } end
   _G.api.res.getBaseConfig = function() return { economy = { townDevelopment = { townGrowthMinDistrictFraction = 0 } } } end
   _G.api.engine.system.townBuildingSystem.getTown2BuildingMap = function() return { [1] = { 301, 302, 303 } } end
-  _G.api.type["enum"] = { TransportMode = { CAR = 1 }, StockListType = { InputStock = 0 } }
+  _G.api.type["enum"] = { BaseEdgeType = { NORMAL = 0, BRIDGE = 1, TUNNEL = 2 }, TransportMode = { CAR = 1 }, StockListType = { InputStock = 0 } }
   local at = {}
   _G.api.cmd.makeTownDevelopAtCmd = function(p) return { kind = "develop", e = 1, x = p.x, y = p.y } end
   local realSend = _G.api.cmd.sendCommand

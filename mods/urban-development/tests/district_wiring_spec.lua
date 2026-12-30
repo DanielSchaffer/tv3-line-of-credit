@@ -36,14 +36,14 @@ local function setup(opts)
     end,
     BASE_EDGE = function(e)
       local p = { x = buildings[e - 100].x, y = 10 }
-      return { node0 = e, node1 = e, roadDevelopmentLocked = false, position0 = p, position1 = p }
+      return { node0 = e, node1 = e, type = 0, roadDevelopmentLocked = false, position0 = p, position1 = p }
     end,
     BASE_EDGE_STREET = function() return {} end,
     TRANSPORT_NETWORK = function() return { edges = {} } end,
     STOCK_LIST = function() return nil end,
   }
   _G.api = {
-    type = { ComponentType = C, Vec2f = { new = function(x, y) return { x = x, y = y } end }, enum = { TransportMode = { CAR = 1 }, StockListType = { InputStock = 0 } },
+    type = { ComponentType = C, Vec2f = { new = function(x, y) return { x = x, y = y } end }, enum = { BaseEdgeType = { NORMAL = 0 }, TransportMode = { CAR = 1 }, StockListType = { InputStock = 0 } },
       EmissionGrid = { Type = { Noise = 0 } } },
     util = { getDefaultDayDuration = function() return 1000 end, powerToDecibel = function(v) return v end },
     res = {

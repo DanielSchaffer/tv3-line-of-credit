@@ -3,7 +3,7 @@ local M : TownRoads = {}
 
 -- Breadth-first walk from `seeds` along connected segments, up to `maxHops` steps and `maxCount` segments found.
 -- `neighbours(id)` lists the segments that share a node with `id`; `usable(id)` says whether a segment may be a
--- target (a locked road is walked through but never a target). Seeds come first, in the given order, then each ring.
+-- target (a locked road or a tunnel is walked through but never a target). Seeds come first, in the given order, then each ring.
 function M.collect(seeds : {integer}, neighbours : function(integer) : {integer}, usable : function(integer) : boolean, maxHops : integer, maxCount : integer) : {integer}
   local out : {integer} = {}
   local seen : {integer : boolean} = {}

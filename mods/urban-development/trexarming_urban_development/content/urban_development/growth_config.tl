@@ -20,7 +20,7 @@ local M : TownControlConfig = {
   STEP_DAYS = 0.5,
   -- A town is visited at most this often, and a step visits at most MAX_TOWNS_PER_STEP towns.
   VISIT_DAYS = 3,
-  MAX_TOWNS_PER_STEP = 2,
+  MAX_TOWNS_PER_STEP = 1,
 
   -- Most makeTownDevelopAtCmd calls for one town in one visit, before SPEED_MULTIPLIER.
   MAX_CALLS_PER_VISIT = 4,
@@ -53,6 +53,8 @@ local M : TownControlConfig = {
   -- with this speed limit (metres per second; 27.78 is 100 km/h, the slowest highway) or faster, less for a slower or jammed
   -- one. Shipped speed limits: town streets 30 to 60 km/h, country roads 60 and 80, highways 100 and 120 (street templates).
   FAST_ROAD_LIMIT = 27.78,
+  -- A part of the growth control's work that takes longer (real time) is logged (timing.tl).
+  SLOW_MS = 30,
   -- The Traffic Sensitivity setting (a multiplier, 0 Off to 3 Extreme, 1 Normal) scales ROAD_BONUS for the town, but at
   -- most to ROAD_SENSITIVITY_CAP times.
   ROAD_SENSITIVITY_CAP = 1.5,

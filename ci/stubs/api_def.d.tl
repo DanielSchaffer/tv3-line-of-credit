@@ -64,6 +64,7 @@ global record Engine
 			position1 : Vec3f
 			roadDevelopmentLocked : boolean
 			roadTemplate : string
+			type : BaseEdgeType
 			distance : number
 		end
 
@@ -169,7 +170,14 @@ global record ApiTypeEmissionGrid
 	Type : ApiTypeEmissionGridType
 end
 
+global record BaseEdgeType
+	NORMAL : BaseEdgeType
+	BRIDGE : BaseEdgeType
+	TUNNEL : BaseEdgeType
+end
+
 global record ApiTypeEnum
+	BaseEdgeType : BaseEdgeType
 	StockListType : ApiTypeStockListType
 	TransportMode : table
 	LineProblem : table
@@ -181,7 +189,13 @@ global record ApiTypeVec2f
 	new : function(number, number) : Vec2f
 end
 
+global record Clock
+	new : function() : Clock
+	getTime : function(Clock) : integer
+end
+
 global record ApiType
+	Clock : Clock
 	ComponentType : ApiTypeComponentType
 	Vec2f : ApiTypeVec2f
 	EmissionGrid : ApiTypeEmissionGrid
