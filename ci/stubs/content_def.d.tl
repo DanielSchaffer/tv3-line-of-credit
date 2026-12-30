@@ -5,16 +5,36 @@ global type TreeNodeId = integer
 global record Recipe3<A, B, C>
 end
 
+global record Recipe0
+	metamethod __call : function(Recipe0) : TreeNodeId
+end
+
+global record Recipe<T>
+	metamethod __call : function(Recipe<T>, T) : TreeNodeId
+end
+
+global record ExtensionPoint0
+end
+
+global record MainModButtonArea
+	MainModButtonAreaExtension : ExtensionPoint0
+end
+
 global record ReactReplacementApi
 	ReplaceRecipe : function<RecipeType>(original : RecipeType, replacement : RecipeType)
 end
 
 global record ReactStateT<T>
 	old : function(ReactStateT<T>) : T
+	set : function(ReactStateT<T>, T)
 end
 
 global record React
+	RegisterRecipe : function(string, function() : TreeNodeId) : Recipe0
 	RegisterRecipe : function<T1, T2, T3>(string, function(T1, T2, T3) : TreeNodeId) : Recipe3<T1, T2, T3>
+	RegisterWrapperRecipe : function<T, W>(string, Recipe<W>, function(T) : TreeNodeId) : Recipe<T>
+	RegisterPluginRecipe : function(ExtensionPoint0, string, function() : TreeNodeId) : Recipe0
+	useState : function(any) : any
 	setMouseTransparent : function(boolean)
 end
 
@@ -35,6 +55,50 @@ global record Builtin
 
 	record Type
 		Orientation : Builtin.Orientation
+		ScrollBarPolicy : Builtin.ScrollBarPolicy
+	end
+
+	record ScrollBarPolicy
+		AlwaysOff : ScrollBarPolicy
+		AsNeeded : ScrollBarPolicy
+	end
+
+	record ButtonParam
+		content : TreeNodeId
+		onClick : function()
+		meta : Builtin.Meta
+	end
+
+	record ComboBoxItemParam
+		value : integer | number | string
+		content : TreeNodeId
+	end
+
+	record ComboBoxParam
+		value : integer | number | string
+		items : {TreeNodeId}
+		onValueChange : function(integer | number | string)
+	end
+
+	record ScrollAreaParam
+		content : TreeNodeId
+		horizontalPolicy : Builtin.ScrollBarPolicy
+		verticalPolicy : Builtin.ScrollBarPolicy
+	end
+
+	record WindowParam
+		id : string
+		title : string
+		closable : boolean
+		movable : boolean
+		onClose : function()
+		content : TreeNodeId
+	end
+
+	record WindowAPI
+		addSingletonWindow : function<T>(Recipe<T>, T)
+		moveSingletonWindowToFront : function<T>(Recipe<T>)
+		removeAllWindows : function<T>(Recipe<T>)
 	end
 
 	record BoxLayoutParam
@@ -57,6 +121,15 @@ global record Builtin
 	BoxLayout : function(Builtin.BoxLayoutParam) : TreeNodeId
 	Component : function(Builtin.ComponentParam) : TreeNodeId
 	TextView : function(Builtin.TextViewParam) : TreeNodeId
+	Button : function(Builtin.ButtonParam) : TreeNodeId
+	ComboBoxItem : function(Builtin.ComboBoxItemParam) : TreeNodeId
+	ComboBox : function(Builtin.ComboBoxParam) : TreeNodeId
+	ScrollArea : function(Builtin.ScrollAreaParam) : TreeNodeId
+	Window : Recipe<Builtin.WindowParam>
+end
+
+global record GameReactGlobals
+	getDefaultWindowApi : function() : Builtin.WindowAPI
 end
 
 global record EngineReactUtil

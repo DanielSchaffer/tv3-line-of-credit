@@ -15,6 +15,7 @@ local needs = ug_require "trexarming_urban_development::/urban_development/site_
 local steering = ug_require "trexarming_urban_development::/urban_development/type_steering.tl" as TownTypeSteering
 local districts = ug_require "trexarming_urban_development::/urban_development/districts.tl" as TownDistricts
 local density = ug_require "trexarming_urban_development::/urban_development/density.tl" as TownDensity
+local heldPlaces = ug_require "trexarming_urban_development::/urban_development/held_places.tl" as TownHeldPlaces
 local districtSeeds = ug_require "trexarming_urban_development::/urban_development/district_seeds.tl" as TownDistrictSeeds
 local reader = ug_require "trexarming_urban_development::/urban_development/transport_reader.tl" as TownTransportReader
 local gstate = ug_require "trexarming_urban_development::/urban_development/growth_state.tl" as TownControlStateLogic
@@ -506,12 +507,14 @@ local function chooseSites(ctx : StepContext, s : TownControlState, e : Engine.E
 
   since = timing.ms()
   local allowed = 0
+  local seen : {TownHeldPlaces.Place} = {}   -- what this visit learned about its places, for the list of held-back places
   local picks = steering.choose(siteTypes, shortfall, ruled and most or wanted, math.random, weigh, function(pick : TownPick) : boolean
     pick.upgrades = true
     if ruled then
       local reach = inReach(pick.site)
       local missing = missingAt(pick.site, reach)
       pick.upgrades = #missing == 0
+      seen[#seen + 1] = { x = points[pick.site].x, y = points[pick.site].y, type = siteTypes[pick.site], missing = missing }
       say(density.requestLine(api.engine.util.getEntityName(e), pick.type, points[pick.site].x, points[pick.site].y, reach, missing))
     end
     if pick.upgrades then allowed = allowed + 1 end
@@ -520,20 +523,27 @@ local function chooseSites(ctx : StepContext, s : TownControlState, e : Engine.E
   timing.slow("visit-picks", since, e)
   for n, pick in ipairs(picks) do logChoice(ctx, e, pick, draws[n], points, near300) end
 
-  if densityOn and ctx.now - entry.lastDensityMs >= config.LOG_DAYS * dayMs() then
+  -- Also at the first visit of a save without a list, so the window does not stay empty until the next line is due.
+  if densityOn and (entry.heldPlaces == nil or ctx.now - entry.lastDensityMs >= config.LOG_DAYS * dayMs()) then
     since = timing.ms()
     entry.lastDensityMs = ctx.now
     if ruled then
       local levels : {integer} = {}
       for k, b in ipairs(siteBuildings) do levels[k] = levelOf(b) end
       local perSite : {{string}} = {}
-      for i = 1, #points do perSite[i] = missingAt(i, inReach(i)) end
+      seen = {}
+      for i = 1, #points do
+        perSite[i] = missingAt(i, inReach(i))
+        seen[i] = { x = points[i].x, y = points[i].y, type = siteTypes[i], missing = perSite[i] }
+      end
+      entry.heldPlaces = ""   -- the sample replaces the list
       say(density.townLine(api.engine.util.getEntityName(e), levels, perSite))
     else
       say(string.format("%s TOWN %s: exempt, %d buildings (the rule starts at %d)", density.PREFIX, api.engine.util.getEntityName(e), #buildings, config.DENSITY_MIN_BUILDINGS))
     end
     timing.slow("visit-density-log", since, e)
   end
+  entry.heldPlaces = ruled and heldPlaces.update(entry.heldPlaces, seen) or ""
   return picks
 end
 
