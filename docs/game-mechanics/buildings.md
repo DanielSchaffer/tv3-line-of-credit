@@ -59,6 +59,25 @@ Target capacities are tables `[type 1..3][level 1..4]`, and the level mix is ste
 - **Outer areas as the centre grows** (year A, growing towns): the share of level-1 buildings that went up in level was 12.7% at 0-100 m, 17% at 100-200 m, 23.3% at 200-300 m, 16.8% at 300-400 m, 9.1% at 400-500 m, 1.3% at 500-600 m and 0 of 349 beyond 600 m. The level 2 share rose from 24% to 35% at 300-400 m and from 7% to 13% at 400-500 m. So the dense zone moved outward by about one band in a year (**inferred** from two snapshots), and areas more than 500 m out stayed level 1. How far out depends on the town's size, and one year of 10 growing towns cannot show a limit.
 - New buildings: 466 in year A (the log's `new`, all level 1), 407 of them more than 300 m out (0-100 m 6, 100-200 m 7, 200-300 m 46, 300-400 m 85, 400-500 m 118, 500-600 m 109, 600 m and more 95). By type: homes 47%, shops 32%, industry 21%.
 
+## Holding upgrades back in one place
+
+`makeTownDevelopAtCmd`'s third argument, `upgradeBuildings`, controls level and capacity per request, so one district can be kept low while another gets denser. Tested with 26 spots in full district middles (homes 10, shops 10, industry 6) of one town of 988 buildings, development off, each spot requested once with `true` and once with `false`, with each type's target 600 above what was built at the start (**game**, one town, one run).
+
+| 26 requests each | Building raised a level or capacity | New building | Nothing |
+|---|---|---|---|
+| `upgradeBuildings` true | 16 | 10 | 0 |
+| `upgradeBuildings` false | 0 | 10 | 16 |
+
+The bullets below are also **game**, one town, one run, unless marked.
+
+- With `false`, no building gained a level or capacity. While one half of the town had only `false` requests and the other only `true`, the `false` half kept its building count, capacity and level counts.
+- Upgrades land next to the requested point: 0 to 25 m away, median 2 m, none in the other half of the town. So density can be controlled almost per building.
+- A raise is a level up or more capacity at the same level (level 3 buildings doubled theirs). A level up does not always add capacity: it stayed the same or, once, halved (36 to 18).
+- New buildings cannot be placed that precisely, with either setting: 65 to 269 m away (median 129 m with `true`, 143 m with `false`), 3 of 20 in the other half. All were level 1.
+- The wanted target held while the script re-sent it just before and after each request. Whether the game keeps it without that was not tested.
+- Not tested: requests at sparse district edges, and level 4 (the town had none).
+- The development switch and the custom distribution weights (`makeTownCustomDistributionWeightsCmd`) are per town, so neither can tell two districts of a town apart (**files**). Blocking a building does not stop it levelling up, according to its help text (next section, **files**).
+
 ## Historic preservation and blocking
 
 `TOWN_BUILDING.blockedDevelopment` is set with `makeTownBuildingSetBlockedDevelopmentCmd` (the "Historic Preservation" checkbox in the building window: "Preserves the appearance of the building but it can still level up"). Whether it blocks removal is not stated (**files**).
@@ -75,13 +94,13 @@ After `refreshConstruction` turned one home into a shop and another into an indu
 
 - Both kept a town and parcels, were in the town's building list with the new capacity type, and had no owner.
 - Both were still standing, with their new type, after 30 days of the town developing by itself followed by saving and loading, and were the same after loading as before saving.
-- Their cargo list was empty (`paramCargo=[]`) and they had no stocks, so they probably ask for no cargo (**inferred**). Sending the town its own cargo needs again gives them some (next section). Whether a later upgrade changes a swapped building is not known.
+- Their cargo list was empty (`paramCargo=[]`) and they had no stocks, so they probably ask for no cargo (**inferred**). Sending the town its own cargo needs again gives them some (below). Whether a later upgrade changes a swapped building is not known.
 
 The construction file sets a town building's type; its capacity and cargo needs come from the construction's params (`capacity`, `cargoTypes`; `townbuildingutil.lua`, **files**). The construction reports a cost of 1000 and a bulldoze cost of 100 (same file, **files**). Not known: whether the town rebuilds the lost home elsewhere.
 
 Four level 1 homes swapped by script, two into industry and two into shops (**game**, 2026-12-30, by Daniel):
 
 - Each kept its construction and building entity ids and stayed level 1. The new file had the home's plot size, and the capacity (3 or 4) moved unchanged from homes to the new type.
-- In a save with limited money the two swaps there left the balance unchanged.
+- In a save with limited money the two swaps there, sent with `ignoreErrors` true and `playerInitiated` false, left the balance unchanged.
 - After `makeTownUpdateCargoNeedsCmd(town, needs, true)` with the town's own unchanged needs, each had the cargo list of its type and an empty input stock for each cargo ([`../api/builder-proposals.md`](../api/builder-proposals.md#swapping-a-constructions-file-by-script)). The ones followed longest still had them 93 days later.
 - No cargo was seen to arrive at a swapped building: every stock read was empty.
