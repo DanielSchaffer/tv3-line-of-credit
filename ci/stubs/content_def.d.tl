@@ -74,6 +74,54 @@ global record GameScriptState<T>
 	get : function(GameScriptState<T>) : T
 	set : function(GameScriptState<T>, T)
 	subscribeToEvent : function(GameScriptState<T>, string)
+	hasEventSubscriptions : function(GameScriptState<T>) : boolean
+end
+
+global addModifier : function<T>(string, T) : T
+
+global record Type
+	type Proposal = Proposal
+	type ProposalData = ProposalData
+end
+
+global record TownMarketingMetadata
+	type ConstructionDesc = table
+end
+
+global record TownAuthorityEventFactors
+	enum EventType
+		"SeveredConnection"
+		"FailedSubsidy"
+		"DemolishedTownBuilding"
+	end
+	score : number
+end
+
+global record TownState
+	record CachedRating
+		value : number
+		critical : boolean
+	end
+	record TownRef
+		entity : Engine.Entity
+	end
+	record Boni
+		reputationRecoveryBoost : number
+	end
+	townEntity : TownRef
+	authorityScore : number
+	constructionBoni : Boni
+	eventFactors : TownAuthorityEventFactors
+	lastApplyTime : integer
+	cachedRatings : {string : CachedRating}
+end
+
+global record TownsState
+	townStates : {TownState}
+end
+
+global record ProposalStats
+	townStats : {Engine.Entity : table}
 end
 
 global record GameScript<T>
@@ -121,6 +169,29 @@ global record TownUtil
 	getXpFactor : function(Engine.Entity) : number
 	externalGetTownState : function(Engine.Entity) : any
 	getRatingSensitivity : function(any, string) : number
+
+	record Rating
+		key : string
+		added : boolean
+		getRating : function(Engine.Entity, TownState) : number
+	end
+	GrowthLevelCacheKey : string
+	SeveredConnectionPenalty : number
+	getAllRatings : function() : {Rating}
+	getRatingFromCache : function(Rating, Engine.Entity, TownState) : TownState.CachedRating
+	getFactorRatingLevel : function(number) : string
+	calculateGrowthLevelMultiplier : function(Engine.Entity, TownState) : number
+	findTownState : function(TownsState, Engine.Entity) : integer, TownState
+	externalGetTownsStateNative : function() : NativeLuaTable
+	logAuthorityRatings : function(Engine.Entity, TownState) : number
+	getSeveredMainConnections : function(Engine.Entity) : {Engine.Entity}
+	getProposalStats : function(Proposal, ProposalData, boolean) : ProposalStats
+	isMarketingActive : function(integer, TownAuthorityEventFactors) : boolean
+	applyEventDecay : function(TownAuthorityEventFactors, integer, integer, number) : TownAuthorityEventFactors
+	applyEventStats : function(TownAuthorityEventFactors, table) : TownAuthorityEventFactors
+	applyMarketingCampaign : function(TownAuthorityEventFactors, table) : TownAuthorityEventFactors
+	changeTownAuthorityPenalty : function(TownAuthorityEventFactors, TownAuthorityEventFactors.EventType, number, ? number) : number
+	recoverReputation : function(TownAuthorityEventFactors, number, {TownAuthorityEventFactors.EventType : number})
 end
 
 global record TownCargoUtil

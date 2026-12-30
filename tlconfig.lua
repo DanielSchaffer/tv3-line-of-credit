@@ -30,6 +30,7 @@ local include_dir = {
   "mods/line-of-credit/tealdef",   -- our own declarations
   "mods/urban-development/tealdef",
   "mods/depot-test/tealdef",
+  "mods/reputation-test/tealdef",
 }
 
 if os.getenv("TL_STUBS") == "1" then

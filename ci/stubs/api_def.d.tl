@@ -14,7 +14,9 @@ global record Vec3f
 end
 
 global record NativeLuaTable
+	find : function(NativeLuaTable, any) : any
 	findPath : function(NativeLuaTable, {any}) : NativeLuaTable
+	insert : function(NativeLuaTable, any, any)
 	asTable : function(NativeLuaTable) : table
 end
 
@@ -49,7 +51,8 @@ global record Engine
 		end
 
 		record GameTime
-			gameTime : number
+			gameTime : integer
+			updateCount : integer
 		end
 
 		record GameScript<T>

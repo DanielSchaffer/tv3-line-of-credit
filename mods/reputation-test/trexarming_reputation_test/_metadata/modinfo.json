@@ -1,0 +1,15 @@
+{
+    "authors": [
+        {
+            "name": "Daniel Schaffer",
+            "role": "CREATOR"
+        }
+    ],
+    "description": "Throwaway test build. Wraps the game's towns script so that reputation keeps working in towns whose development is off, and logs every change. Not for real games.",
+    "name": "Reputation Test (throwaway)",
+    "summary": "Test only: reputation in towns with development off",
+    "tags": [
+        "Script Mod"
+    ],
+    "url": ""
+}

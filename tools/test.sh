@@ -8,5 +8,6 @@ tools/build-lua.sh
 "$LUA" mods/line-of-credit/tests/run.lua
 "$LUA" mods/urban-development/tests/run.lua
 "$LUA" mods/depot-test/tests/run.lua
+"$LUA" mods/reputation-test/tests/run.lua
 tools/test_log.sh
 tools/test_validate.sh

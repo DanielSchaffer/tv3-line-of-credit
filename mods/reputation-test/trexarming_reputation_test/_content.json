@@ -1,0 +1,9 @@
+{
+    "archives": null,
+    "files": [
+        "reputation_test/commands.gs.lua",
+        "reputation_test/commands.script.tl",
+        "reputation_test/hook.script.tl",
+        "reputation_test/towns_wrapper.script.tl"
+    ]
+}

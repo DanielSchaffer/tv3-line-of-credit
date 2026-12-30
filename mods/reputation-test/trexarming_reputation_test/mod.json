@@ -1,0 +1,19 @@
+{
+    "dependencies": null,
+    "incompatibilities": null,
+    "modId": "trexarming_reputation_test",
+    "options": null,
+    "params": [],
+    "postRunScript": {
+        "fileName": ""
+    },
+    "preRunScript": {
+        "fileName": ""
+    },
+    "revision": 1,
+    "runScript": {
+        "fileName": "trexarming_reputation_test::/reputation_test/hook.script@runFn"
+    },
+    "severityAdd": "None",
+    "severityRemove": "None"
+}
