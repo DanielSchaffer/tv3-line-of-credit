@@ -56,7 +56,9 @@ local HeldPlacesContent = react.RegisterRecipe("UrbanDevelopmentHeldPlaces", fun
     towns[#towns + 1] = e
     names[e] = api.engine.util.getEntityName(e)
   end
-  if #towns == 0 then return label("No held-back places recorded yet. Let the game run for a while with the town growth control on.") end
+  if #towns == 0 then
+    return builtin.BoxLayout{ children = { label("No held-back places recorded yet. Let the game run for a while with the town growth control on.") } }
+  end
   table.sort(towns, function(a : Engine.Entity, b : Engine.Entity) : boolean return names[a] < names[b] end)
 
   local chosen = towns[1]
@@ -104,7 +106,8 @@ end)
 
 local HeldPlacesButton = react.RegisterPluginRecipe(main_mod_button_area.MainModButtonAreaExtension, "UrbanDevelopmentHeldPlacesButton", function() : TreeNodeId
   if api.gui.game.isMapEditor() then return nil end
-  return builtin.Button{
+  -- A recipe must give a layout: a bare Button here stops the whole UI from loading.
+  return builtin.BoxLayout{ children = { builtin.Button{
     meta = { tooltip = "Places the density rule holds back; click one to go there" },
     content = label("Held-back places"),
     onClick = function()
@@ -112,7 +115,7 @@ local HeldPlacesButton = react.RegisterPluginRecipe(main_mod_button_area.MainMod
       windows.addSingletonWindow(HeldPlacesWindow, { onClose = function() windows.removeAllWindows(HeldPlacesWindow) end })
       windows.moveSingletonWindowToFront(HeldPlacesWindow)
     end,
-  }
+  } } }
 end)
 
 return { HeldPlacesButton = HeldPlacesButton }

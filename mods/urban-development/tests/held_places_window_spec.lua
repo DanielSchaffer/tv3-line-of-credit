@@ -10,17 +10,39 @@ local function find(node, kind, out)
   return out
 end
 
+-- As the game does: a recipe gives a layout or nothing, a wrapper recipe what it wraps, and a Component's layout is a layout
+-- (docs/api/gui-react-plugins.md, "What a recipe may return").
+local function isLayout(node) return type(node) == "table" and node.kind:match("Layout$") ~= nil end
+local function recipe(name, fn)
+  return function(...)
+    local node = fn(...)
+    if node ~= nil and not isLayout(node) then error("Recipe child must be a layout: " .. name .. " gives a " .. tostring(node.kind)) end
+    return node
+  end
+end
+local function wrapper(name, wrapped, fn)
+  return function(...)
+    local node = fn(...)
+    if node.kind ~= wrapped({}).kind then error("Wrapper recipe " .. name .. " gives a " .. tostring(node.kind)) end
+    return node
+  end
+end
+
 local function setup(towns)
   local w = { states = {} }
   local at
   local builtin = setmetatable({ type = setmetatable({}, { __index = function() return setmetatable({}, { __index = function(_, k) return k end }) end }) },
-    { __index = function(_, kind) return function(p) p.kind = kind; return p end end })
+    { __index = function(_, kind) return function(p)
+      p.kind = kind
+      if p.layout ~= nil and not isLayout(p.layout) then error("Component layout is a " .. tostring(p.layout.kind)) end
+      return p
+    end end })
   local fakes = {
     ["::/gui/main/builtin.lua"] = builtin,
     ["::/gui/main/react.lua"] = {
-      RegisterRecipe = function(_, fn) return fn end,
-      RegisterWrapperRecipe = function(_, _, fn) return fn end,
-      RegisterPluginRecipe = function(_, _, fn) return fn end,
+      RegisterRecipe = recipe,
+      RegisterWrapperRecipe = wrapper,
+      RegisterPluginRecipe = function(_, name, fn) return recipe(name, fn) end,
       useState = function(first)
         at = at + 1
         local i = at
@@ -54,7 +76,7 @@ end
 
 test("held places window: lists the first town's places without a stop; a click moves the camera there", function()
   local w = setup({ [1] = { heldPlaces = "-3832,7527,1,stop" }, [2] = { heldPlaces = "5,6,3,freight;7,8,2,stop+shops" }, [3] = {} })
-  w.button().onClick()
+  find(w.button(), "Button")[1].onClick()
   local rows = find(w.window(), "Button")
   eq(#rows, 1); eq(rows[1].content.text, "shops, missing stop + shops (7,8)")
   local combos = find(w.window(), "ComboBox")
@@ -74,8 +96,8 @@ end)
 
 test("held places window: says so when nothing is recorded yet", function()
   local w = setup({ [1] = {} })
-  w.button().onClick()
+  find(w.button(), "Button")[1].onClick()
   eq(#find(w.window(), "Button"), 0)
-  eq(w.window().content.text:match("^No held%-back places"), "No held-back places")
+  eq(find(w.window(), "TextView")[1].text:match("^No held%-back places"), "No held-back places")
   _G.api = nil
 end)
