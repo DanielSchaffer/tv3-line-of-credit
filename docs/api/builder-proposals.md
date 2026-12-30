@@ -52,3 +52,13 @@ No script in base sources implements fund checks; insufficient cash is **engine-
 ## Permits
 
 `proposalCreate` uses `getCompanyProgressionState` and `guiState.reservedCountPerType`; `proposalPrepareForApply` reserves counts; `proposalApply` clears them (`company.script.tl:559–585`).
+
+## Swapping a construction's file by script
+
+`api.engine.util.proposal` has two calls that return a `Proposal` for `makeWorldBuildProposalCmd(proposal, nil, ignoreErrors, playerInitiated)`. What a swapped town building is like afterwards: [../game-mechanics/buildings.md](../game-mechanics/buildings.md#placing-a-building-by-script).
+
+- **`refreshConstruction(entity, file)` works on a town building with another type's file** (**game**, a home to a shop and a home to an industry building).
+- **It drops the last extension of `file`, so pass `….con.lua`.** Given `….con`, the game logs `Refreshing construction: … for file …/c_com_l1_3x4_01`, finds no such resource (`Assertion '(iindex)>(-1)' failed`) and makes no proposal (**game**). Shipped missions pass `….con.lua` (missions 04, 06 and 08, `substitute_constructions` with `useRefreshFn`; **files**).
+- **`createProposalReplaceConstruction(entity, params, file)` takes the `….con` name**: `landmark_requirements.tl` passes the name it has just looked up with `constructionRep.find` (**files**). On a town building it did not work on the two homes tried, even with cargo names; why is not known (**game**).
+- **Cargo types in a construction's `params` are names, not ids.** For a town building `params.cargoTypes` is `{ { name, factor }, … }` and goes straight into the stock list (`townbuildingutil.lua`, **files**). `TOWN.cargoNeeds` holds ids, so convert with `api.res.cargoTypeRep.getName(id)`. With ids the replace call fails: `Value is not a string, but a number`, then `Error in createProposalReplaceConstruction` (**game**).
+- **A failed call does not throw.** The type file says the replace call returns nil then. The error comes from the next call, `makeWorldBuildProposalCmd`: `Error decoding argument #2: The lua object can't be cast to desired type` (**game**). That is the missing proposal, not the nil context, which shipped scripts pass everywhere (**inferred**). The real cause is in the log lines just above it.
