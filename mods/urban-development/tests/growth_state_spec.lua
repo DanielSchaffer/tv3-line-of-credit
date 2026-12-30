@@ -125,3 +125,7 @@ test("state: an error after experience was sent saves the state, so give-back ca
   gs.saveOnError(s, function() called = true end, function() end)
   eq(called, false, "no save when nothing failed")
 end)
+
+test("state: a town's list of held-back places survives a migration", function()
+  eq(gs.migrate({ version = 1, towns = { [3] = entry({ heldPlaces = "1,2,1,stop" }) } }, 2).towns[3].heldPlaces, "1,2,1,stop")
+end)

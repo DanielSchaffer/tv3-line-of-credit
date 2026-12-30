@@ -207,6 +207,7 @@ global record TownControlEntry
 	pendingHeld : integer       -- of pendingCalls, those sent with upgrades off by the density rule
 	held : integer              -- all calls sent with upgrades off by the density rule
 	lastDensityMs : number      -- game time of the last density line in the log
+	heldPlaces : string         -- the places the density rule holds back (held_places.tl); nil until the first visit that looks
 end
 
 -- One stop near a controlled town (saved in the growth script state, keyed by the station entity).
@@ -390,10 +391,25 @@ global record TownDensity
 	PREFIX : string
 	NEEDS : {{{string}}}     -- per type and level
 	NEED_NAMES : {string}
+	TYPE_NAMES : {string}
 	missing : function(reach : {Building}, has : function(string) : boolean) : {string}
 	levelText : function(levels : {integer}) : string
 	requestLine : function(town : string, type : integer, x : number, y : number, reach : {Building}, missing : {string}) : string
 	townLine : function(town : string, levels : {integer}, missingPerSite : {{string}}) : string
+end
+
+-- PURE: the places the density rule holds back, as kept in the growth script state (held_places.tl).
+global record TownHeldPlaces
+	record Place
+		x : number
+		y : number
+		type : integer       -- of the nearest building: 1..3 = homes, shops, industry; 0 = none
+		missing : {string}   -- density.NEED_NAMES
+	end
+	encode : function(places : {Place}) : string
+	decode : function(text : string) : {Place}
+	update : function(text : string, places : {Place}) : string
+	lacking : function(places : {Place}, need : string) : {Place}
 end
 
 global record TownTypeSteering

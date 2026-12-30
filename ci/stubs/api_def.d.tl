@@ -449,7 +449,21 @@ global record ApiRes
 	getBaseConfig : function() : ApiResBaseConfig
 end
 
+global record ApiGuiCamera
+	setManualCamera : function(Vec2f, number)
+end
+
+global record ApiGuiGame
+	isMapEditor : function() : boolean
+end
+
+global record ApiGui
+	camera : ApiGuiCamera
+	game : ApiGuiGame
+end
+
 global record Api
+	gui : ApiGui
 	engine : ApiEngine
 	type : ApiType
 	cmd : ApiCmd

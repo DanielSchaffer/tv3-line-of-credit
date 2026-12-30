@@ -252,6 +252,22 @@ test("density wiring: a stop with room frees level 2; level 3 also needs shops",
   ok(w.logged("HELD BACK, missing shops"))
 end)
 
+-- Where each held-back place of the town is and what it lacks, from the saved state (held_places.tl).
+local function heldAt(w)
+  local by = {}
+  for _, p in ipairs((ug_require "/urban_development/held_places.tl").decode(w.state().towns[TOWN].heldPlaces)) do by[p.x] = table.concat(p.missing, "+") end
+  return by
+end
+
+test("density wiring: held-back places are saved for the window, sampled ones too, and go when freed", function()
+  local by = heldAt((upgradesAt({ landUse = SHORT_OF_HOMES })))
+  eq(by[100], "stop"); eq(by[50], "stop+shops")
+  eq(by[-900], "freight", "never requested, only sampled for the TOWN line")
+  by = heldAt((upgradesAt({ landUse = SHORT_OF_HOMES, stops = STOP })))
+  eq(by[100], nil); eq(by[50], "shops")
+  eq(next(heldAt((upgradesAt({ landUse = SHORT_OF_HOMES, extraHomes = 0 })))), nil, "an exempt town has none")
+end)
+
 test("density wiring: a small town is exempt, and the setting turns the rule off", function()
   local w, by = upgradesAt({ landUse = SHORT_OF_HOMES, extraHomes = 0 })
   eq(by[100], true); eq(by[50], true)
