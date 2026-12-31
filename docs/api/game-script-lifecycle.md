@@ -100,3 +100,13 @@ api.engine.getComponent(entity, api.type.ComponentType.GAME_SCRIPT)
 ## Mod game scripts that handle events
 
 `town_growth.gs.lua` (urban-development) sets `updateScript` and `handleEventScript` like the base `town_cargo.gs.lua`, and calls `state:subscribeToEvent(name)` for `OnCalcTicketPrice`, `OnToArriveAtDestination` and `addExperiencePercentage` from `update`. That a mod's game script resource in `content/` is found and updated every step: **game** (the growth experiment's `growth_test.gs.lua` logged each cycle). A mod script that subscribes to `OnCalcTicketPrice` from `update` receives it in `handleEvent`, once per delivered item (**game**: a test script's item count rose with the town's `getTownDeliveriesStats` total, and a second mod subscribed in the same run received the events too; [cargo-industry-stocks.md](cargo-industry-stocks.md)). The other two events were not checked this way.
+
+A game script read another mod's script state this way, found with `api.engine.system.gameScriptSystem.getEntityForGameScript("<modId>::/<path>.gs")`, and saw it change over time. **game** (2026-12-30, by Daniel)
+
+## Command callbacks
+
+`api.cmd.sendCommand(cmd, callback)` called from the game script's `update` throws "Callbacks are currently disallowed". **game** (depot-test, 2026-12-28), seen twice: inside the function given to `forEachEntityWithComponent` (error scope `forEachEntityWithComponent`), and again after the loop, still in `update`. Being outside the entity loop is not enough.
+
+- `sendCommand` without a callback worked in `update`, inside and outside such a loop (productivity and owner commands in depot-test). **game**
+- Where callbacks are allowed is only **files**: the base game scripts send commands with a callback from `handleEvent` (`finance/loan.script.tl`) and from `postUpdate` (`industries/industries.script.tl`, `upgradeIndustryAppearance`, fed by what `update` returns), never from `update` itself. Not tried in a mod.
+- Without a callback, read the result on a later step from the entity's state.

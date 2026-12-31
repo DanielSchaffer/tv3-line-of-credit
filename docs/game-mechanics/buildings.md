@@ -94,6 +94,13 @@ After `refreshConstruction` turned one home into a shop and another into an indu
 
 - Both kept a town and parcels, were in the town's building list with the new capacity type, and had no owner.
 - Both were still standing, with their new type, after 30 days of the town developing by itself followed by saving and loading, and were the same after loading as before saving.
-- Their cargo list was empty (`paramCargo=[]`) and they had no stocks, so they probably ask for no cargo (**inferred**). Whether passing cargo in the params, or a later upgrade, changes that is not known.
+- Their cargo list was empty (`paramCargo=[]`) and they had no stocks, so they probably ask for no cargo (**inferred**). Sending the town its own cargo needs again gives them some (below). Whether a later upgrade changes a swapped building is not known.
 
-The construction file sets a town building's type; its capacity and cargo needs come from the construction's params (`capacity`, `cargoTypes`; `townbuildingutil.lua`, **files**). The construction reports a cost of 1000 and a bulldoze cost of 100 (same file, **files**). Not known: what a swap costs the player, and whether the town rebuilds the lost home elsewhere.
+The construction file sets a town building's type; its capacity and cargo needs come from the construction's params (`capacity`, `cargoTypes`; `townbuildingutil.lua`, **files**). The construction reports a cost of 1000 and a bulldoze cost of 100 (same file, **files**). Not known: whether the town rebuilds the lost home elsewhere.
+
+Four level 1 homes swapped by script, two into industry and two into shops (**game**, 2026-12-30, by Daniel):
+
+- Each kept its construction and building entity ids and stayed level 1. The new file had the home's plot size, and the capacity (3 or 4) moved unchanged from homes to the new type.
+- In a save with limited money the two swaps there, sent with `ignoreErrors` true and `playerInitiated` false, left the balance unchanged.
+- After `makeTownUpdateCargoNeedsCmd(town, needs, true)` with the town's own unchanged needs, each had the cargo list of its type and an empty input stock for each cargo ([`../api/builder-proposals.md`](../api/builder-proposals.md#swapping-a-constructions-file-by-script)). The ones followed longest still had them 93 days later.
+- No cargo was seen to arrive at a swapped building: every stock read was empty.

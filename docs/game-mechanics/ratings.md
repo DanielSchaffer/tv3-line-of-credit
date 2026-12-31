@@ -21,24 +21,32 @@ Six ratings, each 0 to 1, are cached per town (`townState.cachedRatings`). The *
 
 ## Reputation
 
-All **files** (`towns.script.tl`, `town_util.tl`, `town_react_util.tl`); not tested in game, except where a bullet says **game**.
+All **files** (`towns.script.tl`, `town_util.tl`, `town_react_util.tl`); not tested in game, except where a bullet says **game**. Where Urban Development is named, the test was of its reputation handling for a town under growth control, which calls the base `town_util` functions.
 
 - The rating is `eventFactors.score`, 0 to 1, starting at 1. `eventFactors.reasonToPenalty` holds the penalty per reason.
 - What lowers it:
 
   | Reason | Penalty |
   |--------|---------|
-  | `DemolishedTownBuilding` | The building's capacity over the town's capacity of that type, divided by 0.405. Level and plot size count only through the capacity. Only for builds the player started, and not for a building the proposal replaces (`old2new`) |
+  | `DemolishedTownBuilding` | Building capacity / the town's total capacity of that land use / 0.405 ([demolition penalty](#demolition-penalty)). Level and plot size count only through the capacity. Only for builds the player started, and not for a building the proposal replaces (`old2new`) |
   | `SeveredConnection` | 1/3 per severed main connection, reached over 3 months |
   | `Trees`, `Rocks` | 0.0025 each, scaled by distance; planting gives it back |
   | `TerrainModification` | By volume moved: 100 % at 20 million m³ with the brush, 4 million m³ for terrain alignment |
   | `FailedSubsidy` | Set by the subsidy; also the default reason of the event below |
 
-- It recovers by 1/6 per 360 s of game time (3 months of 120 s), three times as fast during a marketing campaign. All reasons shrink together. First deliveries, first line use and town level-ups give a one-off amount back.
+### Demolition penalty
+
+- Per demolished building: its capacity / the town's total capacity of that land use / 0.405 (**files**: `town_util.tl:1096-1099` and `:787`).
+- The build tooltip shows the penalty in whole percent and hides it under 0.5 %, but the unrounded amount is applied (**files**: `proposal_strings.script.tl:10-48`).
+- Penalties under Urban Development's growth control match the base game's, and with the growth control off a demolition is penalised once, as normal (**game**, 2026-12-30).
+
+### Recovery and other changes
+
+- It recovers by 1/6 per 360 s of game time (3 months of 120 s), three times as fast during a marketing campaign. All reasons shrink together. First deliveries, first line use and town level-ups give a one-off amount back. **files**; recovery during a marketing campaign and the campaign's end notification work (**game**, 2026-12-30, Urban Development).
 - **A mod can add a penalty** with the event `makeScriptingSendEventCmd("", "Towns", "decreaseReputation", { townEntity, amount, reason })`. A negative `amount` lowers the score, a positive one raises it. `reason` is one of the names above.
 - The town window lists the known reasons above 0.5 % ("Demolished Buildings" and so on). A reason of a mod's own lowers the score but gets no row.
 - **While a town's development is off, the base script freezes its reputation**: the event, demolition penalties, recovery, marketing campaigns, the delivery rating and the authority score are all skipped. **game** for the event (a 30-point penalty changed nothing); the rest is **files**.
-- A mod can do the skipped work by [redirecting the towns script](../api/mod-packaging.md) and using the base's `town_util` functions, without switching development on. With development off, a penalty, recovery, a demolition penalty and the score's survival over save and load work this way. **game** (2026-12-30) Urban Development does this for the towns under its growth control ([its docs](../urban-development/README.md#reputation-and-ratings)).
+- A mod can do the skipped work by [redirecting the towns script](../api/mod-packaging.md) and using the base's `town_util` functions, without switching development on. With development off, a penalty, recovery, a demolition penalty and the score's survival over save and load work this way. **game** (2026-12-30) Urban Development does this for the towns under its growth control ([its docs](../urban-development/README.md#reputation-and-ratings)); there the delivery rating works too (**game**, 2026-12-30). Interrupted connections are not tested in game.
 - At sensitivity Off the rating is always 1.
 - No player notification for a lower score was found; only the achievements script listens to `ScoreDecreased`.
 

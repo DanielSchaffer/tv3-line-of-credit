@@ -15,6 +15,7 @@ Every fact carries one tag:
 | [roads.md](roads.md) | Street growth and locking |
 | [cargo.md](cargo.md) | Cargo and passengers delivered to a town, and what undelivered demand does |
 | [../api/cargo-industry-stocks.md](../api/cargo-industry-stocks.md) | Adding cargo types, which vehicles and warehouses take a cargo, industry stock lists and recipes |
+| [industry-output.md](industry-output.md) | Industry rules: the wait between batches, what a batch needs, workers |
 | [ratings.md](ratings.md) | Noise, pollution, traffic, happiness, delivery and reputation ratings |
 
 Source paths below are inside the game's `base/content/` zips; `game_mechanics.zip` holds `game_mechanics/towns/` (`town_growth.script.tl`, `town_util.tl`, `town_cargo_util.tl`, `towns.script.tl`) and `game_mechanics/emission/`.

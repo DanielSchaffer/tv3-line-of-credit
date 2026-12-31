@@ -79,6 +79,14 @@ test("packaging: the mod option in mod.json is the one growth_option.tl reads", 
   ok(modJson:find('"defaultIndex"%s*:%s*0'), "param is not off by default")
 end)
 
+test("packaging: the density setting in mod.json is the one growth_option.tl reads, and is on by default", function()
+  local option = ug_require "/urban_development/growth_option.tl"
+  local param = read(modDir .. "mod.json"):match('"key"%s*:%s*"' .. option.DENSITY_KEY .. '".-}')
+  ok(param, "mod.json has no param " .. option.DENSITY_KEY)
+  ok(param:find('"numbers"%s*:%s*%[%s*0%.0%s*,%s*1%.0%s*%]'), "param numbers are not [0.0, 1.0]")
+  ok(param:find('"defaultIndex"%s*:%s*1'), "param is not on by default")
+end)
+
 test("packaging: the description tells players to turn the option off before removing the mod", function()
   local description = read(modDir .. "_metadata/modinfo.json")
   ok(description:find("BEFORE removing", 1, true), "modinfo description lacks the removal warning")
