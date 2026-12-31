@@ -4,6 +4,7 @@ set -uo pipefail
 cd "$(dirname "$0")/.."
 ROOT=$PWD
 T=$(mktemp -d "${TMPDIR:-/tmp}/tf3-validate-test.XXXXXX")
+export TMPDIR=$T    # validate.sh's work folders, including the ones it keeps, go away with this run's folder
 # A name no other run, worker or game shares: the already-running check then sees only this test's own fakes.
 NAME="FakeTF3-$(basename "$T" | sed 's/.*[.]//')"
 cleanup() {
@@ -21,7 +22,7 @@ GAME="$T/Game Dir/Transport Fever 3"       # spaces on purpose
 AREA="$T/user data/local/staging_area"
 mkdir -p "$GAME" "$AREA" "$T/user data/local/crash_dump"
 cp tools/fixtures/fake-transport-fever.sh "$GAME/$NAME"
-ln -s "$ROOT/mods/town-rci/danielschaffer_town_rci" "$AREA/danielschaffer_town_rci"
+ln -s "$ROOT/mods/urban-development/trexarming_urban_development" "$AREA/trexarming_urban_development"
 LOG="$T/user data/local/crash_dump/stdout.txt"
 export TF3_BIN_NAME=$NAME TF3_DIR="$GAME" TF3_STAGING_AREA="$AREA" TF3_VALIDATE_BACKUP_DIR="$T/backups"
 export TF3_VALIDATE_POLL=0.1 TF3_VALIDATE_TIMEOUT=20 TF3_VALIDATE_GRACE=2 FAKE_LOG="$LOG" FAKE_ARGS="$T/args"
@@ -36,7 +37,7 @@ echo "previous game run" > "$LOG"
 FAKE_MODE=pass run
 expect_rc 0 pass; expect_out "VALIDATION PASSED"; expect_out "copied the current game log"
 expect_out "Do not click anything"
-grep -qx "StagingArea,danielschaffer_town_rci" "$T/args" || fail "pass: wrong --validate argument"
+grep -qx "StagingArea,trexarming_urban_development" "$T/args" || fail "pass: wrong --validate argument"
 ! grep -q -- "--and-cook" "$T/args" || fail "pass: --and-cook was passed"
 grep -qx "previous game run" "$T/backups"/stdout-*.txt || fail "pass: log was not copied"
 gone pass
@@ -70,7 +71,6 @@ FAKE_MODE=quick-log-only run
 expect_rc 0 quick-log-only; expect_out "VALIDATION PASSED"; expect_out "result read from the log"
 FAKE_MODE=quick-nothing TF3_VALIDATE_EXIT_WAIT=1 run
 expect_rc 3 quick-nothing; expect_out "exited and left no result"; expect_out "why there is no result"; expect_out "kept for inspection"
-rm -rf "${TMPDIR:-/tmp}"/tf3-validate.*
 echo "ok   validate: a program that writes its result and exits at once passes; one that exits with nothing fails"
 
 FAKE_MODE=real FAKE_REPORT=full run

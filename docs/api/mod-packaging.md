@@ -28,6 +28,8 @@ A hook is referenced as `<modId>::/<file>@<functionKey>`, where `functionKey` is
 
 **`runFn`** — called when the mod loads; the wiki gives `(configDict, allModParams)` after `captureParams`, and bundled mods declare fewer (`urbangames_vehicles_no_end_year`: `(captureParams, settings)`). It can register file filters and resource modifiers such as `addModifier("loadModel", …)` (`urbangames_vehicles_no_end_year`). The wiki recommends filtering and altering resources in `postRunFn` when possible.
 
+**`loadGameScript`** — `addModifier("loadGameScript", fn)`, registered from a mod's `runFn`, is called for every game script, the base game's and mods', with the resource name (`<modId>::/path/file.gs.lua`, the base game's with an empty `modId`) and the `data()` table, and returns the table. A mod can redirect a base script this way: `town.gs.lua` names `towns.script@update` and `towns.script@handleEvent`, and pointing both at a mod's script (by absolute name) runs that script as the towns script, on the towns script's saved state. The new script can load the base one with `ug_require "::/game_mechanics/towns/towns.script.tl"` and call its functions. A save played this way also opens without the mod. **game** (2026-12-30). What happens when two mods redirect the same script is unknown.
+
 **`postRunFn`** — once after all resources are loaded; `(captureParams, configDict, allModParams, startGameVersion)`. The wiki lists the first three; the fourth, an integer, is in the `urbangames_tycoon` signature and its meaning is not documented. It can use `api.res.*` (e.g. Tycoon `enforcedLevel`).
 
 `configDict` holds the selected climate, economy and name list. `allModParams[getCurrentModId()]` holds this mod's parameters.
@@ -36,7 +38,7 @@ A hook is referenced as `<modId>::/<file>@<functionKey>`, where `functionKey` is
 
 Each entry has `key`, `name`, optional `tooltip`, `uiType` (`Button`, `Slider`, `ComboBox`, `IconButton` or `CheckBox`), `values` (strings, or file paths for `IconButton`), optional `numbers` (the values scripts receive; default 1, 2, 3, …) and optional `defaultIndex` (**0-based** in `mod.json`; script indices are 1-based).
 
-Our use: `mods/town-rci/danielschaffer_town_rci/mod.json` has one `ComboBox` entry, key `town_growth_control`, values Off/On, `numbers` `[0.0, 1.0]`, `defaultIndex` 0 (Off), `yearFrom` and `yearTo` 0. No bundled mod ships `params`, so the format is from the wiki only; that the options screen shows it, that the value is saved with the save and what a script reads (`api.engine.config.getModParams()[modId][key]` is expected to be the entry of `numbers`, so 0 or 1) are **LIVE**. `growth_option.tl` treats anything but 1 or `true` as off, and the growth script logs once if the option cannot be read.
+Our use: `mods/urban-development/trexarming_urban_development/mod.json` has two `ComboBox` entries, `town_growth_control` (`defaultIndex` 0, Off) and `town_density_needs` (`defaultIndex` 1, On), both with values Off/On, `numbers` `[0.0, 1.0]`, `yearFrom` and `yearTo` 0. No bundled mod ships `params`, so the format is from the wiki only; that the options screen shows it, that the value is saved with the save and what a script reads (`api.engine.config.getModParams()[modId][key]` is expected to be the entry of `numbers`, so 0 or 1) are **LIVE**. `growth_option.tl` treats anything but 1 or `true` as off, and the growth script logs once if the option cannot be read.
 
 **`numbers` must be floating-point literals.** Seen in game 2026-12-27: with `"numbers": [0, 1]` the log shows `Value is not a double` (JsonConverterContext.h:173), then `Failed to parse mod.json (mod will be skipped)`, and the mod is not loaded. Files-only: the base `base/mod.json` writes every `numbers` entry as `2.0`, `3.0`, …, so write `[0.0, 1.0]` (that the game then loads the mod is **LIVE**). `packaging_spec.lua` checks the raw text, since JSON parsers hide the difference. Base params also all carry `yearFrom` and `yearTo` (0); `tags` is optional there (one base param has none), and we omit it.
 
@@ -58,6 +60,17 @@ Every bundled mod ships one that lists its content files. The wiki's Mod Definit
 ## Publishing
 
 Per the wiki: the official mod browser is hosted by mod.io, and mods must be free and non-commercial. Copy the mod folder into the staging area (`local/staging_area` in the Steam userdata folder for the game), open the Mod Hub from the main menu, check the name, tags, images, visibility and changelog under My Mods, then Upload. The game validates the mod first. The upload writes `_metadata/mod.io_fileid.txt`, which links later updates to the same mod.io entry. Raise `revision` and write a changelog for each update. Text edited on mod.io is overwritten from `modinfo.json` on the next update.
+
+## Mod id and savegames
+
+The `modId` is the mod's identity in a save; the game has no alias or rename field (none in `mod.d.tl`, `mod.json` or the binary's strings), so a changed id is a different mod. Evidence below is **files** (a savegame and the game's files read without starting the game) unless marked; none of it was tested by loading a save under a changed id.
+
+- A `.sav` file is zstd-compressed. It holds the list of active mods by id, with the source (`StagingArea,<modId>`) and display name, and the mod's params keyed by `modId` (`<modId>` then `town_growth_control`). **files**
+- A game script's saved state is stored with the resource name (`urban_development/town_growth.gs`) and the mod id before it. **files**; whether the engine attaches it by name or by mod id is not known.
+- The binary has `Could not load savegame, not all required mods are installed.`, `This savegame requires game resources which are not available, e.g. due to missing mods…` and `Removing entity {} for GameScript {} which is no longer available`. A save made under an old id therefore most likely loads with a missing-mod warning, the new mod is added as a new mod with default params, and the old game script entity is removed with its state. **files**, inferred.
+- `severityAdd` and `severityRemove` (`mod.json`) only control the warning shown when a mod is added to or removed from a save; they do not migrate anything.
+
+Nothing in this repo migrates a save across an id change: hand back whatever the old mod holds while it is still enabled, then switch. For Urban Development's growth control the steps are in [`../urban-development/README.md`](../urban-development/README.md) ("Switching a save from Town RCI Display"). Line of Credit has no `mod.json` or game script, so no save holds anything of it.
 
 ## Runtime params
 

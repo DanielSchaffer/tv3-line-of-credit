@@ -1,0 +1,54 @@
+{
+    "dependencies": null,
+    "incompatibilities": null,
+    "modId": "trexarming_urban_development",
+    "options": null,
+    "params": [
+        {
+            "key": "town_growth_control",
+            "name": "Control town growth (towns fill existing roads and add none)",
+            "tooltip": "On: the mod takes over every town's growth, including towns whose growth was already switched off. Towns still grow like normal, but only by filling the roads that exist, and never add or change roads. Off: every town the mod changed gets its own development back. Turn this off before removing the mod.",
+            "uiType": "ComboBox",
+            "values": [
+                "Off",
+                "On"
+            ],
+            "numbers": [
+                0.0,
+                1.0
+            ],
+            "defaultIndex": 0,
+            "yearFrom": 0,
+            "yearTo": 0
+        },
+        {
+            "key": "town_density_needs",
+            "name": "Taller buildings need good planning (with town growth control)",
+            "tooltip": "On: in towns with 100 or more buildings, buildings only grow denser where the place has what they need. Homes and shops need a stop with room nearby, industry needs working freight. The densest homes also need shops nearby. Nothing is ever downgraded or removed. Off: buildings grow denser anywhere. Does nothing while town growth control is off.",
+            "uiType": "ComboBox",
+            "values": [
+                "Off",
+                "On"
+            ],
+            "numbers": [
+                0.0,
+                1.0
+            ],
+            "defaultIndex": 1,
+            "yearFrom": 0,
+            "yearTo": 0
+        }
+    ],
+    "postRunScript": {
+        "fileName": ""
+    },
+    "preRunScript": {
+        "fileName": ""
+    },
+    "revision": 1,
+    "runScript": {
+        "fileName": "trexarming_urban_development::/urban_development/reputation_hook.script@runFn"
+    },
+    "severityAdd": "None",
+    "severityRemove": "None"
+}

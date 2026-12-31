@@ -69,6 +69,15 @@ Broad queries such as `game.interface.getEntities` (especially with full data) a
 
 `update` and `guiUpdate` run frequently. Keep each call light: skip work when the simulation is paused (`dt == 0`) or when balance / mode makes the mod a no-op; do expensive catch-up infrequently and idempotently; avoid allocating or scanning the world every step. Durable data belongs in `state:get()` / `set()` because game scripts run in more than one Lua VM — see [game-script-lifecycle.md](game-script-lifecycle.md).
 
+### Slice long work over frames (**Community**)
+
+Two UI-side mods spread a long job over frames from `guiUpdate`:
+
+- [TF3OpenAPI road names](https://github.com/k8se10/TF3OpenAPI/blob/main/re_notes/map_export/road_names.md): a coroutine that yields after 3 ms of a frame (its path when its native worker thread is not available).
+- [tf3-dashboard](https://github.com/M1r077/tf3-dashboard/blob/main/docs/DETAILS.md): a resumable job that runs steps within a budget of 2 ms a frame (50 ms for a short time after the player uses its dashboard; the first pass after loading is not throttled).
+
+For game-script threads and the GUI's parallel calls, see [game-script-lifecycle.md](game-script-lifecycle.md#threads-and-parallel-work).
+
 ---
 
 ## Language — Lua performance

@@ -45,3 +45,8 @@ Per-loan `timeStep = duration / numberOfMonths`; payment when `lastPayDay + time
 ## Notifications
 
 Auto-dismiss compares `gameTime` to `timestamp + autoDismissDuration` (`notifications.script.tl:90–92`). `autoDismissDuration` uses game-time ms (`notification_util.defaultAutoDismissDurationMs`).
+
+## Real time (timing script code)
+
+- `api.type.Clock.new()` starts a clock; `clock:getTime()` is the microseconds since then (**files**, `api/type.d.tl`). A performance monitor mod uses it as the wall clock on the simulation thread (**files**, and its in-game screen names it, **game**).
+- `os.clock` is not real time on macOS: it counts the CPU time of several threads, read as 3.9 times real time by that monitor in one save (**game**). It is wall time on Windows (**files**, the monitor's source says so; not tested here).

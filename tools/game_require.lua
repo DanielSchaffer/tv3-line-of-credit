@@ -6,14 +6,14 @@
 --   "/dir/file.ext"           absolute in the requiring file's mod
 --   "::/dir/file.ext"         base game (not available here)
 --   "dir/file.ext"            relative to the requiring file
--- A dotted name such as "town_rci.config" is not found. This stand-in refuses anything the game would
+-- A dotted name such as "urban_development.config" is not found. This stand-in refuses anything the game would
 -- not resolve, and for a .tl file loads the Lua that tools/build-lua.sh generated from it.
 local M = {}
 
 local function endsWith(s, e) return s:sub(-#e) == e end
 local function dirOf(p) return p:match("^(.*)/[^/]*$") or "" end
 
--- Returns the file's path inside the mod ("town_rci/config.tl"), or nil, reason.
+-- Returns the file's path inside the mod ("urban_development/config.tl"), or nil, reason.
 -- `current` is the mod path of the requiring file ("" at top level).
 function M.resolve(path, modId, current)
   if not (endsWith(path, ".lua") or endsWith(path, ".tl")) then

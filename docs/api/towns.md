@@ -39,7 +39,7 @@ Evidence tags: **files** = read from shipped sources and stubs, not yet run; **g
 - A `react-replacement-config` resource under the mod's `content/` is discovered, and its `doReplaceFn` is called at startup. **game** (2026-12-26 log: the mod's `town_label.script@doReplace` ran)
 - `ug_require "<modId>::/path/file.tl"` loads a mod file, and `ug_require "::/gui/main/…"` loads base files. **game** (2026-12-27: `town_label.script.tl` loaded the mod's `config.tl` and `demand.tl` and the base GUI modules; earlier runs loaded `.lua` files the same way)
 - `require` and `ug_require` are the same function. It resolves a path only when it ends in `.lua` or `.tl`, relative to the requiring file or as `<modId>::/…`. **files** (`base/init.lua`; `package.searchers` is replaced by this one searcher)
-- A dotted name such as `require "town_rci.config"` is not resolved and fails at load with `module '…' not found`. **game** (that crash)
+- A dotted name such as `require "urban_development.config"` is not resolved and fails at load with `module '…' not found`. **game** (that crash)
 - Shared state between files: use full `.lua` or `.tl` paths; a module should not rely on `package.path`. **files**
 - A `*.script.lua` or `*.res.lua` file is a data file: it must define `function data() return {...} end`. The engine calls `data()` and uses the returned table as the module, so `doReplaceFn` is a field of that table. A top-level `return M` fails at startup with `function data() not defined`. **game** (that crash); the base `.script.lua` files all follow this shape (**files**). Top-level `ug_require` calls above `data()` are fine. **files**
 - `.script.tl` files differ: they return the module table. **game** (`town_label.script.tl` returns `{ doReplace = … }`); **files** (`game_bar_display_earnings.script.tl`). See [teal.md](teal.md).
@@ -61,17 +61,26 @@ Evidence tags: **files** = read from shipped sources and stubs, not yet run; **g
 All **files** (the `town.gs` script `towns.script.tl`, `town_growth_metadata.tl`, and the tf3-docs reference for `towns.d.tl`); not tested in game.
 
 - The town script state is `TownsState { townStates, townEntity2index, version }`. Each `TownState` has `authorityScore` (0 to 1, the lowest of six ratings), `deliveryRating` (a `RatingLevel`), `constructionBoni`, `eventFactors` (reputation penalties per reason) and `cachedRatings`.
+- A running marketing campaign is two fields of `eventFactors`: `marketingInitiatedTimestamp` and `marketingParams` (the `durationMs` and `lineCostFactor` sent with `startMarketingCampaign`). `town_util.applyEventDecay` returns a new `eventFactors` table that has them only while the campaign runs, so code that announces the end keeps the table from before the call, as `towns.script.tl` does (`oldEventFactors`). **files** Reading `marketingParams` from the new table after the end raises a Lua error that stops the game. **game** (2026-12-30) These are saved state, not parameters of the game script: a script [redirected](mod-packaging.md) from the towns script reads them from the state as the base does. **files**
 - `RatingLevel` has six steps in 1/6 intervals: `VeryPoor`, `Poor`, `Mediocre`, `Good`, `VeryGood`, `Excellent`. The in-game growth names are Stagnant to Growing Lightning Fast.
+- Each town gets its regular visit (recovery, ratings, authority score) once per 120 updates, 24 s of game time at 200 ms steps, in 30 slots 4 updates apart. **files**
+- `state_native`, which `town_util.externalGetTownsStateNative()` returns for the towns script, declares `find`, `findPath`, `insert` and `remove` (`api/tealdef/api/type.d.tl`). A score written with it from another mod's script was still there about 8 seconds of game time later, and the towns script carried on from it. **game** (2026-12-30) Nothing says this is supported; whether it is safe over time is unknown.
 - A construction can give its closest town a bonus through `metadata.town_growth = { xpIncrease, trafficRatingIncrease, reputationRecoveryBoost }`. The town script sums them over the constructions that carry the metadata and refreshes the sums every 20 updates (`towns.script.tl`, `UpdateIntervalCheckConstructionBoni`).
 - The base `TownUtil.getTownCapacityUsages` wraps the `getTownCapacityUsage` call (table above) per land use as `residential`, `commercial`, `industrial`.
 
 ## Player settings for impact on towns
 
-Evidence tags as above. All **files** (`base/mod.json`, `base/difficulty_util.tl`, `game_mechanics/towns/town_util.tl`, and the declarations in `base/tealdef/game_mechanics/towns/town_util.d.tl`); nothing here was run in a game.
+Evidence tags as above. All **files** (`base/mod.json`, `base/difficulty_util.tl`, `game_mechanics/towns/town_util.tl`, and the declarations in `base/tealdef/game_mechanics/towns/town_util.d.tl`) except where a bullet says **game**.
 
 - Noise, Pollution, Traffic, Happiness and Delivery Sensitivity each have seven steps, Off, Very Low, Low, Normal, High, Very High, Extreme, which act as multipliers. Off is 0, which the game treats as no penalty. Traffic: 0, 0.5, 0.75, 1, 1.5, 2, 3. Noise: 0, 1/4, 1/2, 1, 1.4, 1.8, 3.5. Pollution: 0, 1/4, 1/2, 1, 1.7, 3, 5.
-- A town can override the map-wide choice. `town_util.getRatingSensitivity(townState, ratingName)` gives the value in effect for that town (`townState` from `town_util.externalGetTownState(town)`; `ratingName` a `TownRatingKey`: `"urban_care"`, `"traffic_congestion"`, `"people_happiness"`, `"cargo_delivery"`, `"noise"`, `"pollution"`). That it returns the multiplier above, and that a running save keeps the settings, is inferred, not seen.
+- A town can override the map-wide choice. `town_util.getRatingSensitivity(townState, ratingName)` gives the value in effect for that town (`townState` from `town_util.externalGetTownState(town)`; `ratingName` a `TownRatingKey`: `"urban_care"`, `"traffic_congestion"`, `"people_happiness"`, `"cargo_delivery"`, `"noise"`, `"pollution"`). **game** (one town, Very Low noise sensitivity): it returns the multiplier (0.25), and the save keeps the setting. Other sensitivity values were not seen, nor whether changing the setting in a running save takes effect at once.
+- Where the value comes from (**files**): a town's own override, `townState.ratingSensitivity[rating]`, if set, else the map-wide option (`townConfig.sensitivityNoise` and the others, fixed when the game starts, through `town_ratings_sensitivity.res` and `difficulty_util.getScale`). The override is set by the Towns script event `setTownRatingSensitivity {townEntity, rating, sensitivity}` and cleared by `resetTownRatingSensitivity`. The only sender is the Editor tab of the town window, which shows only in sandbox mode (`town_eow.script@isSandboxMode`). So in a running save outside sandbox mode the player cannot change the noise sensitivity; in sandbox mode they can, per town.
 - The separate Traffic Congestion slider (0 to 200 %) appears to do nothing at present.
+
+- `api.engine.system.emissionGridSystem.getInterpolatedEmission(Vec2f, useAverage, api.type.EmissionGrid.Type.Noise | .Pollution)` returns power at any point, built or not; `api.util.powerToDecibel(value)` gives the dB the windows show (power 0 or less counts as 0 dB). **Tested in game**: 2 to 6 microseconds per value. The building window reads it with `useAverage = true` (**files**).
+- A building's `STOCK_LIST` component has `stocks` (each with a `type`) and `stockDatas` (each with `consumeFrequency`); summed over the stocks with `type == api.type.enum.StockListType.InputStock`, `consumeFrequency` above 0 means an industry building is being supplied. **Tested in game.**
+- `town_util.getCargoSupplyDemands(town).industrial` is a list of `{cargoTypeId, supply, demand}`, cargo type ids from 0. **Files** for `cargoTypeId`; the list itself is used by the growth control (see below).
+- `getCargoSupplyDemands(town)` returns `residential`, `commercial` and `industrial` lists, each from `townBuildingSystem.getCargoSupplyAndLimit(town, landUse)`; passengers are not in them. Unmet demand is `demand - supply` summed over them. **Files**; not compared in game with what the town window shows.
 
 ## Town growth, experience and development commands
 
@@ -86,6 +95,9 @@ Evidence tags as above. The base script is `game_mechanics/towns/town_growth.scr
 
 **Commands**
 - `makeTownSetDevelopmentActiveCmd(town, false)` turns a town's own growth off. **game** (growth experiment, 2026-12-27)
+- It also freezes the town's reputation and authority score ([ratings.md](../game-mechanics/ratings.md#reputation)). **game** for a penalty sent by event, which was ignored; **files** for the rest.
+- The game's UI calls this switch "Town Development": `gui/entity_window/town/town_eow.script.tl` (`gui.zip`) has a checkbox "Enable Town Development" that sends the command, and shows "Town Development Inactive" for a town with it off. **files**, not looked for in game.
+- The off state is stored in the save with the town, not with the script that set it. A save loaded without that script stays off: the game removes the script's entity and its saved state (log: `Removing entity N for GameScript <mod>::/... which is no longer available`), and nothing switches the towns back on. Loading a build with the script again creates it with an empty state (`Creating entity for newly added GameScript ...`). The removal and creation lines are **game** (logs, 2026-12-28); that `developmentActive` stays false afterwards is **game** (weekly town readings of a later script, 2026-12-28).
 - With development off, `makeTownDevelopAtCmd(position, false, true)` adds one building per call along existing streets and adds no streets, including along roads the player built afterwards. Buildings filled a road built about 5 weeks earlier. **game** (Fordbridge, 55 calls: 83 to 134 buildings, same street count)
 - With development off, calls still add buildings while free plots remain; the rate fell to 3 or 4 buildings per 5 calls as plots ran out. **game**
 - `makeTownUpdateSizeCmd` is the likely cause of new streets: they appeared only in cycles with size updates. **game** (observed, cause not isolated)
@@ -104,6 +116,7 @@ Evidence tags as above. The base script is `game_mechanics/towns/town_growth.scr
 
 **What `makeTownDevelopAtCmd` builds (building-type test in Bootle, 2026-12-28; all **game** unless marked)**
 - One call has one effect: a new building, an upgrade of one existing building, or nothing. Built capacity moved for no other reason, so an effect can be credited to the call that was waiting. A new building lands 90 to 164 m from the requested position; an upgrade is of a building 11 to 39 m from it.
+- `upgradeBuildings` false rules out upgrades: 26 requests in full district middles raised no level or capacity (10 new buildings, 16 nothing), against 16 raises and 10 new buildings with true (**game**, one town, one run; distances and limits: [`../game-mechanics/buildings.md`](../game-mechanics/buildings.md#holding-upgrades-back-in-one-place)).
 - An upgrade is an in-place change: the building keeps its id and its `TOWN_BUILDING.level` and `PERSON_CAPACITY.capacity` rise. Upgrades are not limited to the type that is short: in the test, 14 of 22 upgrades at mixed spots and all upgrades in a homes area (with only shops short) were of other types. A building at level 3 often could not be upgraded again (4 of the 5 calls without effect).
 - In an area where the neighbours are all one type, a new building is of that type whatever is short: 12 of 12 shops in a shops area, 12 of 12 industry in an industry area, and no new building of another type in a homes area (12 calls, all upgraded homes). With only shops short, 20 calls in a homes area or at mixed spots gave no new shop.
 - At mixed spots (at least 8 buildings within 100 m, no type above about half) 3 of 12 spots built a new building, the same 3 every round and the same type each time; there the new type matched the most common type within 100 m of where it landed (one shops/industry tie). The other spots only upgraded or built nothing.
@@ -117,7 +130,12 @@ Evidence tags as above. The base script is `game_mechanics/towns/town_growth.scr
 - `TOWN_BUILDING` component: `level` (1-4), `parcels` (the plot), `depth`, `town`, `timeBuilt`, `personCapacity` (an entity), `blockedDevelopment`. **files-only** (`api/tealdef/api/engine.d.tl:1308`)
 - `PERSON_CAPACITY` component on that entity: `type` (0 = homes, 1 = shops, 2 = industry; the declaration's 1/2/3 is wrong, see above) and `capacity` (tenants or workers). **game** for the numbering (`engine.d.tl:829`)
 - An upgraded building keeps its id (level and capacity change in place; **game**, see "What `makeTownDevelopAtCmd` builds"). Whether a building is ever replaced by a new id on its plot is **LIVE**.
-- Cost of reading these components for about 500 buildings per town is unknown; the town growth control reads each building's position and type once and keeps them (`docs/town-rci/README.md`). **LIVE**
+- Cost of reading these components for about 500 buildings per town is unknown; the town growth control reads each building's position and type once and keeps them (`docs/urban-development/README.md`). **LIVE**
+
+**`parcelSystem.getParcelData(segment)` can crash the game**
+- It crashed the game natively from a town game script, in a loop over street segments, for a segment taken from `octree` and `getNode2StreetEdgeMap`: a null pointer read, no Lua error, only a minidump, so `pcall` does not help. **game** (version 40464, Mac)
+- The game program's function looks the segment up in a map and, when it has no entry, copies from a null pointer (**files**: the disassembly at the crash address). So a segment with no parcel data is the likely trigger (**inferred**); which segment it was is not known. Do not call it unless the segment is known to have parcel data.
+- `parcelSystem.getSegment2ParcelData()` returns a map of every segment with parcel data and takes no segment (**files**, the declarations). Not tried in game. No script in the game calls either one.
 
 **Finding a town's streets (files unless noted)**
 - Buildings: `api.engine.system.townBuildingSystem.getTown2BuildingMap()[town]`. **game** (growth experiment)
@@ -134,5 +152,15 @@ Evidence tags as above. The base script is `game_mechanics/towns/town_growth.scr
 Behaviour is in [`../game-mechanics/`](../game-mechanics/README.md); not tested in game.
 
 - `api.engine.system.townBuildingSystem.getCargoSupplyAndLimit(town, landUse)` returns `{cargoTypeId: {supply, limit, ...}}` summed over the whole town (`town_util.tl:93-110`); `getLandUsePersonCapacities(town)` gives the person capacity per land use.
-- `api.engine.util.town.getTownLineUsage(town)`, `getTownEmissionDB(town)` (`{noise, pollution}` in dB), `computeTownsTrafficSpeedMap(scale)` (per town, first value is the raw traffic rating, negative when unknown), `getTownHappinessStats(town, 0)` and `getTownDeliveriesStats(town, duration, false, false)` feed the ratings.
+- `api.engine.util.town.getTownLineUsage(town)`, `getTownEmissionDB(town)` (`{noise, pollution}`; only `noise` is in dB, see "Emission readings" below), `computeTownsTrafficSpeedMap(scale)` (per town, first value is the raw traffic rating, negative when unknown), `getTownHappinessStats(town, 0)` and `getTownDeliveriesStats(town, duration, false, false)` feed the ratings.
 - `api.cmd.makeTownBuildingSetBlockedDevelopmentCmd(building, bool)` sets `TOWN_BUILDING.blockedDevelopment` (the "Historic Preservation" checkbox, `gui/entity_window/town_building/town_building.tl`).
+
+## Emission readings
+
+Evidence: **game** unless tagged. One town (Bootle, 1177 buildings, 129 sample points beside its streets), 8 weekly readings over 7 weeks, noise sensitivity 0.25, growth control off. Limits: one town and one save.
+
+- `api.engine.util.town.getInterpolatedEmission` works at any point, built or not, at 2 to 6 µs per value. It gives an average and a current value. The **average is stable** (a point moved 0.4 to 1.2 dB in 7 weeks); the **current value is not** (the median over the points fell 6.9 dB in the same weeks). Over the points the average spanned about 18 dB between the quietest and loudest 10 % and 66 to 85 dB at the 10 % ends, so it separates quiet from loud sites. The noise overlay, terrain tooltip and building window use the average (**files**).
+- `getTownEmissionDB(town).noise` is close to the mean at the town's buildings (75.0 dB against 75.3) and is **not shifted by the sensitivity**: a rating computed from it with the -6 dB shift of 0.25 gave 0.735 against the game's 0.734. The shift is applied only when the rating is computed (**files**), so a mod that wants the player's setting must apply it itself.
+- `getTownEmissionDB(town).pollution` is **not in dB**: it is a raw sum (about 33,000 in that town). The rating divides it by the number of grid cells before converting to dB (**files**).
+- Scales (**files**): noise rates from 65 dB (best) to 80 dB (worst) and its overlay spans 63 to 85 dB in 12 steps; pollution rates from 60 to 74 dB and its overlay spans 57 to 80 dB.
+- Cost per call (**game**, first / last reading): noise and pollution at 1177 buildings 11.0 / 27.5 ms, at 129 points 1.6 / 4.8 ms, settings and ratings 0.6 / 0.8 ms.
