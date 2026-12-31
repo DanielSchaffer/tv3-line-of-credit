@@ -47,7 +47,7 @@
     },
     "revision": 1,
     "runScript": {
-        "fileName": ""
+        "fileName": "trexarming_urban_development::/urban_development/reputation_hook.script@runFn"
     },
     "severityAdd": "None",
     "severityRemove": "None"

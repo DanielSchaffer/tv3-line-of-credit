@@ -433,3 +433,17 @@ global record TownDistrictSeeds
 	visit : function(v : Visit) : boolean
 	follow : function(s : TownControlState, now : number, restoreTargets : function(integer)) : boolean
 end
+
+global record TownReputationHook
+  record ScriptRef
+    fileName : string
+  end
+
+  -- What town.gs.lua and the other game script resources return from data().
+  record GameScriptDesc
+    updateScript : ScriptRef
+    handleEventScript : ScriptRef
+  end
+
+  runFn : function(captureParams : any)
+end

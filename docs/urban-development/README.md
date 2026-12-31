@@ -55,6 +55,18 @@ This mod's earlier ID is `danielschaffer_town_rci`. The game treats the new ID a
 
 A save switched without step 1 keeps its towns off. Load it with Urban Development's option **On**, which takes over every town; to go back to the game's own growth, then load with it **Off**. None of this is tested in game (read from the script).
 
+## Reputation and ratings
+
+Towns under growth control keep their reputation and ratings as in the normal game. Demolishing, landscaping and other penalties lower the reputation, it recovers over time, interrupted main connections count, marketing campaigns work and announce their end, and the delivery rating updates. **Ratings (noise, traffic, pollution, happiness, deliveries, reputation) change how fast a controlled town grows**, so after updating the mod some towns speed up and others slow down. Towns not under growth control, and every town with the option off, behave exactly as in the base game.
+
+The base towns script skips all of this while a town's development is off. `reputation_hook.script.tl` (the `runScript` in `mod.json`) redirects the base `town.gs` to `town_reputation.script.tl`, which calls the base functions unchanged and then does the skipped work, with the base's `town_util` functions, for each town that the growth control's saved state lists as switched off and whose development is off. Development is never switched on for this.
+
+- **game** (2026-12-30): the redirect works, including reading the growth control's state from the towns script; with development off a penalty, recovery and a demolition penalty apply, and the score survives save and load.
+- **game** (2026-12-30): marketing campaign recovery and its end notification, and the delivery rating, work in a controlled town. Demolition penalties match the base game's ([formula](../game-mechanics/ratings.md#demolition-penalty)). With the growth control on, no new roads appear. With it off, a demolition is penalised once, as normal.
+- **files**, not tested in game: interrupted connections.
+- After a game update, compare `town_reputation.script.tl` with `towns.script.tl`. If the base renames `town.gs`, controlled towns go back to a frozen reputation.
+- Another mod that redirects `town.gs` probably replaces this, or is replaced by it.
+
 ## How it works
 
 | File | Role |
@@ -73,7 +85,8 @@ A save switched without step 1 keeps its towns off. Load it with Urban Developme
 | `transport_reader.tl` | Engine: finds stops and looks at their lines, reads how full they are, reads road speeds |
 | `growth_log.tl` | Pure: log lines (prefix `TGROW`) |
 | `timing.tl` | Engine: real-time timing of the growth control's work, the slow-step log |
-| `town_growth.gs.lua`, `town_growth.script.tl` | The game script: the only engine-facing part |
+| `town_growth.gs.lua`, `town_growth.script.tl` | Engine: the growth control's game script |
+| `reputation_hook.script.tl`, `town_reputation.script.tl` | Engine: reputation for controlled towns (above) |
 
 **Keeping the engine's values right.** For a controlled town the mod sets `initialLandUseCapacities` to `round(mod target / sizeFactors)` per land use (`growth_state.tl` `initialFor`) at the start of every visit and queues the same command after each `makeTownDevelopAtCmd` of the visit, because each call resets the initial to what is built (**seen in game**, [`../api/towns.md`](../api/towns.md)). The `sizeFactors` stay frozen while development is off, so the division is stable. The goal is that the next call and the town label see the mod's target instead of built x `sizeFactors`. The command works with development off (**game**, `vanilla-growth-measured.md`, 2026-12-27). **Untested in game:** that it runs after the call queued before it; and whether it stops the wrong-type overshoot. **No calls once total built reaches total target** (`pace.callsNeeded` works on totals), even when one type is short, so a wrong type choice cannot run away; vanilla ends within about 5 % below target. Roads are left alone.
 

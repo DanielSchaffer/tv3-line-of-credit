@@ -49,7 +49,8 @@ global record Engine
 		end
 
 		record GameTime
-			gameTime : number
+			gameTime : integer
+			updateCount : integer
 		end
 
 		record GameScript<T>
@@ -261,9 +262,11 @@ end
 
 global record ProposalData
 	errorState : ProposalErrorState
+	data : table
 end
 
 global record Proposal
+	data : table
 end
 
 global record ApiUtilProposal

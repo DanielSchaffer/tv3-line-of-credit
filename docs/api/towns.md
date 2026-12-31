@@ -62,6 +62,8 @@ All **files** (the `town.gs` script `towns.script.tl`, `town_growth_metadata.tl`
 
 - The town script state is `TownsState { townStates, townEntity2index, version }`. Each `TownState` has `authorityScore` (0 to 1, the lowest of six ratings), `deliveryRating` (a `RatingLevel`), `constructionBoni`, `eventFactors` (reputation penalties per reason) and `cachedRatings`.
 - `RatingLevel` has six steps in 1/6 intervals: `VeryPoor`, `Poor`, `Mediocre`, `Good`, `VeryGood`, `Excellent`. The in-game growth names are Stagnant to Growing Lightning Fast.
+- Each town gets its regular visit (recovery, ratings, authority score) once per 120 updates, 24 s of game time at 200 ms steps, in 30 slots 4 updates apart. **files**
+- `state_native`, which `town_util.externalGetTownsStateNative()` returns for the towns script, declares `find`, `findPath`, `insert` and `remove` (`api/tealdef/api/type.d.tl`). A score written with it from another mod's script was still there about 8 seconds of game time later, and the towns script carried on from it. **game** (2026-12-30) Nothing says this is supported; whether it is safe over time is unknown.
 - A construction can give its closest town a bonus through `metadata.town_growth = { xpIncrease, trafficRatingIncrease, reputationRecoveryBoost }`. The town script sums them over the constructions that carry the metadata and refreshes the sums every 20 updates (`towns.script.tl`, `UpdateIntervalCheckConstructionBoni`).
 - The base `TownUtil.getTownCapacityUsages` wraps the `getTownCapacityUsage` call (table above) per land use as `residential`, `commercial`, `industrial`.
 
@@ -92,6 +94,7 @@ Evidence tags as above. The base script is `game_mechanics/towns/town_growth.scr
 
 **Commands**
 - `makeTownSetDevelopmentActiveCmd(town, false)` turns a town's own growth off. **game** (growth experiment, 2026-12-27)
+- It also freezes the town's reputation and authority score ([ratings.md](../game-mechanics/ratings.md#reputation)). **game** for a penalty sent by event, which was ignored; **files** for the rest.
 - The game's UI calls this switch "Town Development": `gui/entity_window/town/town_eow.script.tl` (`gui.zip`) has a checkbox "Enable Town Development" that sends the command, and shows "Town Development Inactive" for a town with it off. **files**, not looked for in game.
 - The off state is stored in the save with the town, not with the script that set it. A save loaded without that script stays off: the game removes the script's entity and its saved state (log: `Removing entity N for GameScript <mod>::/... which is no longer available`), and nothing switches the towns back on. Loading a build with the script again creates it with an empty state (`Creating entity for newly added GameScript ...`). The removal and creation lines are **game** (logs, 2026-12-28); that `developmentActive` stays false afterwards is **game** (weekly town readings of a later script, 2026-12-28).
 - With development off, `makeTownDevelopAtCmd(position, false, true)` adds one building per call along existing streets and adds no streets, including along roads the player built afterwards. Buildings filled a road built about 5 weeks earlier. **game** (Fordbridge, 55 calls: 83 to 134 buildings, same street count)
