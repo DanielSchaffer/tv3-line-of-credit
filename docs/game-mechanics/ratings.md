@@ -4,7 +4,7 @@ Six ratings, each 0 to 1, are cached per town (`townState.cachedRatings`). The *
 
 | Rating | Computed from |
 |--------|---------------|
-| Reputation (`urban_care`) | Event penalties (for example severed main connections) recovering over time |
+| Reputation (`urban_care`) | Event penalties (for example severed main connections) recovering over time; see [Reputation](#reputation) |
 | Traffic (`traffic_congestion`) | The engine's per-town traffic speed (`computeTownsTrafficSpeedMap`), raised to the sensitivity, plus the nearby constructions' `trafficRatingIncrease`, clamped to 0..1 |
 | Happiness (`people_happiness`) | Share of unhappy people among those travelling in, to, from the town (at least 15 counted), rescaled between boundaries set by the sensitivity |
 | Delivery (`cargo_delivery`) | Share of on-time deliveries over the last half year (at least 10 counted), rescaled the same way |
@@ -18,6 +18,29 @@ Six ratings, each 0 to 1, are cached per town (`townState.cachedRatings`). The *
 - Noise and pollution come from the emission grid: `getInterpolatedEmission` reads it at a point ([`../api/towns.md`](../api/towns.md)); constructions can add emissions through metadata, and pollution cleanup facilities reduce them.
 - Where the traffic rating's thresholds come from is inside the engine. The Traffic Congestion slider appears to do nothing. How empty roads read is unknown (open question 5).
 - The town window's growth names run Stagnant to Growing Lightning Fast, the six growth levels.
+
+## Reputation
+
+All **files** (`towns.script.tl`, `town_util.tl`, `town_react_util.tl`); not tested in game, except where a bullet says **game**.
+
+- The rating is `eventFactors.score`, 0 to 1, starting at 1. `eventFactors.reasonToPenalty` holds the penalty per reason.
+- What lowers it:
+
+  | Reason | Penalty |
+  |--------|---------|
+  | `DemolishedTownBuilding` | The building's capacity over the town's capacity of that type, divided by 0.405. Level and plot size count only through the capacity. Only for builds the player started, and not for a building the proposal replaces (`old2new`) |
+  | `SeveredConnection` | 1/3 per severed main connection, reached over 3 months |
+  | `Trees`, `Rocks` | 0.0025 each, scaled by distance; planting gives it back |
+  | `TerrainModification` | By volume moved: 100 % at 20 million m³ with the brush, 4 million m³ for terrain alignment |
+  | `FailedSubsidy` | Set by the subsidy; also the default reason of the event below |
+
+- It recovers by 1/6 per 360 s of game time (3 months of 120 s), three times as fast during a marketing campaign. All reasons shrink together. First deliveries, first line use and town level-ups give a one-off amount back.
+- **A mod can add a penalty** with the event `makeScriptingSendEventCmd("", "Towns", "decreaseReputation", { townEntity, amount, reason })`. A negative `amount` lowers the score, a positive one raises it. `reason` is one of the names above.
+- The town window lists the known reasons above 0.5 % ("Demolished Buildings" and so on). A reason of a mod's own lowers the score but gets no row.
+- **While a town's development is off, the base script freezes its reputation**: the event, demolition penalties, recovery, marketing campaigns, the delivery rating and the authority score are all skipped. **game** for the event (a 30-point penalty changed nothing); the rest is **files**.
+- A mod can do the skipped work by [redirecting the towns script](../api/mod-packaging.md) and using the base's `town_util` functions, without switching development on. With development off, a penalty, recovery, a demolition penalty and the score's survival over save and load work this way. **game** (2026-12-30) Urban Development does this for the towns under its growth control ([its docs](../urban-development/README.md#reputation-and-ratings)).
+- At sensitivity Off the rating is always 1.
+- No player notification for a lower score was found; only the achievements script listens to `ScoreDecreased`.
 
 ## What the ratings affect
 

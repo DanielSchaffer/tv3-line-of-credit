@@ -28,6 +28,8 @@ A hook is referenced as `<modId>::/<file>@<functionKey>`, where `functionKey` is
 
 **`runFn`** — called when the mod loads; the wiki gives `(configDict, allModParams)` after `captureParams`, and bundled mods declare fewer (`urbangames_vehicles_no_end_year`: `(captureParams, settings)`). It can register file filters and resource modifiers such as `addModifier("loadModel", …)` (`urbangames_vehicles_no_end_year`). The wiki recommends filtering and altering resources in `postRunFn` when possible.
 
+**`loadGameScript`** — `addModifier("loadGameScript", fn)`, registered from a mod's `runFn`, is called for every game script, the base game's and mods', with the resource name (`<modId>::/path/file.gs.lua`, the base game's with an empty `modId`) and the `data()` table, and returns the table. A mod can redirect a base script this way: `town.gs.lua` names `towns.script@update` and `towns.script@handleEvent`, and pointing both at a mod's script (by absolute name) runs that script as the towns script, on the towns script's saved state. The new script can load the base one with `ug_require "::/game_mechanics/towns/towns.script.tl"` and call its functions. A save played this way also opens without the mod. **game** (2026-12-30). What happens when two mods redirect the same script is unknown.
+
 **`postRunFn`** — once after all resources are loaded; `(captureParams, configDict, allModParams, startGameVersion)`. The wiki lists the first three; the fourth, an integer, is in the `urbangames_tycoon` signature and its meaning is not documented. It can use `api.res.*` (e.g. Tycoon `enforcedLevel`).
 
 `configDict` holds the selected climate, economy and name list. `allModParams[getCurrentModId()]` holds this mod's parameters.
