@@ -20,7 +20,7 @@ end
 
 local function town(e)
   return { townEntity = { entity = e }, authorityScore = 1, deliveryRating = "Good", constructionBoni = {}, cachedRatings = {},
-    lastApplyTime = 0, eventFactors = { score = 1, reasonToPenalty = {}, marketingParams = {} } }
+    lastApplyTime = 0, eventFactors = { score = 1, reasonToPenalty = {} } }
 end
 
 function M.new()
@@ -54,7 +54,15 @@ function M.new()
     return f.reasonToPenalty[reason] - old
   end
   function util.logAuthorityRatings() end
-  function util.applyEventDecay(f) return f end
+  -- As in the game: a new table, which keeps the campaign's fields only while it runs.
+  function util.applyEventDecay(f, _, now)
+    local out = { score = f.score, reasonToPenalty = f.reasonToPenalty }
+    local at = f.marketingInitiatedTimestamp
+    if at and now < at + f.marketingParams.durationMs then
+      out.marketingInitiatedTimestamp, out.marketingParams = at, f.marketingParams
+    end
+    return out
+  end
   function util.applyEventStats(f, stats) f.score = f.score - stats.impact; return f end
   function util.applyMarketingCampaign(f, params)
     f.marketingInitiatedTimestamp, f.marketingParams = w.time.gameTime, params

@@ -92,7 +92,8 @@ end
 -- What the base does at its regular visit to a town with development on.
 local function visit(e : Engine.Entity, t : TownState, now : integer)
   local since = t.lastApplyTime and now - t.lastApplyTime or 0
-  local hadMarketing = town_util.isMarketingActive(t.lastApplyTime, t.eventFactors)
+  local before = t.eventFactors             -- the decay returns a new table, without the fields of a campaign that has ended
+  local hadMarketing = town_util.isMarketingActive(t.lastApplyTime, before)
   apply(e, t, function()
     if since > 0 and since <= RESUME_AFTER_MS then
       local overrides, severed = severedOverrides(e)
@@ -111,7 +112,7 @@ local function visit(e : Engine.Entity, t : TownState, now : integer)
   end
   t.lastApplyTime = now
   town_util.logAuthorityRatings(e, t)      -- the history graph in the town window
-  if hadMarketing and not town_util.isMarketingActive(now, t.eventFactors) then notifyMarketingEnded(e, t.eventFactors) end
+  if hadMarketing and not town_util.isMarketingActive(now, t.eventFactors) then notifyMarketingEnded(e, before) end
 end
 
 -- The controlled towns whose turn it is, in the base's order.

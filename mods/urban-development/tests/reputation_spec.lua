@@ -81,6 +81,17 @@ scenario("a marketing campaign speeds recovery and its end is announced once", f
   eq(sent[1].params.totalDurationMs, 30000)
 end)
 
+scenario("a save from during a campaign that has since ended announces the end", function(w)
+  local t = w.state.value.townStates[1]
+  t.lastApplyTime = 24000
+  t.eventFactors.marketingInitiatedTimestamp, t.eventFactors.marketingParams = 0, { durationMs = 30000 }
+  w.time.gameTime = 30000
+  w.steps(240)
+  eq(#w.commands("Notifications"), 1)
+  eq(w.commands("Notifications")[1].params.totalDurationMs, 30000)
+  eq(w.town(1).eventFactors.marketingParams, nil)
+end)
+
 scenario("the delivery rating follows the deliveries and announces a change", function(w)
   w.steps(120)
   eq(#w.commands("DeliveryRatingChanged"), 0)
