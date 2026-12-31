@@ -50,7 +50,10 @@ local function setup()
   }
   LOADER.loaded[SCRIPT] = nil
   local script = ug_require("trexarming_urban_development::/" .. SCRIPT)
-  local saved
+  local saved = {}   -- what the game gives a script that has saved nothing yet
+  local problems = {}
+  local realPrint = print
+  _G.print = function(text) if tostring(text):find("PROBLEM") then problems[#problems + 1] = text else realPrint(text) end end
   local state = { get = function() return saved end, set = function(_, s) saved = s end, subscribeToEvent = function() end }
   function w.step() w.now = w.now + 1000; script.update({}, state, 1) end
   local nextSim = 500
@@ -71,7 +74,11 @@ local function setup()
     return out
   end
   function w.bulldoze(e) sites[e] = nil end
-  function w.restore() _G.api = nil end
+  function w.place(e, x, y) sites[e] = { x = x, y = y } end
+  function w.restore()
+    _G.api, _G.print = nil, realPrint
+    eq(problems[1], nil)   -- the script catches its errors and logs them
+  end
   return w
 end
 
@@ -118,5 +125,27 @@ test("depots wiring: the depot makes nothing without deliveries, and its trigger
   eq(trigger[1].index, 0)
   eq(trigger[1].n, 1)
   ok(modifiers[#modifiers].value > modifiers[1].value)
+  w.restore()
+end)
+
+test("depots wiring: a delivery before the first update is ignored, and the update after it starts the state", function()
+  local w = setup()
+  w.deliver(HOME, OTHER)
+  w.deliver(WORKS, OTHER)
+  w.step()
+  eq(w.district(DEPOT).delivered, 0)
+  eq(#w.sentOf("own"), 2)
+  w.restore()
+end)
+
+test("depots wiring: a new game without a depot or market runs without errors, and one placed later is found", function()
+  local w = setup()
+  w.bulldoze(DEPOT); w.bulldoze(MARKET)
+  w.step()
+  eq(w.district(DEPOT), nil)
+  w.place(DEPOT, 0, 0)
+  w.step()
+  eq(w.district(DEPOT).kind, "depot")
+  eq(#w.sentOf("own"), 1)
   w.restore()
 end)

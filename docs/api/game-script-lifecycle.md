@@ -39,6 +39,8 @@ In `guiHandleEvent`, engine `state` is **read-only**; `guiState` is writable (de
 | `subscribeToEvent(name)` | Subscribe by global event **name** |
 | `subscribeToAllEvents()` / `subscribeToNoEvents()` | Broad control |
 
+A script that has saved nothing yet gets an **empty table** from `state:get()`, not `nil`, so `state:get() or newState()` never makes the first state. Test for a missing field, or `next(state) == nil`. **game** (2026-12-31: a script added by a mod, on a new map, found its fields nil and the table not nil) and **files** (`towns.script.tl` tests `next(townsState) == nil`).
+
 Module-level globals can exist in multiple Lua VM copies; durable data belongs in `state:get()` / `set()`.
 
 - **game** (2026-12-27, a 13,700-resident save with 48 lines): one game script loaded once (a single "Creating entity for newly added GameScript" line for `town_growth.gs`), yet module-level variables of a script module existed in several copies after that one load: 4 first-`update` runs before the first `Resetting Lua StateProvider` line and 11 by the end of the log, more appearing during play. Each copy ran its own first-`update` code (a `started` flag set per copy), kept its own counters and timers, and ran its own `update` calls; they logged from the same `update` hook, with interleaved lines, so a log line cannot be tied to one copy. A module-level flag, timer or counter therefore means once per copy, not once per game.
@@ -102,6 +104,13 @@ api.engine.getComponent(entity, api.type.ComponentType.GAME_SCRIPT)
 `town_growth.gs.lua` (urban-development) sets `updateScript` and `handleEventScript` like the base `town_cargo.gs.lua`, and calls `state:subscribeToEvent(name)` for `OnCalcTicketPrice`, `OnToArriveAtDestination` and `addExperiencePercentage` from `update`. That a mod's game script resource in `content/` is found and updated every step: **game** (the growth experiment's `growth_test.gs.lua` logged each cycle). A mod script that subscribes to `OnCalcTicketPrice` from `update` receives it in `handleEvent`, once per delivered item (**game**: a test script's item count rose with the town's `getTownDeliveriesStats` total, and a second mod subscribed in the same run received the events too; [cargo-industry-stocks.md](cargo-industry-stocks.md)). The other two events were not checked this way.
 
 A game script read another mod's script state this way, found with `api.engine.system.gameScriptSystem.getEntityForGameScript("<modId>::/<path>.gs")`, and saw it change over time. **game** (2026-12-30, by Daniel)
+
+## Errors inside engine callbacks
+
+A Lua error thrown inside the function given to `forEachEntityWithComponent` passes through the engine before a `pcall` around the loop catches it. The `pcall` then gets only `std::exception`; the real message is in the log just before it (`Error message: ...`, with the stack). **game** (2026-12-31)
+
+- Each such error also writes a minidump of about 2.4 MB to `crash_dump/`, although the game goes on. Writing one took 82 ms (median of 625, 68 to 121 ms, from the files' creation and last write times). An error on every `update` gave about 11 dumps a second, which took about 0.9 s of each second. **game** (2026-12-31)
+- An error outside such a callback, caught by `pcall`, wrote no minidump (142 errors in the same run). **game**
 
 ## Command callbacks
 

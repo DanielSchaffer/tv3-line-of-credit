@@ -25,6 +25,11 @@ local function newState() : DepotsState
   return { nextStepMs = 0, lastEvent = "", districts = {}, tallies = {}, owned = {} }
 end
 
+-- The game gives a script that has saved nothing yet an empty table, not nil (docs/api/game-script-lifecycle.md).
+local function isEmpty(s : DepotsState) : boolean
+  return s.nextStepMs == nil
+end
+
 local function gameTimeMs() : number
   return (api.engine.getComponent(api.engine.util.getWorld(), api.type.ComponentType.GAME_TIME) as Engine.Component.GameTime).gameTime
 end
@@ -123,7 +128,8 @@ local function count(s : DepotsState, p : CalcTicketPriceCargoEvent, goods : int
 end
 
 local function runUpdate(state : GameScriptState<DepotsState>)
-  local s = state:get() or newState()
+  local s = state:get()
+  if isEmpty(s) then s = newState() end
   local goods = api.res.cargoTypeRep.find(GOODS_NAME)
   claimOwnership(s, goods)
   local now = gameTimeMs()
@@ -153,7 +159,7 @@ local ret : GameScript<DepotsState> = {
     if not (id == "TransportVehicleSystem" and name == "OnCalcTicketPrice") then return nil end
     local ok, err = pcall(function() : string
       local s = state:get()
-      if s == nil then return "" end
+      if isEmpty(s) then return "" end   -- no update yet, so no depot or market is known
       local events = param as {CalcTicketPriceCargoEvent}
       -- The same event can reach more than one copy; only the first to see it counts it.
       local key = tostring(gameTimeMs()) .. ":" .. tostring(events[1].simEntity)

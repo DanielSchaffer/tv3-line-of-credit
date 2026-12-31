@@ -76,7 +76,7 @@ local function setup(opts)
   _G.ug_require = realRequire
   world.restore = function() _G.print = realPrint; _G.api = nil end
 
-  local saved = opts.saved
+  local saved = opts.saved or {}   -- the game gives an empty table when nothing is saved
   local state = {
     get = function() return saved end,
     set = function(_, s) saved = s end,
