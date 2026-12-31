@@ -172,74 +172,22 @@ test("state: stop records are kept as saved", function()
   eq(s.stops[10].share, 0.25); eq(s.stops[10].sampledMs, 99); eq(s.stops[10].working, true)
 end)
 
--- ---- transport_reader against a fake game ----------------------------------------------------------------------
+-- ---- transport_reader in the fake game --------------------------------------------------------------------------
 
-local MODE = { BUS = 1, TRAM = 2, ELECTRIC_TRAM = 3, TRAIN = 4, ELECTRIC_TRAIN = 5, TRUCK = 6, CAR = 7 }
-local PROBLEM = { NOTHING = 0, NO_PATH = 1, ZERO_OR_ONE_STATION = 2, INCOMPATIBLE_STATIONS = 3, DOUBLE_STATIONS = 4 }
+local fake = require("fake_game")
+local MODE, PROBLEM = fake.ENUM.TransportMode, fake.ENUM.LineProblem
 
--- `world.stops[id] = { x, y, lines = {line ids}, overflow, capacity }`, `world.lines[id] = { modes = {MODE.BUS = true}, stops = n,
--- vehicles = {userStopped...}, used, capacity, towns = {town ids} }`, `world.problems = {{line, problem}}`.
-local function fake(world)
-  local realRequire, realApi = _G.ug_require, _G.api
-  _G.api = {
-    type = {
-      ComponentType = { LINE = "LINE", TRANSPORT_VEHICLE = "TV", STATION = "STATION", TRANSPORT_NETWORK = "NET" },
-      Vec2f = { new = function(x, y) return { x = x, y = y } end },
-      enum = { TransportMode = MODE, LineProblem = PROBLEM },
-    },
-    res = { cargoTypeRep = { getPassengerCargoTypeId = function() return 0 end } },  -- ids are 0-based; the usage table below is keyed from 1
-    engine = {
-      entityExists = function(id) return world.stops[id] ~= nil or world.lines[id] ~= nil end,
-      getComponent = function(e, kind)
-        if kind == "STATION" then return world.stops[e] and not world.stops[e].noStation and {} or nil end
-        if kind == "LINE" then
-          local l = world.lines[e]
-          return { stops = (function() local t = {}; for i = 1, l.stops do t[i] = i end; return t end)(), vehicleInfo = { transportModes = l.modes } }
-        end
-        if kind == "TV" then return { userStopped = world.vehicles[e].userStopped } end
-        if kind == "NET" then return world.network[e] end
-      end,
-      util = {
-        octree = { findEntitiesInCircle = function(_, _, _) world.searches = world.searches + 1; return world.found end },
-        station = { calculateStationUsage = function(id)
-          local st = world.stops[id]
-          return { overflow = st.overflow, terminalCapacity = st.capacity }
-        end },
-        line = {
-          getLineProblems = function() return world.problems end,
-          getLineCapacityUsages = function(line) return { [1] = { used = world.lines[line].used, capacity = world.lines[line].capacity } } end,
-        },
-        town = { isLineStoppingInTown = function(line, town)
-          for _, t in ipairs(world.lines[line].towns or {}) do if t == town then return true end end
-          return false
-        end },
-      },
-      system = {
-        lineSystem = { getLineStopsForStation = function(id)
-          local out = {}
-          for _, l in ipairs(world.stops[id].lines) do out[#out + 1] = { l, 1 } end
-          return out
-        end },
-        transportVehicleSystem = { getLineVehicles = function(line) return world.lines[line].vehicles end },
-      },
-    },
-  }
-  _G.ug_require = function(path)
-    if path == "::/scripts/entity_util.tl" then return { getPosition = function(e)
-      local s = world.stops[e]; if s then return { x = s.x, y = s.y } end
-      return world.centres[e]
-    end } end
-    return realRequire(path)
-  end
-  LOADER.loaded["urban_development/transport_reader.tl"] = nil
-  local reader = realRequire("trexarming_urban_development::/urban_development/transport_reader.tl")
-  _G.ug_require = realRequire
-  return reader, function() _G.api = realApi end
-end
+local function load(g) return g:load("urban_development/transport_reader.tl") end
 
-local function newWorld()
-  return { stops = {}, lines = {}, vehicles = { [901] = { userStopped = false }, [902] = { userStopped = true } }, problems = {}, found = {},
-    centres = { [1] = { x = 0, y = 0 }, [2] = { x = 5000, y = 0 } }, network = {}, searches = 0 }
+-- A world with town 1 at (0,0), town 2 at (5000,0), a running vehicle 901 and a stopped one 902.
+local function readerCase(name, run)
+  fake.case(name, function(g)
+    g:addTown(1, { x = 0, y = 0 })
+    g:addTown(2, { x = 5000, y = 0 })
+    g:add(901, { TRANSPORT_VEHICLE = { userStopped = false } })
+    g:add(902, { TRANSPORT_VEHICLE = { userStopped = true } })
+    run(g)
+  end)
 end
 
 local function state() return gstate.fresh(1) end
@@ -247,16 +195,13 @@ local function state() return gstate.fresh(1) end
 local BUS = { [MODE.BUS] = true }
 local TRAIN = { [MODE.TRAIN] = true, [MODE.ELECTRIC_TRAIN] = true }
 
-test("reader: finds stops near a controlled town, counts those with a working local line and reads whether they are full", function()
-  local w = newWorld()
-  w.stops[10] = { x = 10, y = 0, lines = { 100 }, overflow = 3, capacity = 100 }
-  w.stops[11] = { x = 20, y = 0, lines = {}, overflow = 0, capacity = 100 }
-  w.lines[100] = { modes = BUS, stops = 3, vehicles = { 901 }, used = 30, capacity = 120 }
-  w.found = { 10, 11 }
-  local reader, restore = fake(w)
+readerCase("reader: finds stops near a controlled town, counts those with a working local line and reads whether they are full", function(g)
+  g:addStation(10, { x = 10, y = 0, lines = { 100 }, overflow = 3, capacity = 100 })
+  g:addStation(11, { x = 20, y = 0, lines = {}, overflow = 0, capacity = 100 })
+  g:addLine(100, { modes = BUS, stops = 3, vehicles = { 901 }, usage = { [0] = { 30, 120 } } })
+  local reader = load(g)
   local s = state()
   reader.sample(s, 5000, { 1 }, { 1, 2 })
-  restore()
   ok(s.stops[10] and s.stops[11])
   eq(s.stops[10].working, true); near(s.stops[10].room, 0.75)
   eq(s.stops[11].working, false)
@@ -264,24 +209,21 @@ test("reader: finds stops near a controlled town, counts those with a working lo
   eq(s.stops[11].sampledMs, nil, "a stop with no line is not read")
 end)
 
-test("reader: trams count, trucks do not, a train counts only when one town is all it serves", function()
-  local w = newWorld()
-  w.stops[10] = { x = 0, y = 0, lines = { 100 }, overflow = 0, capacity = 100 }   -- light rail (tram mode)
-  w.stops[11] = { x = 0, y = 0, lines = { 101 }, overflow = 0, capacity = 100 }   -- trucks
-  w.stops[12] = { x = 0, y = 0, lines = { 102 }, overflow = 0, capacity = 100 }   -- train inside town 1
-  w.stops[13] = { x = 0, y = 0, lines = { 103 }, overflow = 0, capacity = 100 }   -- train between towns 1 and 2
-  w.stops[14] = { x = 0, y = 0, lines = { 104 }, overflow = 0, capacity = 100 }   -- freight train inside town 1
-  w.lines[100] = { modes = { [MODE.ELECTRIC_TRAM] = true }, stops = 2, vehicles = { 901 }, used = 0, capacity = 40 }
-  w.lines[101] = { modes = { [MODE.TRUCK] = true }, stops = 2, vehicles = { 901 }, used = 0, capacity = 0 }
-  w.lines[102] = { modes = TRAIN, stops = 2, vehicles = { 901 }, used = 10, capacity = 100, towns = { 1 } }
-  w.lines[103] = { modes = TRAIN, stops = 2, vehicles = { 901 }, used = 10, capacity = 100, towns = { 1, 2 } }
-  w.lines[104] = { modes = TRAIN, stops = 2, vehicles = { 901 }, used = 0, capacity = 0, towns = { 1 } }
-  w.found = { 10, 11, 12, 13, 14 }
-  local reader, restore = fake(w)
+readerCase("reader: trams count, trucks do not, a train counts only when one town is all it serves", function(g)
+  g:addStation(10, { x = 0, y = 0, lines = { 100 }, overflow = 0, capacity = 100 })   -- light rail (tram mode)
+  g:addStation(11, { x = 0, y = 0, lines = { 101 }, overflow = 0, capacity = 100 })   -- trucks
+  g:addStation(12, { x = 0, y = 0, lines = { 102 }, overflow = 0, capacity = 100 })   -- train inside town 1
+  g:addStation(13, { x = 0, y = 0, lines = { 103 }, overflow = 0, capacity = 100 })   -- train between towns 1 and 2
+  g:addStation(14, { x = 0, y = 0, lines = { 104 }, overflow = 0, capacity = 100 })   -- freight train inside town 1
+  g:addLine(100, { modes = { [MODE.ELECTRIC_TRAM] = true }, stops = 2, vehicles = { 901 }, usage = { [0] = { 0, 40 } } })
+  g:addLine(101, { modes = { [MODE.TRUCK] = true }, stops = 2, vehicles = { 901 }, usage = { [0] = { 0, 0 } } })
+  g:addLine(102, { modes = TRAIN, stops = 2, vehicles = { 901 }, usage = { [0] = { 10, 100 } }, towns = { 1 } })
+  g:addLine(103, { modes = TRAIN, stops = 2, vehicles = { 901 }, usage = { [0] = { 10, 100 } }, towns = { 1, 2 } })
+  g:addLine(104, { modes = TRAIN, stops = 2, vehicles = { 901 }, usage = { [0] = { 0, 0 } }, towns = { 1 } })
+  local reader = load(g)
   local s = state()
   config.LINES_PER_SAMPLE = 5
   reader.sample(s, 5000, { 1 }, { 1, 2 })
-  restore()
   eq(s.stops[10].working, true, "tram and light rail")
   eq(s.stops[14].working, false, "a bus line with no passenger capacity")
   eq(s.stops[11].working, false, "trucks")
@@ -289,120 +231,101 @@ test("reader: trams count, trucks do not, a train counts only when one town is a
   eq(s.stops[13].working, false, "train between towns")
 end)
 
-test("reader: a line with one stop, no vehicle, only stopped vehicles or a fatal problem does not count", function()
-  local w = newWorld()
-  for i = 1, 5 do w.stops[10 + i] = { x = 0, y = 0, lines = { 100 + i }, overflow = 0, capacity = 100 } end
-  w.lines[101] = { modes = BUS, stops = 1, vehicles = { 901 }, used = 0, capacity = 10 }
-  w.lines[102] = { modes = BUS, stops = 3, vehicles = {}, used = 0, capacity = 10 }
-  w.lines[103] = { modes = BUS, stops = 3, vehicles = { 902 }, used = 0, capacity = 10 }
-  w.lines[104] = { modes = BUS, stops = 3, vehicles = { 901 }, used = 0, capacity = 10 }
-  w.lines[105] = { modes = BUS, stops = 3, vehicles = { 901 }, used = 0, capacity = 10 }
-  w.problems = { { 104, PROBLEM.NO_PATH }, { 105, PROBLEM.DOUBLE_STATIONS } }
-  w.found = { 11, 12, 13, 14, 15 }
-  local reader, restore = fake(w)
+readerCase("reader: a line with one stop, no vehicle, only stopped vehicles or a fatal problem does not count", function(g)
+  for i = 1, 5 do g:addStation(10 + i, { x = 0, y = 0, lines = { 100 + i }, overflow = 0, capacity = 100 }) end
+  g:addLine(101, { modes = BUS, stops = 1, vehicles = { 901 }, usage = { [0] = { 0, 10 } } })
+  g:addLine(102, { modes = BUS, stops = 3, vehicles = {}, usage = { [0] = { 0, 10 } } })
+  g:addLine(103, { modes = BUS, stops = 3, vehicles = { 902 }, usage = { [0] = { 0, 10 } } })
+  g:addLine(104, { modes = BUS, stops = 3, vehicles = { 901 }, usage = { [0] = { 0, 10 } } })
+  g:addLine(105, { modes = BUS, stops = 3, vehicles = { 901 }, usage = { [0] = { 0, 10 } } })
+  g.lineProblems = { { 104, PROBLEM.NO_PATH }, { 105, PROBLEM.DOUBLE_STATIONS } }
+  local reader = load(g)
   local s = state()
   config.LINES_PER_SAMPLE = 5
   reader.sample(s, 5000, { 1 }, { 1 })
-  restore()
   for id = 11, 14 do eq(s.stops[id].working, false, "stop " .. id) end
   eq(s.stops[15].working, true, "a problem that does not stop the line is not fatal")
 end)
 
-test("reader: the best room among a stop's lines counts, and a stop that is gone is dropped", function()
-  local w = newWorld()
-  w.stops[10] = { x = 0, y = 0, lines = { 100, 101 }, overflow = 0, capacity = 100 }
-  w.stops[11] = { x = 0, y = 0, lines = { 100 }, overflow = 0, capacity = 100 }
-  w.lines[100] = { modes = BUS, stops = 2, vehicles = { 901 }, used = 100, capacity = 100 }
-  w.lines[101] = { modes = BUS, stops = 2, vehicles = { 901 }, used = 20, capacity = 100 }
-  w.found = { 10, 11 }
-  local reader, restore = fake(w)
+readerCase("reader: the best room among a stop's lines counts, and a stop that is gone is dropped", function(g)
+  g:addStation(10, { x = 0, y = 0, lines = { 100, 101 }, overflow = 0, capacity = 100 })
+  g:addStation(11, { x = 0, y = 0, lines = { 100 }, overflow = 0, capacity = 100 })
+  g:addLine(100, { modes = BUS, stops = 2, vehicles = { 901 }, usage = { [0] = { 100, 100 } } })
+  g:addLine(101, { modes = BUS, stops = 2, vehicles = { 901 }, usage = { [0] = { 20, 100 } } })
+  local reader = load(g)
   local s = state()
   reader.sample(s, 5000, { 1 }, { 1 })
   near(s.stops[10].room, 0.8); near(s.stops[11].room, 0)
-  w.stops[11] = nil   -- removed
-  w.found = {}
+  g:remove(11)
   reader.sample(s, 20000, { 1 }, { 1 })
-  restore()
   eq(s.stops[11], nil); ok(s.stops[10])
 end)
 
-test("reader: a stop that exists but has lost its station component is dropped and never asked for its usage", function()
-  local w = newWorld()
-  w.stops[10] = { x = 0, y = 0, lines = { 100 }, overflow = 0, capacity = 100 }
-  w.stops[11] = { x = 0, y = 0, lines = { 100 }, overflow = 0, capacity = 100 }
-  w.lines[100] = { modes = BUS, stops = 2, vehicles = { 901 }, used = 0, capacity = 10 }
-  w.found = { 10, 11 }
-  local reader, restore = fake(w)
+readerCase("reader: a stop that exists but has lost its station component is dropped and never asked for its usage", function(g)
+  g:addStation(10, { x = 0, y = 0, lines = { 100 }, overflow = 0, capacity = 100 })
+  g:addStation(11, { x = 0, y = 0, lines = { 100 }, overflow = 0, capacity = 100 })
+  g:addLine(100, { modes = BUS, stops = 2, vehicles = { 901 }, usage = { [0] = { 0, 10 } } })
+  local reader = load(g)
   local s = state()
   reader.sample(s, 0, { 1 }, { 1 })
-  w.stops[11].noStation = true
-  w.found = {}   -- the search only finds stops that have the component
-  local usageCalls = 0
-  local real = _G.api.engine.util.station.calculateStationUsage
-  _G.api.engine.util.station.calculateStationUsage = function(id)
-    usageCalls = usageCalls + 1
-    if w.stops[id].noStation then error("assertion: missing component") end
-    return real(id)
-  end
+  g.entities[11].STATION = nil   -- the usage of such an entity throws
+  local reads = g.usageReads
   reader.sample(s, 600000, { 1 }, { 1 })
-  restore()
   eq(s.stops[11], nil); ok(s.stops[10])
-  ok(usageCalls >= 1)
+  ok(g.usageReads > reads)
 end)
 
-test("reader: stops are searched around the controlled towns in turn", function()
-  local w = newWorld()
-  local seen = {}
-  local reader, restore = fake(w)
-  local realFind = _G.api.engine.util.octree.findEntitiesInCircle
-  _G.api.engine.util.octree.findEntitiesInCircle = function(at) seen[#seen + 1] = at.x; return realFind(at) end
+readerCase("reader: stops are searched around the controlled towns in turn", function(g)
+  local reader = load(g)
   local s = state()
   reader.sample(s, 1000, { 1, 2 }, { 1, 2 })
   reader.sample(s, 2000, { 1, 2 }, { 1, 2 })
   reader.sample(s, 3000, { 1, 2 }, { 1, 2 })
-  restore()
-  eq(seen[1], 0); eq(seen[2], 5000); eq(seen[3], 0)
+  eq(g.searches[1].x, 0); eq(g.searches[2].x, 5000); eq(g.searches[3].x, 0)
 end)
 
-test("reader: the share of a counted stop follows how often it is over capacity", function()
-  local w = newWorld()
-  w.stops[10] = { x = 0, y = 0, lines = { 100 }, overflow = 0, capacity = 100 }
-  w.lines[100] = { modes = BUS, stops = 2, vehicles = { 901 }, used = 0, capacity = 10 }
-  w.found = { 10 }
-  local reader, restore = fake(w)
+readerCase("reader: the share of a counted stop follows how often it is over capacity", function(g)
+  g:addStation(10, { x = 0, y = 0, lines = { 100 }, overflow = 0, capacity = 100 })
+  g:addLine(100, { modes = BUS, stops = 2, vehicles = { 901 }, usage = { [0] = { 0, 10 } } })
+  local reader = load(g)
   local s = state()
   reader.sample(s, 0, { 1 }, { 1 })            -- found and classified, read at once
   eq(s.stops[10].share, 0)
-  w.stops[10].overflow = 5
+  g.entities[10].usage.overflow = 5
   reader.sample(s, 600000, { 1 }, { 1 })       -- full one half-life later
-  restore()
   near(s.stops[10].share, 0.5, 1e-9)
 end)
 
-test("reader: a stop with no passenger terminal capacity does not count and is not read", function()
-  local w = newWorld()
-  w.stops[10] = { x = 0, y = 0, lines = { 100 }, overflow = 0, capacity = 0 }
-  w.lines[100] = { modes = BUS, stops = 2, vehicles = { 901 }, used = 0, capacity = 10 }
-  w.found = { 10 }
-  local reader, restore = fake(w)
+readerCase("reader: a stop with no passenger terminal capacity does not count and is not read", function(g)
+  g:addStation(10, { x = 0, y = 0, lines = { 100 }, overflow = 0, capacity = 0 })
+  g:addLine(100, { modes = BUS, stops = 2, vehicles = { 901 }, usage = { [0] = { 0, 10 } } })
+  local reader = load(g)
   local s = state()
   reader.sample(s, 0, { 1 }, { 1 })
-  restore()
   eq(s.stops[10].working, false); eq(s.stops[10].sampledMs, nil)
 end)
 
-test("reader: the road ratio is the lowest car-lane ratio, pedestrian lanes ignored", function()
-  local w = newWorld()
-  w.network[5] = { edges = {
+readerCase("reader: the road ratio is the lowest car-lane ratio, pedestrian lanes ignored", function(g)
+  g:add(5, { TRANSPORT_NETWORK = { edges = {
     { transportModes = {}, speedLimit = 1.5, curveSpeedLimit = 160, curSpeed = 0 },                          -- footpath
     { transportModes = { [MODE.CAR] = true }, speedLimit = 13.89, curveSpeedLimit = 160, curSpeed = 9.2 },
     { transportModes = { [MODE.CAR] = true }, speedLimit = 13.89, curveSpeedLimit = 20, curSpeed = 2 },       -- bend: 2 / 13.89
-  } }
-  w.network[6] = { edges = { { transportModes = {}, speedLimit = 1.5, curveSpeedLimit = 160, curSpeed = 0 } } }
-  local reader, restore = fake(w)
+  } } })
+  g:add(6, { TRANSPORT_NETWORK = { edges = { { transportModes = {}, speedLimit = 1.5, curveSpeedLimit = 160, curSpeed = 0 } } } })
+  local reader = load(g)
   near(reader.roadRatio(5), 2 / 13.89, 1e-9)
   eq(reader.roadRatio(6), nil)
   local _, speed = reader.roadRatio(5)
   eq(speed, 2, "and the lowest speed itself, for industry's fast roads")
-  restore()
+end)
+
+readerCase("reader: a cargo line's stop carries that cargo type, and its capacity is no room for passengers", function(g)
+  g:addStation(10, { x = 0, y = 0, lines = { 100 }, overflow = 0, capacity = 100 })
+  g:addLine(100, { modes = BUS, stops = 2, vehicles = { 901 }, usage = { [1] = { 0, 20 }, [4] = { 5, 20 } } })
+  local s = state()
+  load(g).sample(s, 0, { 1 }, { 1 })
+  eq(s.stops[10].working, false)
+  local carried = {}
+  for id = 0, 5 do if s.stops[10].carries[id] then carried[#carried + 1] = id end end
+  eq(table.concat(carried, ","), "1,4")
 end)

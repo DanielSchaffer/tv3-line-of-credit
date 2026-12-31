@@ -908,7 +908,8 @@ local ret : GameScript<TownControlState> = {
     local since = timing.ms()
     local ok, err = pcall(function() : string
       local s = timing.get(state)
-      if s == nil or s.topUpBroken then return "" end
+      -- The game gives a script that has saved nothing yet an empty table, not nil (docs/api/game-script-lifecycle.md).
+      if s.towns == nil or s.topUpBroken then return "" end
       local changed = false
       local function controlled(e : Engine.Entity) : TownControlEntry
         local entry = s.towns[e]

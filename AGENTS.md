@@ -58,6 +58,11 @@ tools/typecheck.sh       # types, against the installed game's declarations
 
 The runners are dependency-free; only the pinned tools are needed (see Dev tools). Modules load in the specs through `tools/game_require.lua`, which follows the game's resolution rules. Add specs to `mods/line-of-credit/tests/*_spec.lua` and register new spec files in `mods/line-of-credit/tests/run.lua`. Assert failures with `T.fails("pattern", fn(...))`, putting the call last so all of its return values reach the assertion. CI (`.github/workflows/test.yml`) runs one job on Lua 5.2: a type check against the stand-ins in `ci/stubs` (`TL_STUBS=1`). That check does not verify engine calls; only `tools/typecheck.sh` with the game installed does. CI must stay green.
 
+Urban Development's specs that load a script or a module that talks to the engine run in one shared fake of the game, `mods/urban-development/tests/fake_game.lua`. It behaves as the game was seen to behave, each behaviour names its source (**game** or **files**), and a call or component type it has no recorded behaviour for fails the spec.
+
+- **A newly learned game fact goes into the docs and the shared fake in the same change.** Don't fake the game inside a spec, and don't add a guess to the fake: find the behaviour in the game's files or have it tested in the game first.
+- **Every script's spec runs three standard cases:** a new game (the state is an empty table), an event before the first update, and an entity removed between steps. Leave out only those that can't happen to that script (the town label has no state and gets no events).
+
 ## Current design (Line of Credit)
 
 - **Batches:** draws in the same month share one batch, which snapshots the line's rate, term and grace. Payments start at `firstPayMonth = drawMonth + 1 + graceMonths`. Each payment is `round(P/m) + round(I/m)`, and the last payment takes the remainder.
