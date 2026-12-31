@@ -62,8 +62,8 @@ Towns under growth control keep their reputation and ratings as in the normal ga
 The base towns script skips all of this while a town's development is off. `reputation_hook.script.tl` (the `runScript` in `mod.json`) redirects the base `town.gs` to `town_reputation.script.tl`, which calls the base functions unchanged and then does the skipped work, with the base's `town_util` functions, for each town that the growth control's saved state lists as switched off and whose development is off. Development is never switched on for this.
 
 - **game** (2026-12-30): the redirect works, including reading the growth control's state from the towns script; with development off a penalty, recovery and a demolition penalty apply, and the score survives save and load.
-- **game** (2026-12-30): marketing campaign recovery and the delivery rating work in a controlled town. Demolition penalties match the base game's ([formula](../game-mechanics/ratings.md#demolition-penalty)). With the growth control on, no new roads appear. With it off, a demolition is penalised once, as normal.
-- **files**, not tested in game: the campaign's end notification, and interrupted connections.
+- **game** (2026-12-30): marketing campaign recovery, the campaign's end notification and the delivery rating work in a controlled town. Demolition penalties match the base game's ([formula](../game-mechanics/ratings.md#demolition-penalty)). With the growth control on, no new roads appear. With it off, a demolition is penalised once, as normal.
+- **files**, not tested in game: interrupted connections.
 - After a game update, compare `town_reputation.script.tl` with `towns.script.tl`. If the base renames `town.gs`, controlled towns go back to a frozen reputation.
 - Another mod that redirects `town.gs` probably replaces this, or is replaced by it.
 
