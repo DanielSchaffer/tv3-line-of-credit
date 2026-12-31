@@ -24,7 +24,7 @@
         {
             "key": "town_density_needs",
             "name": "Taller buildings need good planning (with town growth control)",
-            "tooltip": "On: in towns with 100 or more buildings, buildings only grow denser where the place has what they need. Homes and shops need a stop with room nearby, industry needs working freight. The densest homes also need shops nearby. Nothing is ever downgraded or removed. Off: buildings grow denser anywhere. Does nothing while town growth control is off.",
+            "tooltip": "On: in towns with 100 or more buildings, buildings only grow denser where the place has what they need. Homes and shops need a stop with room nearby, industry needs working freight. The densest homes also need shops nearby, the densest shops a supplied district market and the densest industry an active district depot. Nothing is ever downgraded or removed. Off: buildings grow denser anywhere. Does nothing while town growth control is off.",
             "uiType": "ComboBox",
             "values": [
                 "Off",
@@ -50,5 +50,5 @@
         "fileName": "trexarming_urban_development::/urban_development/reputation_hook.script@runFn"
     },
     "severityAdd": "None",
-    "severityRemove": "None"
+    "severityRemove": "Critical"
 }

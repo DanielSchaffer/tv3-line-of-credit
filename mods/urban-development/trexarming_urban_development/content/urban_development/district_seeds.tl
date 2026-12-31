@@ -1,4 +1,4 @@
--- ENGINE: depots and markets for the town growth control. Reads them from the depot-test mod's script state, turns one home in a
+-- ENGINE: depots and markets for the town growth control. Reads them from the depots script's state, turns one home in a
 -- new one's catchment into the first industry building or shop (a seed), and follows each seed in the log (prefix TDIST).
 -- The decision and the odds are in districts.tl, the settings in growth_config.tl. Never touches a town's targets: the
 -- caller puts them back after every swap.
@@ -6,8 +6,7 @@ local config = ug_require "trexarming_urban_development::/urban_development/grow
 local districts = ug_require "trexarming_urban_development::/urban_development/districts.tl" as TownDistricts
 local M : TownDistrictSeeds = {}
 
-local DEPOT_FILE <const> = "danielschaffer_depot_test::/depot_test/depot.con"
-local DEPOT_SCRIPT <const> = "danielschaffer_depot_test::/depot_test/depot_test.gs"
+local DEPOT_SCRIPT <const> = "trexarming_urban_development::/urban_development/depots.gs"
 local TYPE_NAMES <const> = { "homes", "shops", "industry" }
 local SWAP_TIMEOUT_DAYS <const> = 2    -- a swap not seen after this long was refused
 local NEEDS_DAYS <const> = 1           -- from sending the cargo needs to reading what they did
@@ -96,14 +95,8 @@ local function describe(con : integer) : string
     e, tb.town, TYPE_NAMES[(pc.type as integer) + 1], tb.level, pc.capacity, table.concat(stocks, ","))
 end
 
--- Whether depots and markets can be built in this game at all (the depot-test mod is loaded).
-function M.supported() : boolean
-  return api.res.constructionRep.find(DEPOT_FILE) >= 0
-end
-
--- The depots and markets the depot-test mod knows, with what was delivered to each in its window. Empty without that mod.
+-- The depots and markets, with what was delivered to each in its window (depots.script.tl).
 function M.read() : {TownDistrict}
-  if not M.supported() then return {} end
   local entity = api.engine.system.gameScriptSystem.getEntityForGameScript(DEPOT_SCRIPT)
   local comp = api.engine.getComponent(entity, api.type.ComponentType.GAME_SCRIPT) as Engine.Component.GameScript<{string : any}>
   if comp.state_native then

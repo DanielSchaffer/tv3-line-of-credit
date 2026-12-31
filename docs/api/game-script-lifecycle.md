@@ -105,8 +105,8 @@ A game script read another mod's script state this way, found with `api.engine.s
 
 ## Command callbacks
 
-`api.cmd.sendCommand(cmd, callback)` called from the game script's `update` throws "Callbacks are currently disallowed". **game** (depot-test, 2026-12-28), seen twice: inside the function given to `forEachEntityWithComponent` (error scope `forEachEntityWithComponent`), and again after the loop, still in `update`. Being outside the entity loop is not enough.
+`api.cmd.sendCommand(cmd, callback)` called from the game script's `update` throws "Callbacks are currently disallowed". **game** (2026-12-28), seen twice: inside the function given to `forEachEntityWithComponent` (error scope `forEachEntityWithComponent`), and again after the loop, still in `update`. Being outside the entity loop is not enough.
 
-- `sendCommand` without a callback worked in `update`, inside and outside such a loop (productivity and owner commands in depot-test). **game**
+- `sendCommand` without a callback worked in `update`, inside and outside such a loop (productivity and owner commands of a depot). **game**
 - Where callbacks are allowed is only **files**: the base game scripts send commands with a callback from `handleEvent` (`finance/loan.script.tl`) and from `postUpdate` (`industries/industries.script.tl`, `upgradeIndustryAppearance`, fed by what `update` returns), never from `update` itself. Not tried in a mod.
 - Without a callback, read the result on a later step from the entity's state.

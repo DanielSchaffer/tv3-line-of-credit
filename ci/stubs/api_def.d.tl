@@ -110,8 +110,21 @@ global record Engine
 			record StockData
 				consumeFrequency : number
 			end
+			record Rule
+				output : {integer : integer}
+				capacity : integer
+			end
+			record Modifiers
+				productivity : number
+			end
 			stocks : {Stock}
 			stockDatas : {StockData}
+			rules : {Rule}
+			modifiers : Modifiers
+		end
+
+		record Industry
+			construction : Engine.Entity
 		end
 
 		record PersonCapacity
@@ -149,6 +162,7 @@ global record ApiTypeComponentType
 	LINE : integer
 	TRANSPORT_VEHICLE : integer
 	CONSTRUCTION : integer
+	INDUSTRY : integer
 end
 
 global record ApiTypeMoveMode
@@ -161,6 +175,7 @@ end
 
 global record ApiTypeStockListType
 	InputStock : integer
+	OutputStock : integer
 end
 
 global record ApiTypeEmissionGridType
@@ -195,8 +210,17 @@ global record Clock
 	getTime : function(Clock) : integer
 end
 
+global record ApiTypeStockListModifiers
+	new : function() : Engine.Component.StockList.Modifiers
+end
+
+global record ApiTypeStockList
+	Modifiers : ApiTypeStockListModifiers
+end
+
 global record ApiType
 	Clock : Clock
+	StockList : ApiTypeStockList
 	ComponentType : ApiTypeComponentType
 	Vec2f : ApiTypeVec2f
 	EmissionGrid : ApiTypeEmissionGrid
@@ -352,8 +376,15 @@ global record ApiEngine
 	getEntitiesWithComponent : function(integer) : {Engine.Entity}
 end
 
+global record ApiCmdDebug
+	makeStockSetCargoAmountCmd : function(Engine.Entity, integer, integer, string) : any
+end
+
 global record ApiCmd
+	debug : ApiCmdDebug
 	sendCommand : function(any)
+	makeEntitySetPlayerCmd : function(Engine.Entity, Engine.Entity) : any
+	makeStockListSetModifiersCmd : function(Engine.Entity, Engine.Component.StockList.Modifiers) : any
 	makeTownSetDevelopmentActiveCmd : function(Engine.Entity, boolean) : any
 	makeTownSetInitialLandUseCapacitiesCmd : function(Engine.Entity, {integer}) : any
 	makeTownUpdateCargoNeedsCmd : function(Engine.Entity, {{integer}}, boolean) : any
@@ -390,6 +421,7 @@ end
 
 global record ApiResCargoTypeRep
 	get : function(integer) : ApiResCargoType
+	find : function(string) : integer
 	getName : function(integer) : string
 	getPassengerCargoTypeId : function() : integer
 end

@@ -213,7 +213,6 @@ local record StepContext
   node2edges : {Engine.Entity : {Engine.Entity}}
   world : {number}
   districts : {TownDistrict}
-  districtsSupported : boolean   -- depots and markets exist in this game
 end
 
 local function streetEdgesNear(x : number, y : number, radius : number, into : {integer}, seen : {integer : boolean})
@@ -501,8 +500,7 @@ local function chooseSites(ctx : StepContext, s : TownControlState, e : Engine.E
       if need == "stop" then return base[i].stop > config.DENSITY_STOP_SCORE end
       if need == "shops" then return nearbyCounts(i)[2] >= config.DENSITY_SHOPS end
       if need == "freight" then return supplied(i) == 1 end
-      return not ctx.districtsSupported   -- "market" or "depot"
-        or districts.served(ctx.districts, need, points[i].x, points[i].y, config.DISTRICT_RADIUS, config.DENSITY_DELIVERED)
+      return districts.served(ctx.districts, need, points[i].x, points[i].y, config.DISTRICT_RADIUS, config.DENSITY_DELIVERED)
     end)
   end
 
@@ -815,7 +813,7 @@ local function runStep(state : GameScriptState<TownControlState>, now : number)
   local due = pace.pickDue(visits, now, config.VISIT_DAYS * dayMs(), config.MAX_TOWNS_PER_STEP)
 
   local ctx : StepContext = {
-    now = now, towns = towns, buildings = {}, node2edges = {}, world = {0, 0, 0}, districts = {}, districtsSupported = false,
+    now = now, towns = towns, buildings = {}, node2edges = {}, world = {0, 0, 0}, districts = {},
   }
   if #due > 0 then
     -- Whole-world maps, fetched only when a town is visited.
@@ -831,7 +829,6 @@ local function runStep(state : GameScriptState<TownControlState>, now : number)
     end
     gstate.saveOnError(s, function(saved : TownControlState) timing.set(state, saved) end, function()
       ctx.districts = districtSeeds.read()
-      ctx.districtsSupported = districtSeeds.supported()
       districtSeeds.notePlaced(s, ctx.districts, ctx.buildings, siteOfBuilding)
       for _, id in ipairs(due) do
         local e = id as Engine.Entity

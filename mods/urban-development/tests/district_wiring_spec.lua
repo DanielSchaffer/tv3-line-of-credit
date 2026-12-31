@@ -24,7 +24,7 @@ local function setup(opts)
   w.buildings = buildings
   local town = { developmentActive = false, initialLandUseCapacities = { 10, 10, 10 }, sizeFactors = { 1, 1, 1 },
     cargoNeeds = { { { 1, 0 } }, { { 2, 0 } }, { { 3, 0 }, { 4, 0 } } } }
-  local files = { [1] = HOUSE, [2] = FACTORY, [3] = not opts.noDepotMod and "danielschaffer_depot_test::/depot_test/depot.con" or nil }
+  local files = { [1] = HOUSE, [2] = FACTORY }
   local descs = {}
   for id, landUse in pairs({ 0, 2 }) do
     descs[id] = { townBuildingParams = { level = 1, landUseType = landUse, parcelSize = { x = 1, y = 2 } }, availability = { yearFrom = 0, yearTo = 0 } }
@@ -263,7 +263,7 @@ test("density wiring: a small town is exempt, and the setting turns the rule off
   ok(w.logged("the rule is off"))
 end)
 
-test("density wiring: shops need a supplied market for level 3, except where no market can be built", function()
+test("density wiring: shops need a supplied market for level 3", function()
   local function market(delivered) return { { entity = DEPOT, kind = "market", x = 0, y = 0, delivered = delivered } } end
   local shop = { [301] = { type = 1, level = 2 } }
   local w, by = upgradesAt({ landUse = SHORT_OF_SHOPS, stops = STOP, change = shop })
@@ -273,7 +273,5 @@ test("density wiring: shops need a supplied market for level 3, except where no 
   _, by = upgradesAt({ landUse = SHORT_OF_SHOPS, stops = STOP, change = shop, districts = market(0) })
   eq(by[100], false, "nothing delivered")
   _, by = upgradesAt({ landUse = SHORT_OF_SHOPS, stops = STOP, change = shop, districts = market(3) })
-  eq(by[100], true)
-  _, by = upgradesAt({ landUse = SHORT_OF_SHOPS, stops = STOP, change = shop, noDepotMod = true })
   eq(by[100], true)
 end)

@@ -114,7 +114,7 @@ local M : TownControlConfig = {
 
   -- Depots and markets (districts.tl). A site for industry within DISTRICT_RADIUS of a depot, or for shops within it of a market, has
   -- its odds multiplied by DISTRICT_BONUS_MIN without deliveries, evenly up to DISTRICT_BONUS_MAX at DISTRICT_BUSY_ITEMS items
-  -- delivered in the depot-test mod's window (60 days; a depot with one busy truck line saw about 40).
+  -- delivered in the window (depot_rule.tl, 60 days; a depot with one busy truck line saw about 40).
   DISTRICT_RADIUS = 300,
   DISTRICT_BONUS_MIN = 2,
   DISTRICT_BONUS_MAX = 5,
@@ -134,7 +134,7 @@ local M : TownControlConfig = {
   DENSITY_STOP_SCORE = 0.3,
   -- "Shops nearby": this many within NEAR_METRES, enough for a small local centre (NEAR_SHOPS_FULL is a busy one).
   DENSITY_SHOPS = 5,
-  -- "Supplied" market and "active" depot: this many items delivered in the depot-test mod's window (60 days).
+  -- "Supplied" market and "active" depot: this many items delivered in the window (depot_rule.tl, 60 days).
   DENSITY_DELIVERED = 1,
   -- Held-back requests often build nothing, so a visit goes on drawing sites until MAX_CALLS_PER_VISIT of them may upgrade, but
   -- sends at most this many calls more, and never more than the buildings the town is short of.
