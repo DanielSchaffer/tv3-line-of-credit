@@ -19,7 +19,8 @@ Mod scripts and pure modules are typed Teal (`.tl`); the game loads them directl
 
 - **Stays Lua:** `.res.lua` and `.css.lua` (and `.gs.lua`): the game reads them as `data()` files. Specs and `tools/` are Lua too.
 - **Module shape:** a `.tl` file returns its module table and defines no `data()`. Load modules with `ug_require "<path>.tl" as Type` (real extension, a relative or `<modId>::/` path); never a dotted `require`.
-- **Types:** our declarations are `global record` types in `mods/*/tealdef/*.d.tl` (not shipped), loaded through `tealdef/all_def.tl`. The game's declarations are never copied into the repo.
+- **Types:** our declarations are `global record` types in `mods/*/tealdef/*.d.tl` (not shipped), loaded through `tealdef/all_def.tl`. The game's declarations are never committed to the repo.
+- **Nil:** Teal refuses only indexing and looping on a `T | nil` value; test it with `is nil`. What that misses and which game values are marked (`tools/nil_marks.lua`): [`docs/api/teal.md`](docs/api/teal.md#nil).
 - **Check before committing:** `tools/typecheck.sh` (needs the game installed; `TF3_DIR` if it is not in a default Steam folder) and `tools/test.sh`.
 - `just check` runs both of those (tools/check.sh) and explains what is missing; `just log [file]` shows our mods' errors, warnings and Lua exceptions, with stack traces, from the game's latest log (or the given one). `just validate [mod]` starts the game program for about 15 s to run its `--validate` ([`docs/api/mod-validator.md`](docs/api/mod-validator.md)), and the start overwrites `crash_dump/stdout.txt`. Agents must not run it, or start the game program any other way, unless asked to; its tests (`tools/test_validate.sh`) use a fake program.
 - When you add or rename a `.tl` file in `urban-development`, list it in `_content.json` (`packaging_spec.lua` checks this).

@@ -270,7 +270,7 @@ global record Proposal
 end
 
 global record ApiUtilProposal
-	refreshConstruction : function(Engine.Entity, string) : Proposal
+	refreshConstruction : function(Engine.Entity, string) : Proposal | nil
 	makeProposalData : function(Proposal) : ProposalData
 end
 

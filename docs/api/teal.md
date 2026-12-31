@@ -21,6 +21,36 @@ Teal is a typed dialect of Lua. Facts are tagged **game** (tested in a running g
 - Declared globals are `global record Name` types. A module gets its type by casting the `ug_require` result: `ug_require "…" as React`. Our own types are declared the same way in `mods/*/tealdef/*.d.tl`; these are not part of the mod folder and are not shipped.
 - The declarations have no `CallOriginalRecipe` overload for a recipe with three parameters, so `town_label.script.tl` casts `react.CallOriginalRecipe` to the three-parameter function type. The call itself is unchanged. **files**
 
+## Nil
+
+Facts in this section come from running tl 0.24.1 on test files, not from the game, unless tagged.
+
+Teal has no strict nil checking: every type accepts nil. A type can be marked `T | nil`, which refuses some uses and lets others through:
+
+| On a value typed `T \| nil` | Type check |
+| --- | --- |
+| `x.field`, `x:method()`, `pairs(x)` | refused |
+| passing it where a `T` is expected, `local y : T = x`, `x as T` | passes |
+| arithmetic, `<` `>` `==`, `..`, `#x`, `string.format` | passes |
+
+- **To clear the mark, test with `is nil`:** `if x is nil then return end`, or use the `else` branch. `~= nil`, `if x then`, `x and x.field` and `assert(x)` don't clear it. `is` works on a variable only, so copy a field into a local first.
+- **Don't clear it with `x is T`.** It compiles to a type test, not a nil test: `type(x) == "table"` for a record (whether an engine object passes that is **LIVE**), and `math.type(x)` for `integer`, which Lua 5.2 doesn't have.
+- **Declare `T` before writing `T | nil`** in our own declarations: on a type declared further down, the mark is not enforced.
+
+### What is marked
+
+The game's declarations rarely mark nil. These get a mark, in `tools/nil_marks.lua` for the check against the game and in `ci/stubs` for the ones declared there:
+
+| Value | When it is nil |
+| --- | --- |
+| `TownAuthorityEventFactors.marketingParams` | no marketing campaign is running ([towns.md](towns.md)) (**game**) |
+| `api.engine.util.proposal`: `refreshConstruction` | no proposal could be made ([builder-proposals.md](builder-proposals.md#swapping-a-constructions-file-by-script)) (**game**) |
+| the same: `createProposalReplaceConstruction`, `createProposalRemove`, `createIndustryProposal`, `makeIndustrySpawnProposal`, `makeSignalTypeProposal`, `makeRailroadCrossingProposal` | the declaration's comment says "or nil" (**files**) |
+
+- **A mark on a proposal doesn't stop a nil one being passed on** to `makeWorldBuildProposalCmd` or `makeProposalData`, which is how a failed call shows up. Test it with `is nil` right after the call that makes it.
+- Nothing else is marked, `api.engine.getComponent` included.
+- A second declaration of a game record is ignored, so it can't add a mark. `tools/nil_marks.lua` instead writes marked copies of the two files into `.build/nil-marks/` on every run, and `tlconfig.lua` puts them ahead of the game's. It stops the check if a declaration it marks is no longer there.
+
 ## Type checking
 
 From the repository root, with the game installed:
@@ -30,7 +60,7 @@ tools/setup.sh           # or `just setup`: installs Lua 5.2, just and tl 0.24.1
 tools/typecheck.sh       # type-checks every .tl file against the game's declarations
 ```
 
-- `tlconfig.lua` finds the game through `$TF3_DIR`, then the default Steam folders on macOS, Linux and Windows. It reads the declarations in place and copies nothing into the repository.
+- `tlconfig.lua` finds the game through `$TF3_DIR`, then the default Steam folders on macOS, Linux and Windows. It reads the declarations in place; the only copies are the [marked ones](#nil) in `.build/`, which is gitignored.
 - `tl` 0.24.1 type-checks the game's own `.tl` files and declarations without errors. tl 0.15.3 fails to parse the declarations (`balloon_util.d.tl`). **files**
 - `TL_STUBS=1 tools/typecheck.sh` checks against the small stand-ins in `ci/stubs/` (written for this repository) and needs no game. It checks syntax and the mods' own types only; it cannot catch a wrong engine function name, argument or return type. CI runs this mode.
 
