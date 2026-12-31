@@ -17,7 +17,7 @@ Guidance for coding agents working in this Transport Fever 3 mods monorepo.
 
 Mod scripts and pure modules are typed Teal (`.tl`); the game loads them directly. Details and sources: [`docs/api/teal.md`](docs/api/teal.md).
 
-- **Stays Lua:** `.res.lua` and `.css.lua` (and the planned `.gs.lua`): the game reads them as `data()` files. Specs and `tools/` are Lua too.
+- **Stays Lua:** `.res.lua` and `.css.lua` (and `.gs.lua`): the game reads them as `data()` files. Specs and `tools/` are Lua too.
 - **Module shape:** a `.tl` file returns its module table and defines no `data()`. Load modules with `ug_require "<path>.tl" as Type` (real extension, a relative or `<modId>::/` path); never a dotted `require`.
 - **Types:** our declarations are `global record` types in `mods/*/tealdef/*.d.tl` (not shipped), loaded through `tealdef/all_def.tl`. The game's declarations are never copied into the repo.
 - **Check before committing:** `tools/typecheck.sh` (needs the game installed; `TF3_DIR` if it is not in a default Steam folder) and `tools/test.sh`.

@@ -1,4 +1,4 @@
-# Phase 0 findings
+# Engine findings
 
 Sources:
 - **The base Teal sources**, which ship with the game in `base/content/*.zip` (`game_mechanics`, `gui`, `scripts`, `mission`, `base`, `economy`, …), plus the definitions in `base/tealdef/**` and `api/tealdef/api/*.d.tl`. The file and line references below are into those sources.

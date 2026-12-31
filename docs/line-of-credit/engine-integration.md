@@ -2,7 +2,7 @@
 
 ## Journal (engine adapter only)
 
-The game script (via `engine_adapter.tl`) is the **only** writer to the journal. GUI sends events; adapter books:
+The game script (via the planned `engine_adapter.tl`, not yet in the tree) is the **only** writer to the journal. GUI sends events; adapter books:
 
 | Ledger effect | `JournalEntry.Type` | Sign |
 |---------------|---------------------|------|
