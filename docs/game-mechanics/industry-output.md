@@ -24,6 +24,7 @@ How an industry's stock-list rule runs. Tags as in [README.md](README.md): **gam
 - Industry production itself (stocks, rules, productivity) does not read `PERSON_CAPACITY`. **files** (no read in the industry scripts; the stock list is the engine's).
 - A construction's `personCapacity` is set when it is built, so an existing building keeps its workers until it is rebuilt. **inferred**
 - The district depot and market have no workers (no `industrialCapacity`). No subsidy offer for them was seen (**game**, 2026-12-30, by Daniel); that nothing else needs workers is **files**.
+- A market can be offered the base "Supply Industry" subsidy once a depot has made goods: `deliver_cargo.script.tl` picks any industry with an input cargo that some industry has made (`getAllIndustries`, line 147; `onSpawn`, line 204), skips one that has already made a batch (line 63), and checks neither workers nor owner. A depot is not affected, since nothing makes its trigger cargo. **files**, not tested in game.
 
 ## The industry window and an input stock
 

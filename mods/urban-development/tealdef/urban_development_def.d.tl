@@ -221,7 +221,6 @@ global record TownStopRecord
 	sampledMs : number      -- game time of the last reading folded into share; nil before the first
 end
 
--- A depot or market, as the depot-test mod publishes it in its script state (`districts`).
 -- PURE: how a depot's output follows the deliveries around it (depot_rule.tl).
 global record DepotRule
 	-- One depot's or market's delivery counts, saved in the depots script's state.
@@ -248,6 +247,7 @@ global record DepotRule
 	nearest : function(sites : {TownDistrict}, kind : string, x : number, y : number, radius : number) : integer
 end
 
+-- A depot or market, as the depots script publishes it in its script state (`districts`).
 global record TownDistrict
 	entity : integer        -- the INDUSTRY entity
 	kind : string           -- "depot" or "market"
