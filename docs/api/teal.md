@@ -39,17 +39,15 @@ Teal has no strict nil checking: every type accepts nil. A type can be marked `T
 
 ### What is marked
 
-The game's declarations rarely mark nil. These get a mark, in `tools/nil_marks.lua` for the check against the game and in `ci/stubs` for the ones declared there:
+The game's declarations rarely mark nil, and a second declaration of a game record is ignored, so it can't add a mark. Marks go in the stand-ins in `ci/stubs`: `just check` and CI catch them, but `tools/typecheck.sh` alone, which checks against the game's declarations, doesn't.
 
 | Value | When it is nil |
 | --- | --- |
 | `TownAuthorityEventFactors.marketingParams` | no marketing campaign is running ([towns.md](towns.md)) (**game**) |
-| `api.engine.util.proposal`: `refreshConstruction` | no proposal could be made ([builder-proposals.md](builder-proposals.md#swapping-a-constructions-file-by-script)) (**game**) |
-| the same: `createProposalReplaceConstruction`, `createProposalRemove`, `createIndustryProposal`, `makeIndustrySpawnProposal`, `makeSignalTypeProposal`, `makeRailroadCrossingProposal` | the declaration's comment says "or nil" (**files**) |
 
-- **A mark on a proposal doesn't stop a nil one being passed on** to `makeWorldBuildProposalCmd` or `makeProposalData`, which is how a failed call shows up. Test it with `is nil` right after the call that makes it.
+- **A mark catches the read of a nil value, not the reason it is nil.**
+- **Teal passes a possibly nil proposal on,** even one typed `Proposal | nil`, to `makeWorldBuildProposalCmd` or `makeProposalData`, which is how a failed `api.engine.util.proposal` call shows up. Test the proposal with `is nil` right after the call that makes it.
 - Nothing else is marked, `api.engine.getComponent` included.
-- A second declaration of a game record is ignored, so it can't add a mark. `tools/nil_marks.lua` instead writes marked copies of the two files into `.build/nil-marks/` on every run, and `tlconfig.lua` puts them ahead of the game's. It stops the check if a declaration it marks is no longer there.
 
 ## Type checking
 
@@ -60,9 +58,9 @@ tools/setup.sh           # or `just setup`: installs Lua 5.2, just and tl 0.24.1
 tools/typecheck.sh       # type-checks every .tl file against the game's declarations
 ```
 
-- `tlconfig.lua` finds the game through `$TF3_DIR`, then the default Steam folders on macOS, Linux and Windows. It reads the declarations in place; the only copies are the [marked ones](#nil) in `.build/`, which is gitignored.
+- `tlconfig.lua` finds the game through `$TF3_DIR`, then the default Steam folders on macOS, Linux and Windows. It reads the declarations in place and copies nothing into the repository.
 - `tl` 0.24.1 type-checks the game's own `.tl` files and declarations without errors. tl 0.15.3 fails to parse the declarations (`balloon_util.d.tl`). **files**
-- `TL_STUBS=1 tools/typecheck.sh` checks against the small stand-ins in `ci/stubs/` (written for this repository) and needs no game. It checks syntax and the mods' own types only; it cannot catch a wrong engine function name, argument or return type. CI runs this mode.
+- `TL_STUBS=1 tools/typecheck.sh` checks against the small stand-ins in `ci/stubs/` (written for this repository) and needs no game. It checks syntax and the mods' own types only; it cannot catch a wrong engine function name, argument or return type. It does catch the [nil marks](#nil) in the stand-ins, and CI and `just check` run this mode.
 
 ## Tests
 

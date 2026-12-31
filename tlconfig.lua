@@ -4,8 +4,7 @@
 --   1. $TF3_DIR (the game's install folder)
 --   2. the default Steam locations on macOS, Linux and Windows
 -- With TL_STUBS=1 the small stand-ins in ci/stubs are used instead; that is what CI does, and it checks
--- much less (see docs/api/teal.md). The game's files are read in place and never committed to this repo;
--- tools/nil_marks.lua writes marked copies of two of them into .build/.
+-- much less (see docs/api/teal.md). The game's files are read in place and never copied into this repo.
 local function exists(path)
   local f = io.open(path, "r")
   if f then f:close() end
@@ -41,10 +40,6 @@ else
   end
   include_dir[#include_dir + 1] = dir .. "/api/tealdef"
   include_dir[#include_dir + 1] = dir .. "/base/tealdef"
-  -- tl searches later entries first, so the marked copies shadow the game's files.
-  for _, marked in ipairs(dofile("tools/nil_marks.lua")(dir)) do
-    include_dir[#include_dir + 1] = marked
-  end
 end
 
 return {
