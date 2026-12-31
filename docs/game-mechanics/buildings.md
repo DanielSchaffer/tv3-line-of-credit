@@ -103,4 +103,5 @@ Four level 1 homes swapped by script, two into industry and two into shops (**ga
 - Each kept its construction and building entity ids and stayed level 1. The new file had the home's plot size, and the capacity (3 or 4) moved unchanged from homes to the new type.
 - In a save with limited money the two swaps there, sent with `ignoreErrors` true and `playerInitiated` false, left the balance unchanged. A seed is free for both a depot and a market (**game**, 2026-12-30, by Daniel).
 - After `makeTownUpdateCargoNeedsCmd(town, needs, true)` with the town's own unchanged needs, each had the cargo list of its type and an empty input stock for each cargo ([`../api/builder-proposals.md`](../api/builder-proposals.md#swapping-a-constructions-file-by-script)). The ones followed longest still had them 93 days later.
+- The town's own nearest building of each seed's type had the same cargo list and stocks after the needs were sent as before the swap (**game**, 2026-12-30, by Daniel).
 - No cargo was seen to arrive at a swapped building: every stock read was empty.
