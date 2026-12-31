@@ -42,7 +42,7 @@ All **files** (`towns.script.tl`, `town_util.tl`, `town_react_util.tl`); not tes
 
 ### Recovery and other changes
 
-- It recovers by 1/6 per 360 s of game time (3 months of 120 s), three times as fast during a marketing campaign. All reasons shrink together. First deliveries, first line use and town level-ups give a one-off amount back. **files**; recovery during a marketing campaign and the campaign's end notification work (**game**, 2026-12-30, Urban Development).
+- It recovers by 1/6 per 360 s of game time (3 months of 120 s), three times as fast during a marketing campaign. All reasons shrink together. First deliveries, first line use and town level-ups give a one-off amount back. **files**; recovery during a marketing campaign works (**game**, 2026-12-30, Urban Development). The campaign's end notification of a town handled by a mod is not tested in game.
 - **A mod can add a penalty** with the event `makeScriptingSendEventCmd("", "Towns", "decreaseReputation", { townEntity, amount, reason })`. A negative `amount` lowers the score, a positive one raises it. `reason` is one of the names above.
 - The town window lists the known reasons above 0.5 % ("Demolished Buildings" and so on). A reason of a mod's own lowers the score but gets no row.
 - **While a town's development is off, the base script freezes its reputation**: the event, demolition penalties, recovery, marketing campaigns, the delivery rating and the authority score are all skipped. **game** for the event (a 30-point penalty changed nothing); the rest is **files**.
