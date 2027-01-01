@@ -173,6 +173,10 @@ cmd_unlink() {
 # An entry starts with "[date - LEVEL - thread - source]" and includes the lines after it that don't. It is shown
 # when it names one of our mods and is a WARNING/ERROR/CRITICAL/FATAL, reports an "Exception type" that blames or has a stack frame in our mod (not just the loaded-mods list), or says
 # "Most likely caused by this mod". (Lua errors are logged as VERBOSE entries with an "Exception type" line.)
+# Errors our scripts catch are printed without that header, as "<TAG> PROBLEM ..." or "<TAG> ERROR ...": each such line
+# is an entry of its own, with its stack traceback, and is always shown. Other lines starting with a tag in capitals
+# are our status prints and are left out. Entries that differ only in the header or
+# the minidump name are shown once, with a count.
 cmd_log() {
     local log=${1:-${TF3_LOG:-}}
     if [ -z "$log" ]; then
@@ -185,18 +189,36 @@ cmd_log() {
     [ -s "$log" ] || { echo "the log is empty"; return 0; }
     local out rc=0
     out=$(awk '
-        function flush() {
-            if (entry ~ /trexarming_|urban_development|line_of_credit|LineOfCredit/ &&
+        function flush(    key) {
+            if (caught || (entry ~ /trexarming_|urban_development|line_of_credit|LineOfCredit/ &&
                 (bad || entry ~ /Most likely caused by this mod/ ||
-                 (entry ~ /Exception type/ && entry ~ /trexarming_[a-z_]+::|triggered by mod: trexarming_|urban_development[.]|line_of_credit[.]|LineOfCredit/))) { print entry; n++ }
+                 (entry ~ /Exception type/ && entry ~ /trexarming_[a-z_]+::|triggered by mod: trexarming_|urban_development[.]|line_of_credit[.]|LineOfCredit/)))) {
+                sub(/\n+$/, "", entry)
+                key = entry
+                sub(/^\[[^]]*\]/, "", key)
+                sub(/\n[^\n]*Minidump: [^\n]*/, "", key)
+                if (!count[key]++) { order[++n] = key; first[key] = entry }
+            }
         }
         /^\[[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9:]+Z - / {
-            flush(); entry = $0
+            flush(); entry = $0; caught = 0
             bad = ($0 ~ / - (ERROR|WARNING|CRITICAL|FATAL) +- /)
             next
         }
+        /^[A-Z][A-Z]+ (PROBLEM|ERROR) / { flush(); entry = $0; caught = 1; bad = 0; next }
+        # Anything else unindented ends a caught error.
+        caught && !/^([ \t]|stack traceback:|$)/ { flush(); entry = $0; caught = 0; next }
+        # Our status prints ("TGROW ...") belong to no entry.
+        /^[A-Z][A-Z0-9]+ / { next }
         { entry = entry "\n" $0 }
-        END { flush(); if (!n) exit 3 }' "$log") || rc=$?
+        END {
+            flush()
+            for (i = 1; i <= n; i++) {
+                if (count[order[i]] > 1) print "== " count[order[i]] " times, first:"
+                print first[order[i]]
+            }
+            if (!n) exit 3
+        }' "$log") || rc=$?
     [ "$rc" -eq 0 ] && { printf '%s\n' "$out"; return 1; }
     [ "$rc" -eq 3 ] || die "could not read the log (awk exit $rc)"
     echo "no errors or warnings for trexarming_*, urban_development or line_of_credit"

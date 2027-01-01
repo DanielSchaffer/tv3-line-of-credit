@@ -78,7 +78,9 @@ The specs run on Lua 5.2, the version the game embeds. Each prints one line per 
 
 ## Checking the game's log
 
-`just log [file]` prints our mods' (`trexarming_*`, `urban_development`, `line_of_credit`) problems, with stack traces, from the latest game log (`crash_dump/stdout.txt`, next to `staging_area`) or from the file you give, such as an older `crash_dump/<id>_0.txt`. It shows WARNING, ERROR and CRITICAL entries, Lua exceptions that blame our mod, and "Most likely caused by this mod" lines, and exits non-zero if it prints any. The game overwrites `stdout.txt` on every start; `TF3_LOG` also names a file. `tools/test_log.sh` checks the filter against a made-up sample.
+`just log [file]` prints our mods' (`trexarming_*`, `urban_development`, `line_of_credit`) problems, with stack traces, from the latest game log (`crash_dump/stdout.txt`, next to `staging_area`) or from the file you give, such as an older `crash_dump/<id>_0.txt`. It shows WARNING, ERROR and CRITICAL entries, Lua exceptions that blame our mod, "Most likely caused by this mod" lines, and the errors our scripts catch and print as `<TAG> PROBLEM` or `<TAG> ERROR`, and exits non-zero if it prints any. Repeats of an entry are shown once, with a count. The game overwrites `stdout.txt` on every start; `TF3_LOG` also names a file. `tools/test_log.sh` checks the filter against a made-up sample.
+
+Start each new build with about a minute on a new game and a minute on a busy save, then run `just log`, before any longer testing. Run it before restarting the game, or the log is overwritten.
 
 ## Validating a mod with the game's validator
 
@@ -87,6 +89,8 @@ The specs run on Lua 5.2, the version the game embeds. Each prints one line per 
 Exit codes: 0 passed (also with warnings), 1 failed (`criticalPc` or `criticalConsole` true, or "Validation Failed" in the log: a failure wins), 2 not started, 3 timeout or no result (a missing, half-written or unrecognised report counts as no result). The game folder is found from the staging area or Steam's usual folders; `TF3_DIR` overrides it. Other variables are listed at the top of `scripts/validate.sh`. `tools/test_validate.sh` (part of `tools/test.sh`) tests the script with a fake game program and never starts the game.
 
 ## Testing Line of Credit in game
+
+Start with the short run and log check in [Checking the game's log](#checking-the-games-log).
 
 1. Enable **Settings › Advanced › Debug Mode**, load a game, and press the key below Esc to open the console.
 2. Use the mod's `debugRankOverride`, `debugHistoryOverride` and `debugPanel` params to set rank and history and to force month turns.
@@ -101,6 +105,8 @@ Exit codes: 0 passed (also with warnings), 1 failed (`criticalPc` or `criticalCo
 5. Upload as hidden/private first, test by subscribing from a clean profile, and then make the mod public.
 
 ## Installing and testing Urban Development in game
+
+Before the longer checks below, do the short run and log check in [Checking the game's log](#checking-the-games-log).
 
 1. Copy `mods/urban-development/trexarming_urban_development/` into the game's staging area (see Publishing above).
 2. Enable **Urban Development** for a save and load it.
