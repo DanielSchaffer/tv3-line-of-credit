@@ -74,12 +74,14 @@ local function apply(e : Engine.Entity, t : TownState, change : function())
 end
 
 local function notifyMarketingEnded(e : Engine.Entity, factors : TownAuthorityEventFactors)
+  local marketing = factors.marketingParams
+  if marketing is nil then return end        -- only a finished campaign has none; `factors` is from before the end
   local params : CompanyMarketingNotificationParams = {
     companyEntity = api.engine.util.getPlayer(),
     townEntity = entity_util.makeEntityAndRevision(e),
     start = false,
     initiatedTimestamp = factors.marketingInitiatedTimestamp,
-    totalDurationMs = factors.marketingParams.durationMs,
+    totalDurationMs = marketing.durationMs,
   }
   local notification : Notification = {
     type = "::/game_mechanics/company/company_notification_marketing.script",

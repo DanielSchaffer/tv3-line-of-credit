@@ -13,10 +13,10 @@ Six ratings, each 0 to 1, are cached per town (`townState.cachedRatings`). The *
 
 - Sensitivity shifts noise and pollution by `10 x log10(sensitivity)` dB, applied only when the rating is computed (**files**). Checked in one town at noise sensitivity 0.25: the town's noise reading is not shifted, and the -6 dB shift reproduces the game's rating (0.735 against 0.734) (**game**).
 - The noise overlay, tooltip and building window show the average value, not the current one; the average is stable over weeks and the current value is not (**files** for what is shown, **game** for the stability; [`../api/towns.md`](../api/towns.md), "Emission readings").
-- Two different things, not to be mixed up: the rating scale above (65 to 80 dB, the range the rating covers) and the measured spread of average noise in one town. Within that town the average noise varies a lot from place to place: at 129 street-side points it ran 66 to 85 dB between the quietest and loudest 10 %, while at the town's homes the same measure ran 67 to 81 dB (**game**, one town). Whether it changes what is built where is still open question 4.
+- Two different things, not to be mixed up: the rating scale above (65 to 80 dB, the range the rating covers) and the measured spread of average noise in one town. Within that town the average noise varies a lot from place to place: at 129 street-side points it ran 66 to 85 dB between the quietest and loudest 10 %, while at the town's homes the same measure ran 67 to 81 dB (**game**, one town). Whether it changes what is built where is still open question 3.
 - The random offsets that could shift noise and pollution per town are set to 0 in the shipped config.
 - Noise and pollution come from the emission grid: `getInterpolatedEmission` reads it at a point ([`../api/towns.md`](../api/towns.md)); constructions can add emissions through metadata, and pollution cleanup facilities reduce them.
-- Where the traffic rating's thresholds come from is inside the engine. The Traffic Congestion slider appears to do nothing. How empty roads read is unknown (open question 5).
+- Where the traffic rating's thresholds come from is inside the engine. The Traffic Congestion slider appears to do nothing. How empty roads read is unknown (open question 4).
 - The town window's growth names run Stagnant to Growing Lightning Fast, the six growth levels.
 
 ## Reputation
@@ -42,7 +42,7 @@ All **files** (`towns.script.tl`, `town_util.tl`, `town_react_util.tl`); not tes
 
 ### Recovery and other changes
 
-- It recovers by 1/6 per 360 s of game time (3 months of 120 s), three times as fast during a marketing campaign. All reasons shrink together. First deliveries, first line use and town level-ups give a one-off amount back. **files**; recovery during a marketing campaign works (**game**, 2026-12-30, Urban Development). The campaign's end notification of a town handled by a mod is not tested in game.
+- It recovers by 1/6 per 360 s of game time (3 months of 120 s), three times as fast during a marketing campaign. All reasons shrink together. First deliveries, first line use and town level-ups give a one-off amount back. **files**; recovery during a marketing campaign works, and so does the campaign's end notification of a town handled by a mod (**game**, 2026-12-30, Urban Development).
 - **A mod can add a penalty** with the event `makeScriptingSendEventCmd("", "Towns", "decreaseReputation", { townEntity, amount, reason })`. A negative `amount` lowers the score, a positive one raises it. `reason` is one of the names above.
 - The town window lists the known reasons above 0.5 % ("Demolished Buildings" and so on). A reason of a mod's own lowers the score but gets no row.
 - **While a town's development is off, the base script freezes its reputation**: the event, demolition penalties, recovery, marketing campaigns, the delivery rating and the authority score are all skipped. **game** for the event (a 30-point penalty changed nothing); the rest is **files**.
@@ -52,4 +52,4 @@ All **files** (`towns.script.tl`, `town_util.tl`, `town_react_util.tl`); not tes
 
 ## What the ratings affect
 
-Only the authority score and growth level, and the town window and notifications that show them. No file shows a rating changing which buildings are built or where. Not tested in game; open question 4.
+Only the authority score and growth level, and the town window and notifications that show them. No file shows a rating changing which buildings are built or where. Not tested in game; open question 3.
