@@ -84,6 +84,8 @@ The base towns script skips all of this while a town's development is off. `repu
 | `depot.con.lua`, `market.con.lua`, `site.script.lua`, `district_goods.cargo.lua`, `district_deliveries.cargo.lua` | The district depot and market, their cargo and the depot's trigger cargo |
 | `depot_rule.tl` | Pure: delivery counts and the depot's output |
 | `depots.gs.lua`, `depots.script.tl` | Engine: the depots and markets' game script |
+| `held_places.tl` | Pure: the places the density rule holds back, as saved per town for the window |
+| `held_places_window.script.tl` (`.res.lua`, `.css.lua`) | GUI: the button and window that list those places and move the camera there; reads the saved state only |
 | `district_seeds.tl` | Engine: reads the depots and markets, swaps a home for a seed, and logs what became of it (prefix `TDIST`) |
 | `transport_reader.tl` | Engine: finds stops and looks at their lines, reads how full they are, reads road speeds |
 | `growth_log.tl` | Pure: log lines (prefix `TGROW`) |
@@ -160,9 +162,11 @@ Roads (the road bonus below) apply to every sub-type. The wants are read only fo
 - **What it leaves alone.** Nothing is lowered or removed. The choice of sites and its odds do not change. What cannot be built stays as the gap between target and built.
 - **Visits.** A held-back request often builds nothing, so it does not count as one of the calls the visit wants: sites are drawn until that many may upgrade, with at most `DENSITY_EXTRA_CALLS` (4) more, and never more requests than the buildings the town is short of. Held-back requests that add nothing are not counted in `empty` and do not raise `streak`; `held` counts all of them.
 - **Log**, prefix `TDENSITY`: `REQUEST` (the place, the type aimed at, the levels in reach, allowed or the missing needs) for each request in a town that is not exempt, and `TOWN` every `LOG_DAYS` at a visit that builds (buildings per level, how many of the visit's candidate sites are held back and by what; a site that lacks two things counts for both).
+- **Finding a held-back place** (test aid). The button "Held-back places", in the mod button area at the top left, opens a window with one town's places: choose the town and what is missing (a stop at first), and click a row to move the camera there. Places that lack only that one thing come first. The list holds the sites sampled for the last `TOWN` line, updated by each `REQUEST` since, so a place that was freed can stay listed until it is requested again or the next `TOWN` line. A town without a saved list is sampled at its next visit that builds. Saved per town as `heldPlaces`.
 - **Tested in game** (2026-12-30, by Daniel):
   - In Twickenham a new stop on an existing line turned places near it from held back (missing stop) to allowed, and several of them then got denser. Some were then held back again for the next level's needs (missing shops).
   - A town with 82 buildings was logged as exempt, and no `TOWN` line took over 30 ms.
+  - The held-back places button opens the window, and its list works (2027-01-01, in a build without the depot and market).
   - Twickenham's shops stayed about 90 capacity under target while nearly every request was held back and added nothing; how much of that is the rule and how much lack of room is not known.
 - **Not tried in game:** the setting turned Off. Edge cases left alone: right after the growth control is first turned on no stop has been read, so places are held back until the first samples; an upgrade that jumps two levels is judged by the next level only; buildings of another town in reach are not looked at.
 

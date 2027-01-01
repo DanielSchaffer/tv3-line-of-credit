@@ -176,6 +176,31 @@ fake.case("density wiring: a stop with room frees level 2; level 3 also needs sh
   ok(w.logged("HELD BACK, missing shops"))
 end)
 
+-- Where each held-back place of the town is and what it lacks, from the saved state (held_places.tl).
+local function heldAt(w)
+  local by = {}
+  for _, p in ipairs((ug_require "/urban_development/held_places.tl").decode(w.state().towns[TOWN].heldPlaces)) do by[p.x] = table.concat(p.missing, "+") end
+  return by
+end
+
+fake.case("density wiring: held-back places are saved for the window, sampled ones too", function(g)
+  -- One visit: a later sample may pick other sites, and replaces the list.
+  local w = setup(g, { landUse = SHORT_OF_HOMES, extraHomes = 100, industryInside = true })
+  w.step()
+  local by = heldAt(w)
+  eq(by[100], "stop"); eq(by[50], "stop+shops")
+  eq(by[-200], "freight", "never requested, only sampled for the TOWN line")
+end)
+
+fake.case("density wiring: a freed place leaves the list of held-back places", function(g)
+  local by = heldAt((upgradesAt(g, { landUse = SHORT_OF_HOMES, stops = STOP })))
+  eq(by[100], nil); eq(by[50], "shops")
+end)
+
+fake.case("density wiring: an exempt town has no held-back places", function(g)
+  eq(next(heldAt((upgradesAt(g, { landUse = SHORT_OF_HOMES, extraHomes = 0 })))), nil)
+end)
+
 fake.case("density wiring: a small town is exempt", function(g)
   local w, by = upgradesAt(g, { landUse = SHORT_OF_HOMES, extraHomes = 0 })
   eq(by[100], true); eq(by[50], true)

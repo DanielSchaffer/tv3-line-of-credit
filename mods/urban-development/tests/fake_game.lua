@@ -24,7 +24,7 @@ local OPTIONAL = { ["GAME_SCRIPT.state"] = true, ["GAME_SCRIPT.state_native"] = 
 
 -- The scripts that keep engine data in module variables: loaded again for every world.
 local ENGINE_MODULES = {
-  "depots.script.tl", "district_seeds.tl", "timing.tl", "town_growth.script.tl", "town_label.script.tl",
+  "depots.script.tl", "district_seeds.tl", "held_places_window.script.tl", "timing.tl", "town_growth.script.tl", "town_label.script.tl",
   "town_reputation.script.tl", "transport_reader.tl",
 }
 
@@ -293,6 +293,11 @@ local function makeApi(g)
   }
 
   return strict("api", {
+    gui = {
+      game = { isMapEditor = function() return false end },
+      -- Moves the camera to a map position. [game] docs/api/gui-react-plugins.md, "Camera"
+      camera = { setManualCamera = function(at, distance) g.camera = { x = at.x, y = at.y, distance = distance } end },
+    },
     type = {
       ComponentType = names([[BASE_EDGE BASE_EDGE_STREET BOUNDING_VOLUME CONSTRUCTION GAME_SCRIPT GAME_TIME INDUSTRY LINE
         PERSON_CAPACITY SIM_CARGO SIM_PERSON STATION STOCK_LIST TOWN TOWN_BUILDING TRANSPORT_NETWORK TRANSPORT_VEHICLE]]),
@@ -625,12 +630,52 @@ local function makeModules(g)
     end,
   }
 
-  -- The GUI modules, as far as the town label uses them. [files] gui/main
-  local function node(kind) return function(t) return { kind = kind, params = t } end end
+  -- The GUI modules, as far as the town label and the held-back places window use them. [files] gui/main
+  -- A recipe must give a layout or nothing: a bare widget stops the whole UI from loading [game]. A wrapper recipe gives
+  -- what it wraps, and a Component's layout is a layout [files]. docs/api/gui-react-plugins.md, "What a recipe may return"
+  local function isLayout(n) return type(n) == "table" and n.kind:match("Layout$") ~= nil end
+  local function node(kind) return function(t)
+    if kind == "Component" and t.layout ~= nil and not isLayout(t.layout) then error("Component layout is a " .. t.layout.kind, 2) end
+    return { kind = kind, params = t }
+  end end
+  local function recipe(name, fn)
+    return function(...)
+      local n = fn(...)
+      -- "original" stands for the replaced recipe, which gives a layout.
+      if n ~= nil and n.kind ~= "original" and not isLayout(n) then error("Recipe child must be a layout: " .. name .. " gives a " .. n.kind, 0) end
+      return n
+    end
+  end
   local react = strict("react", {
-    RegisterRecipe = function(_, fn) return fn end,
-    CallOriginalRecipe = function(recipe) return { kind = "original", recipe = recipe } end,
+    RegisterRecipe = recipe,
+    RegisterPluginRecipe = function(_, name, fn) return recipe(name, fn) end,
+    -- A render of the window starts its states from the first again.
+    RegisterWrapperRecipe = function(name, _, fn)
+      return function(...)
+        g.stateIndex = 0
+        local n = fn(...)
+        if n.kind ~= "Window" then error("Wrapper recipe " .. name .. " gives a " .. n.kind, 0) end
+        return n
+      end
+    end,
+    useState = function(first)
+      g.stateIndex = g.stateIndex + 1
+      local i = g.stateIndex
+      if g.uiStates[i] == nil then g.uiStates[i] = first end
+      return { old = function() return g.uiStates[i] end, set = function(_, v) g.uiStates[i] = v end }
+    end,
+    CallOriginalRecipe = function(original) return { kind = "original", recipe = original } end,
     setMouseTransparent = function() end,
+  })
+  local builtin = { type = { Orientation = { Horizontal = 0, Vertical = 1 }, ScrollBarPolicy = { AlwaysOff = 0, AsNeeded = 1 } } }
+  for _, kind in ipairs({ "BoxLayout", "Button", "ComboBox", "ComboBoxItem", "Component", "ScrollArea", "TextView", "Window" }) do
+    builtin[kind] = node(kind)
+  end
+  -- One window per recipe. g.window() renders the open one. [files] gui/main/game.tl
+  local windows = strict("window_api", {
+    addSingletonWindow = function(window, params) g.window = function() return window(params) end end,
+    moveSingletonWindowToFront = function() end,
+    removeAllWindows = function() g.window = nil end,
   })
   return {
     ["::/scripts/entity_util.tl"] = strict("entity_util", entity_util),
@@ -639,8 +684,9 @@ local function makeModules(g)
     ["::/game_mechanics/towns/towns.script.tl"] = base,
     ["::/game_mechanics/notifications/notification_util.tl"] = strict("notification_util", { defaultAutoDismissDurationMs = 1 }),
     ["::/gui/main/react.lua"] = react,
-    ["::/gui/main/builtin.lua"] = strict("builtin", { Component = node("Component"), BoxLayout = node("BoxLayout"),
-      type = { Orientation = { Horizontal = 0, Vertical = 1 } } }),
+    ["::/gui/main/builtin.lua"] = strict("builtin", builtin),
+    ["::/gui/main/main_mod_button_area.tl"] = strict("main_mod_button_area", { MainModButtonAreaExtension = "MainModButtonAreaExtension" }),
+    ["::/gui/main/game_react_globals.tl"] = strict("game_react_globals", { getDefaultWindowApi = function() return windows end }),
     -- The first value is read at once; :old() gives the current one. [files] engine_react_util.tl
     ["::/gui/main/engine_react_util.tl"] = strict("engine_react_util", { useStepStateTimer = function(read)
       local value = read()
@@ -659,6 +705,7 @@ function M.new()
     cargoIds = strict("cargo type", {}), expBaseTownLevel = 1000,
     noiseRating = 1, deliveryLevel = 3, severed = {}, refuseProposals = false,
     refuse = function() return false end,   -- (kind, entity, active): whether a command throws
+    uiStates = {}, stateIndex = 0,
   }, World)
   current = g
   g:add(WORLD, setmetatable({}, { __index = function(_, k)

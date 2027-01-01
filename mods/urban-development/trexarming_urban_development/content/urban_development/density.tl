@@ -6,7 +6,7 @@ local M : TownDensity = {}
 -- Every log line about the density rule starts with this.
 M.PREFIX = "TDENSITY"
 
-local TYPE_NAMES <const> : {string} = { "homes", "shops", "industry" }
+M.TYPE_NAMES = { "homes", "shops", "industry" }
 local TOP_LEVEL <const> = 4
 
 -- What a building of each type needs to reach level 2, 3 and 4; level 1 is free.
@@ -48,14 +48,14 @@ local function reachText(reach : {TownDensity.Building}) : string
     for _, b in ipairs(reach) do
       if b.type == t then levels[#levels + 1] = b.level end
     end
-    if #levels > 0 then parts[#parts + 1] = TYPE_NAMES[t] .. " " .. M.levelText(levels) end
+    if #levels > 0 then parts[#parts + 1] = M.TYPE_NAMES[t] .. " " .. M.levelText(levels) end
   end
   return #parts > 0 and table.concat(parts, ", ") or "nothing"
 end
 
 -- One line per request. `aimed` is the type the request is aimed at, 0 for none.
 function M.requestLine(town : string, aimed : integer, x : number, y : number, reach : {TownDensity.Building}, missing : {string}) : string
-  return string.format("%s REQUEST %s %s at (%.0f,%.0f): in reach %s; %s", M.PREFIX, town, TYPE_NAMES[aimed] or "any", x, y, reachText(reach),
+  return string.format("%s REQUEST %s %s at (%.0f,%.0f): in reach %s; %s", M.PREFIX, town, M.TYPE_NAMES[aimed] or "any", x, y, reachText(reach),
     #missing == 0 and "upgrades ALLOWED" or "HELD BACK, missing " .. table.concat(missing, "+"))
 end
 
