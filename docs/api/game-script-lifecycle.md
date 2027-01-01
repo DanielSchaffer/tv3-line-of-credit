@@ -99,6 +99,8 @@ api.engine.system.gameScriptSystem.getEntityForGameScript(resName) → Entity
 api.engine.getComponent(entity, api.type.ComponentType.GAME_SCRIPT)
 ```
 
+`api.engine.getComponent` can raise `Invalid entity`: seen while reading town buildings by ids kept from an earlier step (**game**); that those buildings had been removed is **inferred**. On an existing entity without the component it returns `nil` (**game**). Check `api.engine.entityExists(entity)` before reading an entity whose id was kept from an earlier step.
+
 ## Mod game scripts that handle events
 
 `town_growth.gs.lua` (urban-development) sets `updateScript` and `handleEventScript` like the base `town_cargo.gs.lua`, and calls `state:subscribeToEvent(name)` for `OnCalcTicketPrice`, `OnToArriveAtDestination` and `addExperiencePercentage` from `update`. That a mod's game script resource in `content/` is found and updated every step: **game** (the growth experiment's `growth_test.gs.lua` logged each cycle). A mod script that subscribes to `OnCalcTicketPrice` from `update` receives it in `handleEvent`, once per delivered item (**game**: a test script's item count rose with the town's `getTownDeliveriesStats` total, and a second mod subscribed in the same run received the events too; [cargo-industry-stocks.md](cargo-industry-stocks.md)). The other two events were not checked this way.
