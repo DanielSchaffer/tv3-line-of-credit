@@ -31,10 +31,13 @@ end
 
 global record React
 	RegisterRecipe : function(string, function() : TreeNodeId) : Recipe0
+	RegisterRecipe : function<T>(string, function(T) : TreeNodeId) : Recipe<T>
 	RegisterRecipe : function<T1, T2, T3>(string, function(T1, T2, T3) : TreeNodeId) : Recipe3<T1, T2, T3>
 	RegisterWrapperRecipe : function<T, W>(string, Recipe<W>, function(T) : TreeNodeId) : Recipe<T>
 	RegisterPluginRecipe : function(ExtensionPoint0, string, function() : TreeNodeId) : Recipe0
 	useState : function(any) : any
+	CallOriginalRecipe : function<T>(Recipe<T>, T) : TreeNodeId
+	getCurrentRecipeId : function() : integer
 	setMouseTransparent : function(boolean)
 end
 
@@ -105,6 +108,7 @@ global record Builtin
 		orientation : Builtin.Orientation
 		children : {TreeNodeId}
 		meta : Builtin.Meta
+		child : TreeNodeId
 	end
 
 	record ComponentParam
@@ -124,6 +128,8 @@ global record Builtin
 	Button : function(Builtin.ButtonParam) : TreeNodeId
 	ComboBoxItem : function(Builtin.ComboBoxItemParam) : TreeNodeId
 	ComboBox : function(Builtin.ComboBoxParam) : TreeNodeId
+	ImageView : function({string : any}) : TreeNodeId
+	ProgressBar : function({string : any}) : TreeNodeId
 	ScrollArea : function(Builtin.ScrollAreaParam) : TreeNodeId
 	Window : Recipe<Builtin.WindowParam>
 end
@@ -134,6 +140,7 @@ end
 
 global record EngineReactUtil
 	useStepStateTimer : function<T>(getFromEngine : function() : T, interval : number) : ReactStateT<T>
+	useStepStateParallelSimple : function(string, any) : any
 end
 
 global record TownHudReactUtil
@@ -271,6 +278,7 @@ global record EntityUtil
 end
 
 global record TownUtil
+	level2name : function(integer) : string
 	LineUsageRatingMultiplier : number
 	getCargoSupplyDemands : function(Engine.Entity) : CargoTypeSupplyDemands
 	getXpFactor : function(Engine.Entity) : number
@@ -309,4 +317,58 @@ global record TownCargoUtil
 	growthPerTick : number
 	getGrowthFactor : function(Engine.Entity, TownsGrowthState) : number
 	getLevelAndFraction : function(exp : integer) : integer, number, integer, integer
+end
+
+-- The town window's level card (town_card.script.tl).
+global _ : function(string) : string
+
+global record LangUtil
+	format : function(string, {string : string}) : string
+end
+
+global record TownUtilParallel
+	record TownLevelWidgetState
+		experience : integer
+		growthLevel : RatingLevel
+	end
+	record TownCapacityUsages
+		record Usage
+			capacity : integer
+		end
+		residential : Usage
+	end
+end
+
+global record TownEow
+	record TownWidgetPluginParams
+		entityId : Engine.Entity
+		gameCtx : any
+		showCalloutOnRightSide : boolean
+		setCollapsibleExpanded : function(string, boolean)
+		getCollapsibleExpanded : function(string) : boolean
+	end
+	TownLevelPlugin : Recipe<TownWidgetPluginParams>
+end
+
+global record ContentCard
+	record RecipeAndParam
+	end
+	record ContentCardParam
+		initialCalloutTextPermanent : string
+		recipeAndParamPermanent : RecipeAndParam
+		recipeAndParamCollapsible : RecipeAndParam
+		setCollapsibleExpanded : function(boolean)
+		collapsibleExpanded : boolean
+		gameCtx : any
+		showOnRightSide : boolean
+	end
+	ContentCard : function(ContentCardParam) : TreeNodeId
+	makeRecipeAndParam : function<T>(Recipe<T>, T) : RecipeAndParam
+end
+
+global record TownReactUtil
+	record TownDetailsParam
+		entity : Engine.Entity
+	end
+	TownPopulationWidget : Recipe<TownDetailsParam>
 end

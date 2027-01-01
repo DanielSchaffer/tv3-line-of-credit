@@ -19,9 +19,13 @@ Adds a small bar graph under each town's floating label: three bars side by side
 | `DEBUG_COMPARE` | `false` | `true` adds the gap against the other target to each tooltip line; only then is the second target computed (`demand.select`) |
 | `REFRESH_SECONDS` | `5` | Seconds between recomputations per town label |
 
+## Town window
+
+In a town the mod controls, development is off, so the base level card would hide the level progress bar and say "Town Development Inactive". `town_card.res.lua` replaces the card (`town_eow.TownLevelPlugin`): for a town in the growth script's saved list with development off it shows the bar and "Growth Managed by Urban Development" (`town_card.script.tl`, a copy of the base widget, styled by `town_card.css.lua`); every other town gets the base card. Only one mod can replace the card; the last by `order` wins. Not tested in game.
+
 ## Layout and tests
 
-`content/urban_development/`: `config.tl`, `demand.tl`, `bars.tl` and `label_layout.tl` are pure (no engine globals and no `require`, checked by `purity_spec.lua`, which also checks that every module load uses a `.lua`/`.tl` path to a file that exists); `town_label.script.tl` is the only engine-facing script. `town_label.res.lua` (the resource) and `town_label.css.lua` (the styles) stay Lua: the game reads those as `data()` files. Types are in `mods/urban-development/tealdef/urban_development_def.d.tl`. `tools/test.sh lua5.2` runs the specs (also `lua5.1`, `luajit`); `tools/typecheck.sh` type-checks. See [../api/teal.md](../api/teal.md).
+`content/urban_development/`: `config.tl`, `demand.tl`, `bars.tl` and `label_layout.tl` are pure (no engine globals and no `require`, checked by `purity_spec.lua`, which also checks that every module load uses a `.lua`/`.tl` path to a file that exists); `town_label.script.tl` is the only engine-facing script of the label. `town_label.res.lua` (the resource) and `town_label.css.lua` (the styles) stay Lua: the game reads those as `data()` files. Types are in `mods/urban-development/tealdef/urban_development_def.d.tl`. `tools/test.sh lua5.2` runs the specs (also `lua5.1`, `luajit`); `tools/typecheck.sh` type-checks. See [../api/teal.md](../api/teal.md).
 
 ## Limits
 
@@ -74,7 +78,7 @@ The base towns script skips all of this while a town's development is off. `repu
 | `growth_config.tl` | Pure settings. `SPEED_MULTIPLIER` (default 1) scales the cap on calls per visit |
 | `growth_option.tl` | Pure: the option keys, `isOn` and `isDensityOn` |
 | `town_target.tl` | Pure: the size the base growth step would aim for (a port of the base script's weighting step) |
-| `xp.tl` | Pure: the experience the base script drops while development is off |
+| `xp.tl` | Pure: the experience the base script drops while development is off, and its log book entries |
 | `pace.tl`, `roads.tl` | Pure: calls per visit, the books on calls that added nothing, which towns are due, which segments to try |
 | `site_score.tl`, `stop_usage.tl` | Pure: closeness, the stop and road values of a segment, and the running share of time a stop is full |
 | `site_needs.tl` | Pure: the sub-type draw (shares by town size), the factors of each want and the odds of a segment |
@@ -171,6 +175,8 @@ Roads (the road bonus below) apply to every sub-type. The wants are read only fo
 - **Not tried in game:** the setting turned Off. Edge cases left alone: right after the growth control is first turned on no stop has been read, so places are held back until the first samples; an upgrade that jumps two levels is judged by the next level only; buildings of another town in reach are not looked at.
 
 **Calls that add nothing.** Per town, in the script state (`TownControlEntry`): `calls`, `added` (buildings those calls added, from the building count at the next visit), `empty` (calls that added none, without the ones the density rule held back), `streak` (visits in a row that made calls or found no road and added nothing; reset by a building) and `noRoad` (visits that wanted a building and found no road). A later "needs more road" alert can read `streak`.
+
+**Earned Last Year.** The town window reads experience from the town's log book, which the base script does not write for a town with development off. When the mod passes experience on, it writes the same amounts there under the base's names (`experience_raw_<tier>_<source>`, `experience_gain_<tier>_<source>`), and logs one line per session for the first write (`town card: wrote N experience log entries for <town>`). A failed write is logged and changes nothing else. The card counts only cargo and passengers. Not tested in game.
 
 **Log.** Every `LOG_DAYS` per town: date, name, experience, level, growth factor, the mod's target, built, the engine's own target (for comparison with the bars), buildings, calls, added, empty, streak, held, speed. `just log` shows warnings and errors only; the lines are in the game's log file.
 

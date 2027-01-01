@@ -52,7 +52,7 @@ local TownRciHudIcon = react.RegisterRecipe("TownRciHudIcon", function(params : 
   -- early return so the hook order stays fixed.
   local development = engine_react_util.useStepStateTimer(function() : boolean return isDevelopmentActive(params.entity) end, config.REFRESH_SECONDS)
   local current = state:old()
-  if current == nil then return original end
+  if current == nil then return builtin.BoxLayout{ child = original } end
 
   react.setMouseTransparent(true)
   -- One column per land use, made of 2 * STEPS + 1 rows of the same fixed size (bars.cells): STEPS above the line, the

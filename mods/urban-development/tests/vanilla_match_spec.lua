@@ -16,8 +16,8 @@ local function gameDir()
   end
 end
 
-local function baseFile(dir, name)
-  local p = io.popen('unzip -p "' .. dir .. '/base/content/game_mechanics.zip" "' .. name .. '" 2>/dev/null')
+local function baseFile(dir, name, zip)
+  local p = io.popen('unzip -p "' .. dir .. '/base/content/' .. (zip or "game_mechanics") .. '.zip" "' .. name .. '" 2>/dev/null')
   if not p then return nil end
   local src = p:read("*a"); p:close()
   return src ~= "" and src or nil
@@ -45,6 +45,8 @@ test("vanilla match: the copied constants and lines are still in the installed b
   local lines = {
     "local xpAdd = amount * math_util.round(2 ^ tier)",
     "local toAdd = xpAdd * xpFactor",
+    'local logName = "experience_raw_" .. lang_util.formatPlainInt(tier) .. "_" .. source',
+    'local logName = "experience_gain_" .. lang_util.formatPlainInt(tier) .. "_" .. source',
     "local newSumLandUse = initialSumLandUse * baseFactor",
     "if math.floor(newSumLandUse) > math.floor(currentSumLandUse) then",
     "pinnedDown[i] = weights[i] < minWeights[i]",
@@ -82,4 +84,23 @@ test("vanilla match: the copied constants and lines are still in the installed b
   local cargo = baseFile(dir, "game_mechanics/towns/town_cargo_util.tl")
   ok(cargo and cargo:find("town_cargo_util.getGrowthFactor", 1, true) and cargo:find("town_cargo_util.getLevelAndFraction", 1, true), "town_cargo_util functions gone")
   ok(cargo:find("growthPerTick", 1, true), "growthPerTick gone")
+end)
+
+test("vanilla match: the town level card the mod copied is still in the installed base GUI", function()
+  local dir = (not os.getenv("CI")) and gameDir() or nil
+  if not dir then print("     (skipped: no installed game, or CI)"); return end
+  local src = baseFile(dir, "gui/entity_window/town/town_eow.script.tl", "gui")
+  if not src then print("     (skipped: could not read town_eow.script.tl)"); return end
+
+  -- Lines town_card.script.tl copies. If one changes, read the base widget again and update the copy.
+  for _, line in ipairs({
+    "town_cargo_util.getLevelAndFraction(exp)",
+    '"::/game_mechanics/towns/town_util_parallel.script@town_util_parallel.getTownLevelWidgetState"',
+    '"::/game_mechanics/towns/town_util_parallel.script@town_util_parallel.getTownCapacityUsages"',
+    'text = _("Town Development Inactive")',
+    "town_react_util.TownPopulationWidget",
+    "town_eow.TownLevelPlugin = react.RegisterPluginRecipe(",
+  }) do
+    ok(src:find(pattern(line)), "changed in the base town window: " .. line)
+  end
 end)

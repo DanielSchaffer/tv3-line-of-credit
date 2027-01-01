@@ -43,3 +43,14 @@ test("xp: checkTopUp counts misses in a row and gives up at the limit", function
   misses, broken = xp.checkTopUp(100, 150, 2, 3)
   eq(misses, 0); eq(broken, false)
 end)
+
+test("xp: logged amounts add up under the base script's names, and zeros are left out", function()
+  local log = {}
+  xp.logAdd(log, 0, "cargo", 5, 3)
+  xp.logAdd(log, 0, "cargo", 5, 0)
+  xp.logAdd(log, 2, "passenger", 4, 4)
+  local entries = xp.logEntries(log)
+  local out = {}
+  for _, entry in ipairs(entries) do out[#out + 1] = entry[1] .. "=" .. entry[2] .. (entry[3] and "+" or "") end
+  eq(table.concat(out, " "), "experience_gain_0_cargo=3+ experience_gain_2_passenger=4+ experience_raw_0_cargo=10+ experience_raw_2_passenger=4+")
+end)

@@ -7,6 +7,7 @@ A town grows by raising a **target capacity** per land use (homes, shops, indust
 `game_mechanics/towns/town_growth.script.tl`, `town_cargo_util.tl`, `town_growth_config.res.lua`.
 
 - Experience (XP) is added only while the town's `developmentActive` is true.
+- The town window's "Earned Last Year" shows the town's log book of experience (cargo and passengers, by tier), which is written beside the experience itself, not the experience ([`../api/towns.md`](../api/towns.md#town-growth-experience-and-development-commands)).
 - Each cargo item delivered to a town building adds 10 XP, and each passenger arriving by line at a town building adds 5, multiplied by `2^tier`. Cargo tier comes from the cargo's category. Passenger tier is 0 within one town, 1 from a neighbour town and 2 from further away.
 - The sum is multiplied by the town's XP factor: its growth level (see below) mapped to 0, 0.2, 0.4, 0.6, 0.8, 1.0 for VeryPoor to Excellent, times `1 + xpIncrease` from nearby constructions' `town_growth` metadata ([`../api/towns.md`](../api/towns.md)).
 - Level 1 is below 1000 XP. Each next level costs 1.5 times the previous one. A new town's start level is set from its `initialLandUseCapacities[1]` (above 100, 150, 200 gives level 2, 3, 4).

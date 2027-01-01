@@ -37,5 +37,5 @@ fake.case("town label: a town that is gone leaves the original label", function(
   g:remove(1)
   -- What the capacity call does for a removed town is not recorded; the label must stand one that throws.
   _G.api.engine.util.town.computeActualTownBuildingCapacityPerType = function() error("std::exception", 0) end
-  eq(render({ entity = 1 }, true, true).kind, "original")
+  eq(render({ entity = 1 }, true, true).params.child.kind, "original")
 end)
