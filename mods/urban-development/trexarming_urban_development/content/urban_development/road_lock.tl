@@ -3,8 +3,8 @@
 -- what the game's Locking Tool adds and what brings upkeep. A script changes a road by building it anew, so the segment
 -- gets a new entity; its two nodes stay, and `locked` records the segments by them.
 -- Only templates that are both `country` and `simBuildable` count: highways, tram track and the bus lane and barrier
--- roads are `country` only. And only sections that are nobody's are touched: not the player's roads (the Locking Tool's among them), not roads that
--- belong to a construction, and not roads already locked.
+-- roads are `country` only. And only sections that are nobody's are touched: not the player's roads (the Locking Tool's
+-- among them), not roads that belong to a construction, and not roads already locked.
 local M : TownRoadLock = {}
 
 local function nodeKey(base : Engine.Component.BaseEdge) : string
