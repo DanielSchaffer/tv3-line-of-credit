@@ -18,6 +18,8 @@ want "=[C](-1): forEachEntityWithComponent"
 [ "$(printf '%s\n' "$out" | grep -c '^== 2 times')" -eq 2 ] || { echo "FAIL log: repeats are not grouped"; exit 1; }
 [ "$(printf '%s\n' "$out" | grep -c '^TDIST PROBLEM')" -eq 1 ] || { echo "FAIL log: a repeat is printed again"; exit 1; }
 unwant "TGROW option"
+unwant "TGROW tick"
+unwant "TUPG town"
 unwant "other_mod"
 unwant "unrelated warning"
 unwant "Starting;"

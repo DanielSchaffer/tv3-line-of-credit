@@ -174,7 +174,8 @@ cmd_unlink() {
 # when it names one of our mods and is a WARNING/ERROR/CRITICAL/FATAL, reports an "Exception type" that blames or has a stack frame in our mod (not just the loaded-mods list), or says
 # "Most likely caused by this mod". (Lua errors are logged as VERBOSE entries with an "Exception type" line.)
 # Errors our scripts catch are printed without that header, as "<TAG> PROBLEM ..." or "<TAG> ERROR ...": each such line
-# is an entry of its own, with its stack traceback, and is always shown. Entries that differ only in the header or
+# is an entry of its own, with its stack traceback, and is always shown. Other lines starting with a tag in capitals
+# are our status prints and are left out. Entries that differ only in the header or
 # the minidump name are shown once, with a count.
 cmd_log() {
     local log=${1:-${TF3_LOG:-}}
@@ -207,6 +208,8 @@ cmd_log() {
         /^[A-Z][A-Z]+ (PROBLEM|ERROR) / { flush(); entry = $0; caught = 1; bad = 0; next }
         # Anything else unindented ends a caught error.
         caught && !/^([ \t]|stack traceback:|$)/ { flush(); entry = $0; caught = 0; next }
+        # Our status prints ("TGROW ...") belong to no entry.
+        /^[A-Z][A-Z0-9]+ / { next }
         { entry = entry "\n" $0 }
         END {
             flush()

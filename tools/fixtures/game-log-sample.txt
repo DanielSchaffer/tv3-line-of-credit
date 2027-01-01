@@ -11,6 +11,7 @@
 [2026-01-01 10:00:03Z - WARNING  - Main Thread      - Main           ]  unrelated warning
 [2026-01-01 10:00:04Z - CRITICAL - Main Thread      - Main           ]  LineOfCredit_Draw failed
 [2026-01-01 10:00:05Z - MESSAGE  - Main Thread      - Main           ]  Most likely caused by this mod: "trexarming_urban_development"
+TGROW tick 12 towns 3
 [2026-01-01 10:00:06Z - MESSAGE  - Main Thread      - Main           ]  Normal shutdown
 TDIST PROBLEM [string "trexarming_urban_development::/urban_development/depots.script.tl"]:47: std::exception
 stack traceback:
@@ -27,6 +28,7 @@ TUPG ERROR the freight reading failed: nil
     | trexarming_urban_development::/urban_development/depots.script.tl (61): f
     | Minidump: /tmp/first.dmp
     + In function: CheckedCall
+TUPG town 1 checked
 [2026-01-01 10:00:06Z - VERBOSE  - Sim Pool 5       - Main           ]+ Exception type: Lua error
     | Error message: attempt to index field 'owned' (a nil value)
     | trexarming_urban_development::/urban_development/depots.script.tl (61): f
