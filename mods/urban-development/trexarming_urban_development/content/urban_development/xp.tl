@@ -9,6 +9,8 @@
 --   scaled by the town's xp factor, whole part added, rest random   lines 63-76 (the mod carries the rest instead)
 --   tier of a passenger arrival: same town 0, neighbour 1, other 2  lines 663-689, none for a non-town origin
 --   percentage grant: ceil((next - current level exp) * amount)     line 608
+-- The town card shows "Earned Last Year" from the town's log book, not from its experience, so the same amounts are
+-- logged under the base script's names: experience_raw_<tier>_<source> and experience_gain_<tier>_<source>.
 -- tests/vanilla_match_spec.lua checks these lines against the installed copy.
 local M : TownXp = {}
 
@@ -44,6 +46,23 @@ function M.checkTopUp(expected : number, actual : number, misses : integer, limi
   if actual >= expected then return 0, false end
   misses = misses + 1
   return misses, misses >= limit
+end
+
+-- Adds one piece of experience to `log`, the amounts still to be written to the town's log book, keyed by log name.
+function M.logAdd(log : {string : integer}, tier : integer, source : string, raw : integer, gain : integer)
+  local suffix = string.format("%d_%s", tier, source)
+  if raw > 0 then log["experience_raw_" .. suffix] = (log["experience_raw_" .. suffix] or 0) + raw end
+  if gain > 0 then log["experience_gain_" .. suffix] = (log["experience_gain_" .. suffix] or 0) + gain end
+end
+
+-- `log` as the entries of makeJournalLogEntryCmd, each incremental, sorted by name.
+function M.logEntries(log : {string : integer}) : {{string, integer, boolean}}
+  local names : {string} = {}
+  for name, _ in pairs(log) do names[#names + 1] = name end
+  table.sort(names)
+  local out : {{string, integer, boolean}} = {}
+  for i, name in ipairs(names) do out[i] = { name, log[name], true } end
+  return out
 end
 
 return M

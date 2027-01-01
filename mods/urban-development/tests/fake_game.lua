@@ -24,7 +24,7 @@ local OPTIONAL = { ["GAME_SCRIPT.state"] = true, ["GAME_SCRIPT.state_native"] = 
 
 -- The scripts that keep engine data in module variables: loaded again for every world.
 local ENGINE_MODULES = {
-  "depots.script.tl", "district_seeds.tl", "held_places_window.script.tl", "timing.tl", "town_growth.script.tl", "town_label.script.tl",
+  "depots.script.tl", "district_seeds.tl", "held_places_window.script.tl", "timing.tl", "town_card.script.tl", "town_growth.script.tl", "town_label.script.tl",
   "town_reputation.script.tl", "transport_reader.tl",
 }
 
@@ -308,6 +308,7 @@ local function makeApi(g)
       enum = copy(M.ENUM),
     },
     util = {
+      toStringPercent = function(v) return math.floor(v * 100 + 0.5) .. "%" end,
       getDefaultDayDuration = function() return 1000 end,
       getDefaultYearDuration = function() return 365000 end,
       formatDate = function(date) return date end,
@@ -476,6 +477,9 @@ local function makeApi(g)
         if p == nil then error("Error decoding argument #2", 0) end
         return command("proposal", { p = p })
       end,
+      -- Adds values to an entity's log book, which the town card reads. The base growth script calls it [files]; whether
+      -- a mod script may has not been tested in game.
+      makeJournalLogEntryCmd = function(e, entries) return entityCommand("journal", e, "TOWN", { entries = copy(entries) }) end,
       makeScriptingSendEventCmd = function(_, id, name, param)
         return command("event", { id = id, name = name, param = param, e = param.entity })
       end,
@@ -601,6 +605,8 @@ local function makeModules(g)
     return out
   end
 
+  function town.level2name(level) return "Level " .. level end
+
   local cargo = { growthPerTick = 0 }   -- [files] town_cargo_util.tl
   function cargo.getGrowthFactor() return 1 end
   function cargo.getLevelAndFraction(experience)
@@ -665,10 +671,12 @@ local function makeModules(g)
       return { old = function() return g.uiStates[i] end, set = function(_, v) g.uiStates[i] = v end }
     end,
     CallOriginalRecipe = function(original) return { kind = "original", recipe = original } end,
+    getCurrentRecipeId = function() return 1 end,
     setMouseTransparent = function() end,
   })
   local builtin = { type = { Orientation = { Horizontal = 0, Vertical = 1 }, ScrollBarPolicy = { AlwaysOff = 0, AsNeeded = 1 } } }
-  for _, kind in ipairs({ "BoxLayout", "Button", "ComboBox", "ComboBoxItem", "Component", "ScrollArea", "TextView", "Window" }) do
+  for _, kind in ipairs({ "BoxLayout", "Button", "ComboBox", "ComboBoxItem", "Component", "ImageView", "ProgressBar",
+      "ScrollArea", "TextView", "Window" }) do
     builtin[kind] = node(kind)
   end
   -- One window per recipe. g.window() renders the open one. [files] gui/main/game.tl
@@ -691,6 +699,25 @@ local function makeModules(g)
     ["::/gui/main/engine_react_util.tl"] = strict("engine_react_util", { useStepStateTimer = function(read)
       local value = read()
       return { old = function() return value end }
+    end, useStepStateParallelSimple = function(name, e)
+      local value
+      if name:find("getTownLevelWidgetState", 1, true) then
+        value = { experience = g.experience.townState[e].experience, growthLevel = "Good" }
+      elseif name:find("getTownCapacityUsages", 1, true) then
+        value = { residential = { capacity = 25 } }
+      else
+        unrecorded("useStepStateParallelSimple " .. name)
+      end
+      return { old = function() return value end }
+    end }),
+    ["::/gui/main/content_card.tl"] = strict("content_card", {
+      ContentCard = node("ContentCard"),
+      makeRecipeAndParam = function(r, params) return { recipe = r, params = params } end,
+    }),
+    ["::/gui/entity_window/town/town_eow.script.tl"] = strict("town_eow", { TownLevelPlugin = "TownLevelPlugin" }),
+    ["::/game_mechanics/towns/town_react_util.tl"] = strict("town_react_util", { TownPopulationWidget = "TownPopulationWidget" }),
+    ["::/scripts/lang_util.tl"] = strict("lang_util", { format = function(text, values)
+      return (text:gsub("{(%w+)}", values))
     end }),
     ["::/gui/main/town_hud_react_util.tl"] = strict("town_hud_react_util", { TownHudIcon = "TownHudIcon" }),
   }
@@ -716,6 +743,7 @@ function M.new()
   g:addScript(TOWN_CARGO_SCRIPT, { state = g.experience })
   g.modules = makeModules(g)
   _G.api = makeApi(g)
+  _G._ = function(text) return text end   -- the game's translation lookup
   _G.print = function(text) g.log[#g.log + 1] = tostring(text) end
   return g
 end
@@ -792,7 +820,7 @@ function World:logged(text)
   return nil
 end
 
-function World:restore() _G.api, _G.print, _G.ug_require = nil, REAL.print, REAL.require end
+function World:restore() _G.api, _G._, _G.print, _G.ug_require = nil, nil, REAL.print, REAL.require end
 
 -- A test in a world of its own. It fails when a script logged an error, unless the test sets `g.problemsExpected`, and
 -- when anything asked the fake for something it has no recorded behaviour for. `fn` gets the world.

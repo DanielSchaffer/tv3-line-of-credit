@@ -391,11 +391,13 @@ global record ApiCmd
 	makeWorldBuildProposalCmd : function(Proposal, any, boolean, boolean) : any
 	makeTownDevelopAtCmd : function(Vec2f, boolean, boolean) : any
 	makeScriptingSendEventCmd : function(string, string, string, any) : any
+	makeJournalLogEntryCmd : function(Engine.Entity, {{string, integer, boolean}}) : any
 end
 
 global record ApiUtil
 	formatDate : function(any, integer) : string
 	getDefaultDayDuration : function() : number
+	toStringPercent : function(number) : string
 end
 
 global record ApiResCargoCategory

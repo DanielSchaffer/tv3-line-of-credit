@@ -136,6 +136,8 @@ global record TownXp
 	passengerTier : function(fromKnown : boolean, fromIsTown : boolean, sameTown : boolean, neighbour : boolean) : integer
 	percentageXp : function(currentLevelExp : number, nextLevelExp : number, amount : number) : integer
 	checkTopUp : function(expected : number, actual : number, misses : integer, limit : integer) : integer, boolean
+	logAdd : function(log : {string : integer}, tier : integer, source : string, raw : integer, gain : integer)
+	logEntries : function(log : {string : integer}) : {{string, integer, boolean}}
 end
 
 global record TownPace
@@ -191,6 +193,7 @@ global record TownControlEntry
 	lastMs : number             -- game time of the last visit
 	xpPending : integer         -- experience worked out but not yet passed on
 	xpCarry : number
+	xpLog : {string : integer}  -- experience not yet written to the town's log book (xp.tl); nil when there is none
 	xpExpected : number         -- the base experience value we expect after our last pass-on
 	xpMisses : integer
 	seedCursor : integer

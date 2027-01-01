@@ -327,3 +327,42 @@ fake.case("wiring: towns already off and not in the list are taken over, and giv
   for e = 1, 3 do eq(w.towns[e].developmentActive, true, "town " .. e .. " has the game's growth") end
   eq(next(w.state().towns), nil)
 end)
+
+-- The town card's "Earned Last Year" reads the town's log book, so what is passed on is logged there too.
+local function arrivals(g, n)
+  local w = setup(g, { optionOn = true, towns = { [1] = true } })
+  g:addBuilding(100, { town = 1, x = 0, y = 0, type = 0 })
+  g:addBuilding(101, { town = 1, x = 10, y = 0, type = 0 })
+  w.step(); w.step()   -- taken over, then seen to be off
+  for _ = 1, n do w.script:arrive(100, 101) end
+  return w
+end
+
+local function logged(g)
+  local out = {}
+  for _, c in ipairs(g:sentOf("journal", 1)) do
+    for _, item in ipairs(c.entries) do out[item[1]] = (out[item[1]] or 0) + item[2] end
+  end
+  return out
+end
+
+fake.case("wiring: passenger experience is written to the town's log book once, when it is passed on", function(g)
+  local w = arrivals(g, 10)
+  eq(w.count("journal"), 0, "nothing before the next step")
+  w.step()
+  local log = logged(g)
+  ok(log.experience_raw_0_passenger and log.experience_raw_0_passenger > 0, "raw amount logged")
+  eq(log.experience_gain_0_passenger, g:sentOf("_debugAddExperience", 1)[1].param.amount, "the gain is what was passed on")
+  w.step()
+  eq(w.count("journal"), 1, "written once")
+end)
+
+fake.case("wiring: a log book write that throws is logged and the town stays managed", function(g)
+  g.problemsExpected = true
+  local w = arrivals(g, 10)
+  w.throwOn = function(kind) return kind == "journal" end
+  w.step()
+  ok(g:logged("writing the town card's experience failed"))
+  eq(w.towns[1].developmentActive, false)
+  eq(w.count("_debugAddExperience", 1), 1, "the experience was still passed on")
+end)

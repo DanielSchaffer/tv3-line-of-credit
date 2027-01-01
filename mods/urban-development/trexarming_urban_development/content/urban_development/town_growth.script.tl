@@ -146,6 +146,21 @@ local function sendExperience(e : Engine.Entity, amount : integer)
   api.cmd.sendCommand(api.cmd.makeScriptingSendEventCmd("", "Towns", "_debugAddExperience", { entity = e, amount = amount } as table))
 end
 
+-- Writes the experience counted for a town to its log book, which is all the town card's "Earned Last Year" reads
+-- (xp.tl). A display value only, so a failure is logged and nothing else changes.
+local function writeExperienceLog(e : Engine.Entity, entry : TownControlEntry)
+  if entry.xpLog == nil then return end
+  local entries = xp.logEntries(entry.xpLog)
+  entry.xpLog = nil
+  local ok, err = pcall(function() : string api.cmd.sendCommand(api.cmd.makeJournalLogEntryCmd(e, entries)); return "" end)
+  if not ok then
+    problem("xp-log", "writing the town card's experience failed: " .. tostring(err))
+  elseif not reported["xp-log-written"] then
+    reported["xp-log-written"] = true
+    say(string.format("%s town card: wrote %d experience log entries for %s", glog.PREFIX, #entries, api.engine.util.getEntityName(e)))
+  end
+end
+
 local function copyNumbers(values : {number}) : {number}
   local out : {number} = {}
   for i = 1, 3 do out[i] = values[i] end
@@ -173,6 +188,7 @@ local function giveBack(s : TownControlState, e : Engine.Entity)
     local sent, err = pcall(function() : string sendExperience(e, amount); return "" end)
     if not sent then entry.xpPending = pending; error(err, 0) end
   end
+  if not s.topUpBroken then writeExperienceLog(e, entry) end
   -- Always sent: a switch-off queued earlier in the same step may not have applied yet, and "on" is harmless for a town that is on.
   sendDevelopment(e, true)
   s.towns[e] = nil
@@ -553,13 +569,14 @@ end
 -- If the base script does not take the event, logs once and stops passing experience on: the mod then keeps
 -- growing toward the last target it worked out.
 local function flushExperience(s : TownControlState, e : Engine.Entity, entry : TownControlEntry, vanilla : TownsGrowthState.TownData)
-  if s.topUpBroken then entry.xpPending = 0; return end
+  if s.topUpBroken then entry.xpPending = 0; entry.xpLog = nil; return end
   if entry.xpExpected ~= nil then
     local misses, broken = xp.checkTopUp(entry.xpExpected, vanilla.experience, entry.xpMisses or 0, config.TOP_UP_MISS_LIMIT)
     entry.xpMisses = misses
     if broken then
       s.topUpBroken = true
       entry.xpPending = 0
+      entry.xpLog = nil
       problem("topup", "passing experience on does not work (the Towns event _debugAddExperience was not applied); towns keep growing toward their last target")
       return
     end
@@ -575,13 +592,16 @@ local function flushExperience(s : TownControlState, e : Engine.Entity, entry : 
     entry.xpExpected = vanilla.experience + entry.xpPending
     entry.xpPending = 0
   end
+  writeExperienceLog(e, entry)
 end
 
-local function addExperience(entry : TownControlEntry, e : Engine.Entity, amount : number, tier : integer)
+local function addExperience(entry : TownControlEntry, e : Engine.Entity, amount : number, tier : integer, source : string)
   local raw = xp.rawXp(amount, tier)
   local whole, carry = xp.accrue(entry.xpCarry or 0, raw, town_util.getXpFactor(e))
   entry.xpCarry = carry
   entry.xpPending = (entry.xpPending or 0) + whole
+  entry.xpLog = entry.xpLog or {}
+  xp.logAdd(entry.xpLog, tier, source, raw, whole)
 end
 
 -- ---- one visit -------------------------------------------------------------------------------------------------
@@ -802,7 +822,7 @@ local function runStep(state : GameScriptState<TownControlState>, now : number)
   if town_cargo_util.growthPerTick > 0 and ticks > 0 then
     gstate.saveOnError(s, function(saved : TownControlState) timing.set(state, saved) end, function()
       for e, entry in pairs(s.towns) do
-        if entry.confirmedOff then addExperience(entry, e, town_cargo_util.growthPerTick * ticks, 0) end
+        if entry.confirmedOff then addExperience(entry, e, town_cargo_util.growthPerTick * ticks, 0, "tick") end
       end
     end)
   end
@@ -946,7 +966,7 @@ local ret : GameScript<TownControlState> = {
                 tierByCargo[simCargo.cargoType] = tier
               end
               if tier >= 0 then
-                addExperience(entry, building.town, growthConfig.expPerCargoItemToTown, tier)
+                addExperience(entry, building.town, growthConfig.expPerCargoItemToTown, tier, "cargo")
                 changed = true
               end
             end
@@ -968,7 +988,7 @@ local ret : GameScript<TownControlState> = {
               local neighbour = from ~= nil and not sameTown and api.engine.util.town.isNeighbourTown(from.town, building.town)
               local tier = xp.passengerTier(known, from ~= nil, sameTown, neighbour)
               if tier >= 0 then
-                addExperience(entry, building.town, growthConfig.expPerPersonArriveAtTown, tier)
+                addExperience(entry, building.town, growthConfig.expPerPersonArriveAtTown, tier, "passenger")
                 changed = true
               end
             end
@@ -982,7 +1002,7 @@ local ret : GameScript<TownControlState> = {
         if entry and vanilla then
           local _, _, currentLevelExp, nextLevelExp = town_cargo_util.getLevelAndFraction(vanilla.experience)
           local amount = xp.percentageXp(currentLevelExp, nextLevelExp, p.amount as number)
-          addExperience(entry, townEntity, amount, 0)
+          addExperience(entry, townEntity, amount, 0, p.source as string or "other")
           changed = true
         end
       end
