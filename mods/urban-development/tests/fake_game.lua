@@ -19,6 +19,8 @@ local TOWN_CARGO_SCRIPT = "::/game_mechanics/towns/town_cargo.gs"
 local WORLD, PLAYER = 0, 5
 local LAST_CARGO_ID = 36
 local REAL = { require = _G.ug_require, print = _G.print }
+-- Component fields that read as nil when absent: the scripts read whichever of a script's two states is there.
+local OPTIONAL = { ["GAME_SCRIPT.state"] = true, ["GAME_SCRIPT.state_native"] = true }
 
 -- The scripts that keep engine data in module variables: loaded again for every world.
 local ENGINE_MODULES = {
@@ -35,6 +37,11 @@ local function unrecorded(what, level)
   local text = "fake_game: " .. what .. " has no recorded behaviour (see the top of tests/fake_game.lua)"
   if current then current.unknown = current.unknown or text end
   error(text, level or 3)
+end
+
+local function absentField(kind, k)
+  local name = kind .. "." .. tostring(k)
+  if not OPTIONAL[name] then unrecorded(name, 4) end
 end
 
 -- A table (and the tables in it) in which reading an absent field is an error that names it.
@@ -153,7 +160,7 @@ end
 function World:addBuilding(id, opts)
   self:add(id, {
     TOWN_BUILDING = { town = opts.town, level = opts.level or 1, personCapacity = id + 1000, stockList = opts.stockList or -1,
-      construction = id + 2000 },
+      construction = id + 2000, blockedDevelopment = false },
     BOUNDING_VOLUME = box(opts.x, opts.y),
   })
   self:add(id + 1000, { PERSON_CAPACITY = { type = opts.type, capacity = 5 } })
@@ -221,10 +228,14 @@ local function makeApi(g)
   end
 
   -- Throws "Invalid entity" [game], for a removed entity [inferred]; nil when the entity exists without the component [game].
-  -- docs/api/game-script-lifecycle.md, "Entity lookup"
+  -- docs/api/game-script-lifecycle.md, "Entity lookup". A field the component here does not have is an error.
   local function getComponent(e, kind)
     if kind == nil then unrecorded("getComponent without a component type") end
-    return entity(e)[kind]
+    local component = entity(e)[kind]
+    if component and getmetatable(component) == nil then
+      setmetatable(component, { __index = function(_, k) absentField(kind, k) end })
+    end
+    return component
   end
 
   -- An entity's own data for a call that takes it. What the call does for a removed entity is not recorded.
@@ -294,7 +305,6 @@ local function makeApi(g)
     util = {
       getDefaultDayDuration = function() return 1000 end,
       getDefaultYearDuration = function() return 365000 end,
-      powerToDecibel = function(v) return v end,
       formatDate = function(date) return date end,
     },
     res = {
@@ -331,9 +341,13 @@ local function makeApi(g)
     engine = {
       getComponent = getComponent,
       entityExists = function(e) return g.entities[e] ~= nil end,
-      -- Refuses PERSON_CAPACITY [game]. An error in `fn` is logged, and the caller only gets "std::exception" [game].
+      -- Only the types our scripts loop over. The game refuses PERSON_CAPACITY [game] and LINE [inferred: seen through
+      -- getEntitiesWithComponent, docs/api/transport-signals.md]. An error in `fn` is logged, and the caller only gets
+      -- "std::exception" [game].
       forEachEntityWithComponent = function(fn, kind)
-        if kind == nil or kind == "PERSON_CAPACITY" then engineException() end
+        if kind ~= "TOWN" and kind ~= "INDUSTRY" and kind ~= "CONSTRUCTION" then
+          unrecorded("forEachEntityWithComponent for " .. tostring(kind))
+        end
         for _, e in ipairs(sortedKeys(g.entities)) do
           if g.entities[e] and g.entities[e][kind] ~= nil then
             local passed, err = pcall(fn, e)
@@ -376,7 +390,7 @@ local function makeApi(g)
           end,
         },
         station = {
-          -- Throws for a removed stop and for an entity without STATION. [game] docs/api/transport-stops-lines.md
+          -- Throws for a removed stop [game] and for an entity without STATION [files]. docs/api/transport-stops-lines.md
           calculateStationUsage = function(e)
             if g.entities[e] == nil or g.entities[e].STATION == nil then engineException() end
             g.usageReads = g.usageReads + 1
@@ -474,6 +488,7 @@ end
 -- ---- base modules -----------------------------------------------------------------------------------------------
 
 local LEVELS = { [0] = "VeryPoor", "Poor", "Mediocre", "Good", "VeryGood", "Excellent" }
+local AUTHORITY_XP = { VeryPoor = 0, Poor = 0.2, Mediocre = 0.4, Good = 0.6, VeryGood = 0.8, Excellent = 1 }
 
 local function makeModules(g)
   local entity_util = {}
@@ -491,7 +506,7 @@ local function makeModules(g)
   end
 
   -- [files] town_util.tl, all of it: the arithmetic follows the game's functions.
-  local town = { LineUsageRatingMultiplier = 1, SeveredConnectionPenalty = 1 / 3, GrowthLevelCacheKey = "growth" }
+  local town = { LineUsageRatingMultiplier = 2.0, SeveredConnectionPenalty = 1 / 3, GrowthLevelCacheKey = "growth_level" }
   -- Gives nil without a state or for a removed town, -1 for a town the state does not have.
   function town.findTownState(s, e)
     if s == nil or s.townStates == nil or g.entities[e] == nil then return nil end
@@ -504,7 +519,13 @@ local function makeModules(g)
     return t
   end
   -- Indexes the town's state without a check.
-  function town.getXpFactor(e) return 1 + (town.externalGetTownState(e).constructionBoni.xpIncrease or 0) end
+  -- The authority factor of the town's growth level (town_cargo_util.tl) times its construction bonus.
+  function town.getXpFactor(e)
+    local t = town.externalGetTownState(e)
+    local cached = t.cachedRatings[town.GrowthLevelCacheKey]
+    local level = town.getRatingLevel(cached and cached.value or town.calculateGrowthLevelMultiplier(e, t))
+    return AUTHORITY_XP[level] * (1 + (t.constructionBoni.xpIncrease or 0))
+  end
   function town.getRatingSensitivity(_, name) return strict("rating", { traffic_congestion = 1, noise = 0 })[name] end
   function town.getCargoSupplyDemands(e) return { residential = {}, commercial = {}, industrial = g.entities[e].demands } end
 
@@ -515,7 +536,7 @@ local function makeModules(g)
   function town.getRatingLevel(n) return LEVELS[math.min(n, 5)] end
   function town.getFactorRatingLevel(v) return LEVELS[math.min(5, math.floor(v * 6))] end
   function town.getRatingDeliveries() return { ratingLevelNumber = g.deliveryLevel } end
-  function town.calculateGrowthLevelMultiplier() return 1 end
+  function town.calculateGrowthLevelMultiplier() return 5 end   -- the top level, an experience factor of 1
   function town.getSeveredMainConnections() return g.severed end
   function town.logAuthorityRatings() end
   function town.getProposalStats(proposal) return { townStats = proposal } end
@@ -664,6 +685,7 @@ end
 function World:addSavedScript(name, read)
   self:addScript(name, setmetatable({}, { __index = function(_, k)
     if k == "state_native" and next(read() or {}) ~= nil then return native(read) end
+    absentField("GAME_SCRIPT", k)
     return nil
   end }))
 end
