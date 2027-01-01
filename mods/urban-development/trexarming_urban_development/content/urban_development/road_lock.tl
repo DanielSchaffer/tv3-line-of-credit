@@ -1,8 +1,9 @@
--- ENGINE: locks the map's country roads around a town, so the town developer does not turn them into town streets
+-- ENGINE: locks the map's plain country roads around a town, so the town developer does not turn them into town streets
 -- (BaseEdge.roadDevelopmentLocked), and takes those locks off again. The lock is set without player ownership, which is
 -- what the game's Locking Tool adds and what brings upkeep. A script changes a road by building it anew, so the segment
 -- gets a new entity; its two nodes stay, and `locked` records the segments by them.
--- Only sections that are nobody's are touched: not the player's roads (the Locking Tool's among them), not roads that
+-- Only templates that are both `country` and `simBuildable` count: highways, tram track and the bus lane and barrier
+-- roads are `country` only. And only sections that are nobody's are touched: not the player's roads (the Locking Tool's among them), not roads that
 -- belong to a construction, and not roads already locked.
 local M : TownRoadLock = {}
 
@@ -34,13 +35,18 @@ local function send(edge : Engine.Entity, base : Engine.Component.BaseEdge, valu
   api.cmd.sendCommand(api.cmd.makeWorldBuildProposalCmd(proposal, nil, false, false))
 end
 
--- The country road sections within `radius` of (x, y) that are nobody's and not locked.
+local function plainCountry(template : string) : boolean
+  local t = api.res.streetTemplateRep.get(api.res.streetTemplateRep.find(template))
+  return t.country and t.simBuildable
+end
+
+-- The plain country road sections within `radius` of (x, y) that are nobody's and not locked.
 function M.open(x : number, y : number, radius : number) : {Engine.Entity}
   local out : {Engine.Entity} = {}
   for _, edge in ipairs(api.engine.util.octree.findEntitiesInCircle(api.type.Vec2f.new(x, y), radius, api.type.ComponentType.BASE_EDGE)) do
     if api.engine.getComponent(edge, api.type.ComponentType.BASE_EDGE_STREET) ~= nil then
       local base = baseOf(edge)
-      if not base.roadDevelopmentLocked and api.res.streetTemplateRep.get(api.res.streetTemplateRep.find(base.roadTemplate)).country and nobodys(edge) then
+      if not base.roadDevelopmentLocked and plainCountry(base.roadTemplate) and nobodys(edge) then
         out[#out + 1] = edge
       end
     end

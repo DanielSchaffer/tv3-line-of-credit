@@ -196,7 +196,6 @@ local function unlockRoads(s : TownControlState)
 end
 
 local function giveAllBack(s : TownControlState, why : string)
-  unlockRoads(s)
   local list : {Engine.Entity} = {}
   for e, _ in pairs(s.towns) do list[#list + 1] = e end
   local done, failed = gstate.giveEachBack(list, function(e : Engine.Entity) giveBack(s, e) end)
@@ -757,6 +756,7 @@ local function runStep(state : GameScriptState<TownControlState>, now : number)
   end
 
   if not readOption() then
+    unlockRoads(s)
     giveAllBack(s, "option is off")
     timing.set(state, s)
     return

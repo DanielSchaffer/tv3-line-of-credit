@@ -512,6 +512,7 @@ end
 
 global record StreetTemplate
 	country : boolean
+	simBuildable : boolean
 end
 
 global record ApiResStreetTemplateRep

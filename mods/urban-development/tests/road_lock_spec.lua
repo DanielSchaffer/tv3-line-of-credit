@@ -15,6 +15,7 @@ local function setup(g, saved)
   g:addEdge(104, 80, 0, 0, { country = true, owned = true })       -- the player's road
   g:addEdge(105, 90, 0, 0, { country = true, construction = 7 })   -- a construction's road
   g:addEdge(106, 0, 5000, 0, { country = true })                   -- out of reach
+  g:addEdge(107, 40, 0, 0, { tram = true })                       -- tram track: a country template
   local w = {}
   function w.option(on) g.modParams.trexarming_urban_development = { [KEY] = on and 1 or 0 } end
   w.option(true)
@@ -28,7 +29,7 @@ fake.case("roads: taking a town over locks the country roads around it and nothi
   local w = setup(g)
   w.step(3)
   eq(w.locked(100), true); eq(w.locked(101), true)
-  eq(w.locked(102), false); eq(w.locked(104), false); eq(w.locked(105), false); eq(w.locked(106), false)
+  eq(w.locked(102), false); eq(w.locked(104), false); eq(w.locked(105), false); eq(w.locked(106), false); eq(w.locked(107), false)
   eq(#g:sentOf("road"), 2)
   ok(g:logged("locked 2 country road sections"))
 end)
@@ -60,4 +61,17 @@ fake.case("roads: turning growth control off unlocks only what the mod locked", 
   eq(w.locked(103), true)
   eq(#g:sentOf("road"), 4)
   eq(next(w.script.state.value.lockedRoads), nil)
+end)
+
+fake.case("roads: after a script error the roads stay locked", function(g)
+  g.problemsExpected = true
+  local w = setup(g)
+  w.step(3)
+  g.modules["::/game_mechanics/towns/town_util.tl"].getXpFactor = function() error("getXpFactor failed", 0) end
+  g.modules["::/game_mechanics/towns/town_cargo_util.tl"].growthPerTick = 1   -- the top-up is what calls getXpFactor
+  w.step(4)
+  ok(g:logged("error, towns get their own development back"))
+  eq(g.entities[1].TOWN.developmentActive, true)
+  eq(w.locked(100), true)
+  eq(#g:sentOf("road"), 2)
 end)

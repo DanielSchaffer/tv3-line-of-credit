@@ -182,12 +182,12 @@ end
 function World:removeIndustry(id) self:remove(id); self:remove(id + 1000) end
 
 -- A street segment of no length, its two nodes both its first id. type: 0 normal, 1 bridge, 2 tunnel. opts: country (the
--- template), locked, owned (by the player), construction (the entity it belongs to).
+-- template), tram (the tram_new template), locked, owned (by the player), construction (the entity it belongs to).
 function World:addEdge(id, x, y, kind, opts)
   opts = opts or {}
   local components = self:add(id, {
     BASE_EDGE = { node0 = id, node1 = id, type = kind or 0, roadDevelopmentLocked = opts.locked or false, position0 = { x = x, y = y },
-      position1 = { x = x, y = y }, roadTemplate = opts.country and "country" or "town" },
+      position1 = { x = x, y = y }, roadTemplate = opts.tram and "tram" or opts.country and "country" or "town" },
     BASE_EDGE_STREET = {}, TRANSPORT_NETWORK = { edges = {} }, BOUNDING_VOLUME = box(x, y),
   })
   if opts.owned then components.PLAYER_OWNED = { player = PLAYER } end
@@ -343,8 +343,11 @@ local function makeApi(g)
       formatDate = function(date) return date end,
     },
     res = {
-      -- `country` marks country road and highway templates. [files] the street templates
-      streetTemplateRep = { find = function(name) return name end, get = function(name) return { country = name == "country" } end },
+      -- `country` marks country road, highway and tram_new templates; of those, only the plain country roads are
+      -- `simBuildable`. [files] the street templates
+      streetTemplateRep = { find = function(name) return name end, get = function(name)
+        return { country = name == "country" or name == "tram", simBuildable = name ~= "tram" }
+      end },
       getBaseConfig = function()
         return { economyId = "economy", economy = { townDevelopment = { townGrowthMinDistrictFraction = 0 } } }
       end,
