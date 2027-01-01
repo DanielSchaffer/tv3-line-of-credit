@@ -184,9 +184,12 @@ local function heldAt(w)
 end
 
 fake.case("density wiring: held-back places are saved for the window, sampled ones too", function(g)
-  local by = heldAt((upgradesAt(g, { landUse = SHORT_OF_HOMES })))
+  -- One visit: a later sample may pick other sites, and replaces the list.
+  local w = setup(g, { landUse = SHORT_OF_HOMES, extraHomes = 100, industryInside = true })
+  w.step()
+  local by = heldAt(w)
   eq(by[100], "stop"); eq(by[50], "stop+shops")
-  eq(by[-900], "freight", "never requested, only sampled for the TOWN line")
+  eq(by[-200], "freight", "never requested, only sampled for the TOWN line")
 end)
 
 fake.case("density wiring: a freed place leaves the list of held-back places", function(g)
