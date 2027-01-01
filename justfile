@@ -28,7 +28,7 @@ setup:
 check:
     @tools/check.sh
 
-# Our mods' errors and warnings, with stack traces, from the game's latest log (crash_dump/stdout.txt), or the given file
+# Our mods' errors and warnings, caught ones too, with stack traces, from the game's latest log (crash_dump/stdout.txt), or the given file
 log file="":
     @scripts/staging.sh log {{quote(file)}}
 

@@ -1,4 +1,4 @@
-# Phase 0 findings (BRIEF §7)
+# Engine findings
 
 Sources:
 - **The base Teal sources**, which ship with the game in `base/content/*.zip` (`game_mechanics`, `gui`, `scripts`, `mission`, `base`, `economy`, …), plus the definitions in `base/tealdef/**` and `api/tealdef/api/*.d.tl`. The file and line references below are into those sources.
@@ -8,7 +8,7 @@ Sources:
 
 Confidence: **High** = read in the base sources or definitions. **Medium** = strong inference. **Low** = guess. Items that still need a running game are in the [LIVE checklist](#live-checklist) at the end.
 
-**Stop conditions (BRIEF §7):** neither item 1 nor item 3 is impossible.
+Both [journal booking](#1-journal-booking) and reading [base loans](#3-base-loans) are possible.
 
 ---
 
@@ -157,7 +157,7 @@ Confidence: **High** = read in the base sources or definitions. **Medium** = str
 - **Company and Finances windows can't be extended.**
   - `company.tl` keeps `CompanyWindowContent`/`CompanyWindow` local and returns only `CompanyTool`.
   - The Finances module keeps `FinanceAccount`/`FinancesWindow` local and returns only `FinanceTool`.
-  - Neither has an extension point, and `ReplaceRecipe` needs the recipe object, which isn't exported. The BRIEF §6 stretch goal (a tab in the Company window) is therefore not feasible.
+  - Neither has an extension point, and `ReplaceRecipe` needs the recipe object, which isn't exported. A LoC tab in the Company window is therefore not feasible.
 - **Game-bar money figure:** `MoneyDisplay` is a local recipe (`game_bar.tl:209`), switched by `GameBarParam.setup.money.show`/`editable`. The only way to change it is to replace the exported `game_bar.GameBar` and call `react.CallOriginalRecipe` with modified params. `CallOriginalRecipe` ignores other mods' replacements, so two mods doing this conflict (high risk).
 - `ReplaceRecipe` only works during the `react-replacement-config` phase (`bootstrap_game.tl`). The replacement "must be fully compatible", and `CallOriginalRecipe` doesn't work for builtins.
 

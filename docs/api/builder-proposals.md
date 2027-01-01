@@ -64,3 +64,8 @@ No script in base sources implements fund checks; insufficient cash is **engine-
 - **A failed call does not throw.** The type file says the replace call returns nil then. The error comes from the next call, `makeWorldBuildProposalCmd`: `Error decoding argument #2: The lua object can't be cast to desired type` (**game**). That is the missing proposal, not the nil context, which shipped scripts pass everywhere (**inferred**). The real cause is in the log lines just above it.
 - **`proposal.makeProposalData(proposal).errorState` tells why a swap was refused** (**files**).
 - **`refreshConstruction` has no argument for params** (**files**). A town building's stocks are made from `params.cargoTypes`, one input stock per entry (`townbuildingutil.lua`), and `makeTownUpdateCargoNeedsCmd(town, needs, true)` "updates all buildings immediately" (`cmd.d.tl`) (**files**). Sending a town the needs it already has gave each of four swapped buildings the town's cargo list and input stocks for its new type within a day; the town's own nearest building of that type kept its cargo list in all four (**game**, 2026-12-30, by Daniel). Other buildings were not compared.
+
+## A station needs a terminal
+
+- **A construction with a station subconstruction that has no terminals crashes the game when placed** (**game**, 2026-12-28): `Assertion '!subconstruction.station->terminals.empty()' failed` (`create_proposal_data.cpp`).
+- `industryutil.lua` adds a station subconstruction whenever the construction has a terminal list, even an empty one (**files**). `params.disableStation` skips it (**files**), and a depot and a market built that way place (**game**, 2026-12-28).

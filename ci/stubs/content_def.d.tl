@@ -87,6 +87,10 @@ global record TownMarketingMetadata
 	type ConstructionDesc = table
 end
 
+global record TownMarketingParams
+	durationMs : integer
+end
+
 global record TownAuthorityEventFactors
 	enum EventType
 		"SeveredConnection"
@@ -95,11 +99,7 @@ global record TownAuthorityEventFactors
 	end
 	score : number
 	marketingInitiatedTimestamp : integer
-	marketingParams : TownMarketingParams
-end
-
-global record TownMarketingParams
-	durationMs : integer
+	marketingParams : TownMarketingParams | nil
 end
 
 global record TownState

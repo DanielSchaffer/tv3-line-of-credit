@@ -28,8 +28,9 @@ function data()
 
 	local stockListConfig = {
 		stocks = { {
-			-- Hidden: the rule needs one item of it per batch. The game script sets it to 1 while deliveries are counted and
-			-- to 0 otherwise (depots.script.tl), so with no deliveries the rule never applies and no wait is started.
+			-- The trigger, shown in the depot window as an input that is never delivered: the rule needs one item of it per
+			-- batch. The game script sets it to 1 while deliveries are counted and to 0 otherwise (depots.script.tl), so with
+			-- no deliveries the rule never applies and no wait is started.
 			type = "INPUT_STOCK",
 			cargoType = TRIGGER,
 			capacity = 2

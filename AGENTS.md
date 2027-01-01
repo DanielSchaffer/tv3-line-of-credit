@@ -17,11 +17,12 @@ Guidance for coding agents working in this Transport Fever 3 mods monorepo.
 
 Mod scripts and pure modules are typed Teal (`.tl`); the game loads them directly. Details and sources: [`docs/api/teal.md`](docs/api/teal.md).
 
-- **Stays Lua:** `.res.lua` and `.css.lua` (and the planned `.gs.lua`): the game reads them as `data()` files. Specs and `tools/` are Lua too.
+- **Stays Lua:** `.res.lua` and `.css.lua` (and `.gs.lua`): the game reads them as `data()` files. Specs and `tools/` are Lua too.
 - **Module shape:** a `.tl` file returns its module table and defines no `data()`. Load modules with `ug_require "<path>.tl" as Type` (real extension, a relative or `<modId>::/` path); never a dotted `require`.
-- **Types:** our declarations are `global record` types in `mods/*/tealdef/*.d.tl` (not shipped), loaded through `tealdef/all_def.tl`. The game's declarations are never copied into the repo.
+- **Types:** our declarations are `global record` types in `mods/*/tealdef/*.d.tl` (not shipped), loaded through `tealdef/all_def.tl`. The game's declarations are never committed to the repo.
+- **Nil:** Teal refuses only indexing and looping on a `T | nil` value; test it with `is nil`. Nil marks on game values go in `ci/stubs`: `just check` and CI catch them, `tools/typecheck.sh` alone doesn't. What Teal misses: [`docs/api/teal.md`](docs/api/teal.md#nil).
 - **Check before committing:** `tools/typecheck.sh` (needs the game installed; `TF3_DIR` if it is not in a default Steam folder) and `tools/test.sh`.
-- `just check` runs both of those (tools/check.sh) and explains what is missing; `just log [file]` shows our mods' errors, warnings and Lua exceptions, with stack traces, from the game's latest log (or the given one). `just validate [mod]` starts the game program for about 15 s to run its `--validate` ([`docs/api/mod-validator.md`](docs/api/mod-validator.md)), and the start overwrites `crash_dump/stdout.txt`. Agents must not run it, or start the game program any other way, unless asked to; its tests (`tools/test_validate.sh`) use a fake program.
+- `just check` runs both of those (tools/check.sh) and explains what is missing; `just log [file]` shows our mods' errors, warnings and Lua exceptions, including those our scripts catch, with stack traces, from the game's latest log (or the given one). Test steps for a new build start with the short run and log check in README, "Checking the game's log". `just validate [mod]` starts the game program for about 15 s to run its `--validate` ([`docs/api/mod-validator.md`](docs/api/mod-validator.md)), and the start overwrites `crash_dump/stdout.txt`. Agents must not run it, or start the game program any other way, unless asked to; its tests (`tools/test_validate.sh`) use a fake program.
 - When you add or rename a `.tl` file in `urban-development`, list it in `_content.json` (`packaging_spec.lua` checks this).
 - Do not edit `mods/urban-development/trexarming_urban_development/` casually: it is the folder the staging link loads into the game.
 
@@ -34,10 +35,10 @@ Mod scripts and pure modules are typed Teal (`.tl`); the game loads them directl
 
 ## Architecture rules (Line of Credit)
 
-- **Pure modules** (everything under `res/scripts/loc/` except `engine_adapter.lua`) must not reference `api`, `game` or any other engine global; the one exception is `ug_require`, which `ledger.tl` uses to load `config.tl` by relative path. A test checks `api` and `game`. Only `engine_adapter.lua` and the game script talk to the engine.
+- **Pure modules** (everything under `res/scripts/loc/` except the engine adapter, `engine_adapter.tl`) must not reference `api`, `game` or any other engine global; the one exception is `ug_require`, which `ledger.tl` uses to load `config.tl` by relative path. A test checks `api` and `game`. Only the engine adapter and the game script talk to the engine; both are planned and not yet in the tree.
 - Pure functions take `(state, now, ...)`, where `now` is a month index. They never mutate their input, and return either `newState, effects` or `nil, errorMessage`. `effects` is a list of `{kind = "draw"|"payment"|"fee"|"repay", amount, principal, interest}`. The adapter books them through the journal: draws and repayments as `LOAN`, interest as `INTEREST`, fees as `OTHER` (see NOTES.md §1).
 - **Money is whole dollars stored as integers.** Round with `ledger.round`, and give the last payment of a batch the remainder so totals are exact.
-- **State** lives only in game-script state (`state:get()`/`state:set()`) and carries `version`. Bump `config.STATE_VERSION` and add a step to `migrations` in `ledger.lua` for every incompatible change. `migrate` also fills in missing fields with defaults. Module-level variables can only be caches, because game scripts run in several Lua states.
+- **State** lives only in game-script state (`state:get()`/`state:set()`) and carries `version`. Bump `config.STATE_VERSION` and add a step to `migrations` in `ledger.tl` for every incompatible change. `migrate` also fills in missing fields with defaults. Module-level variables can only be caches, because game scripts run in several Lua states.
 - **The game script is the only writer of the ledger.** The GUI only reads state and sends script events.
 - **Event names are global.** Prefix every event with `LineOfCredit_` (for example `LineOfCredit_Draw`, `LineOfCredit_Repay`, `LineOfCredit_SetAutoDraw`) so they can't collide with base events such as `Repay`.
 - Month turns are processed one at a time and idempotently, from the stored last processed month up to the current one (NOTES.md §4: base on game time, not the calendar).
