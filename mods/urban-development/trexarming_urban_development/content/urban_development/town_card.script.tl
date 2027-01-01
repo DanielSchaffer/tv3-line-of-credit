@@ -89,7 +89,7 @@ end)
 local TownLevelPlugin = react.RegisterRecipe("UrbanDevelopmentTownLevelPlugin", function(params : TownEow.TownWidgetPluginParams) : TreeNodeId
   local managed = engine_react_util.useStepStateTimer(function() : boolean return isManaged(params.entityId) end, REFRESH_SECONDS)
   if not managed:old() then
-    return react.CallOriginalRecipe(town_eow.TownLevelPlugin, params)
+    return builtin.BoxLayout{ child = react.CallOriginalRecipe(town_eow.TownLevelPlugin, params) }
   end
   local cardKey = tostring(react.getCurrentRecipeId())
   return builtin.BoxLayout{

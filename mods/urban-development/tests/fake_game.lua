@@ -647,8 +647,7 @@ local function makeModules(g)
   local function recipe(name, fn)
     return function(...)
       local n = fn(...)
-      -- "original" stands for the replaced recipe, which gives a layout.
-      if n ~= nil and n.kind ~= "original" and not isLayout(n) then error("Recipe child must be a layout: " .. name .. " gives a " .. n.kind, 0) end
+      if n ~= nil and not isLayout(n) then error("Recipe child must be a layout: " .. name .. " gives a " .. n.kind, 0) end
       return n
     end
   end

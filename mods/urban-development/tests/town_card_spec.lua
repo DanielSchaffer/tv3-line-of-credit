@@ -1,7 +1,7 @@
 -- Specs that render the town window's level card in the fake game. The card has no saved state and gets no events, so of
 -- the standard cases (AGENTS.md, Tests) a new game and a removed town apply.
 local fake = require("fake_game")
-local eq, ok = T.eq, T.ok
+local eq = T.eq
 
 local GROWTH = "trexarming_urban_development::/urban_development/town_growth.gs"
 
@@ -45,8 +45,8 @@ fake.case("town card: in a new game, and for a town the player switched off, the
   g:addTown(2, { active = false })
   g:addSavedScript(GROWTH, function() return {} end)
   local card = recipe(g)
-  eq(render(card, 1).kind, "original")
-  eq(render(card, 2).kind, "original")
+  eq(render(card, 1).params.child.kind, "original")
+  eq(render(card, 2).params.child.kind, "original")
 end)
 
 fake.case("town card: a removed town gets the base card", function(g)
@@ -54,5 +54,5 @@ fake.case("town card: a removed town gets the base card", function(g)
   g:addSavedScript(GROWTH, function() return { version = 1, towns = { [1] = {} } } end)
   local card = recipe(g)
   g:remove(1)
-  ok(render(card, 1).kind == "original")
+  eq(render(card, 1).params.child.kind, "original")
 end)
