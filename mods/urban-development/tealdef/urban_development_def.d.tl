@@ -221,7 +221,33 @@ global record TownStopRecord
 	sampledMs : number      -- game time of the last reading folded into share; nil before the first
 end
 
--- A depot or market, as the depot-test mod publishes it in its script state (`districts`).
+-- PURE: how a depot's output follows the deliveries around it (depot_rule.tl).
+global record DepotRule
+	-- One depot's or market's delivery counts, saved in the depots script's state.
+	record Tally
+		current : integer       -- deliveries since the last step
+		buckets : {integer}     -- one per finished step, newest last, at most WINDOW_STEPS
+	end
+
+	PER_ITEM : number
+	STEP_DAYS : integer
+	WINDOW_STEPS : integer
+	WINDOW_DAYS : integer
+	WAIT_DAYS_AT_CAPACITY_1 : number
+	MAX_WAIT_DAYS : number
+
+	newTally : function() : Tally
+	add : function(tally : Tally)
+	delivered : function(tally : Tally) : integer
+	closeStep : function(tally : Tally) : integer
+	output : function(delivered : integer) : number
+	waitDays : function(productivity : number, capacity : integer) : number
+	productivity : function(delivered : integer, batch : integer, capacity : integer) : number
+	triggerWanted : function(delivered : integer) : integer
+	nearest : function(sites : {TownDistrict}, kind : string, x : number, y : number, radius : number) : integer
+end
+
+-- A depot or market, as the depots script publishes it in its script state (`districts`).
 global record TownDistrict
 	entity : integer        -- the INDUSTRY entity
 	kind : string           -- "depot" or "market"
@@ -427,7 +453,6 @@ global record TownDistrictSeeds
 		shortfall : {number}
 		siteOf : function(Engine.Entity) : TownBuildingSite
 	end
-	supported : function() : boolean
 	read : function() : {TownDistrict}
 	notePlaced : function(s : TownControlState, list : {TownDistrict}, buildings : {Engine.Entity : {Engine.Entity}}, siteOf : function(Engine.Entity) : TownBuildingSite)
 	visit : function(v : Visit) : boolean

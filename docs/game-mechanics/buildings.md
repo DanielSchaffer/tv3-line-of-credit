@@ -11,7 +11,7 @@ Who decides the type of a new building: the place, not the shortage (**game**, o
 - Every one of 55 requested buildings had the type of the building nearest to the requested point, whatever type was short. At the single spot where "nearest" and "most common within 100 m" disagreed, the nearest won. Follow-up requests at a spot gave the same type in 44 of 44 cases.
 - With no building within 150 m of the spot, the new building still landed 130 to 258 m away, among existing buildings, and never started a new district.
 - Buildings landed 90 to 164 m from the requested point in those runs, and upgrades 11 to 39 m. Some later requests, made with a town building nearby, landed closer or farther: 8 to 172 m (**game**).
-- A player-placed depot or market (a test mod's industry constructions) does not count as the nearest building: 12 of 12 requests at one built homes, the type of the nearest town building, not anything of the depot's or market's (**game**).
+- A player-placed depot or market (industry constructions) does not count as the nearest building: 12 of 12 requests at one built homes, the type of the nearest town building, not anything of the depot's or market's (**game**).
 - A building swapped to another type by script does count: requests next to a swapped shop built shops (4 of 4) and next to a swapped industry building built industry (4 of 4). After saving and loading, one more request at each gave the same type (1 of 1 each), but the nearest building to each request was then another building of the same type (11 m away for the shop, 9 m for industry), so these two requests do not show that the swapped buildings themselves are still copied after loading (**game**; [below](#placing-a-building-by-script)).
 - Limits: one town, up to 250 m from the nearest building, scripted requests, targets forced by script. Whether the engine's own growth picks types the same way is **inferred**, not seen. In the untouched 21-town run, 33 of 55 new buildings were not typed, so that run does not show it either.
 - The base game keeps a district centre per type (`getTownDistrictCenter`), which fits clustering by type (**inferred**). Players report same-type neighbours in TF2 (unconfirmed).
@@ -20,7 +20,7 @@ Whether noise, pollution or street type steers what is built where is not shown 
 
 ## Upgrades, downgrades and growth by the engine
 
-Measured in one 21-town run (2026-12-28, one year of the game's own growth with development on, then one year with development off, weekly readings of every building; **game**). Scripts only read; the depot test mod was active and the player kept playing, so Bootle (62712) was touched.
+Measured in one 21-town run (2026-12-28, one year of the game's own growth with development on, then one year with development off, weekly readings of every building; **game**). Scripts only read; a test depot and market were placed and the player kept playing, so Bootle (62712) was touched.
 
 - The scripts never upgrade a building: vanilla growth sends only `makeTownUpdateSizeCmd`, and no shipped script calls `makeTownDevelopAtCmd`, so upgrading and building are engine work (**files**).
 - `makeTownDevelopAtCmd(position, developStreets, upgradeBuildings)` is the only call that names upgrades. With `upgradeBuildings` true, a request in the full middle of a homes district upgraded a building (12 of 12 requests, 32 capacity) and built nothing, while requests at the edge of a district built new buildings (**game**, one town, scripted test). 4 of the 5 requests with no effect were at a building already at level 3.
@@ -101,6 +101,7 @@ The construction file sets a town building's type; its capacity and cargo needs 
 Four level 1 homes swapped by script, two into industry and two into shops (**game**, 2026-12-30, by Daniel):
 
 - Each kept its construction and building entity ids and stayed level 1. The new file had the home's plot size, and the capacity (3 or 4) moved unchanged from homes to the new type.
-- In a save with limited money the two swaps there, sent with `ignoreErrors` true and `playerInitiated` false, left the balance unchanged.
+- In a save with limited money the two swaps there, sent with `ignoreErrors` true and `playerInitiated` false, left the balance unchanged. A seed is free for both a depot and a market (**game**, 2026-12-30, by Daniel).
 - After `makeTownUpdateCargoNeedsCmd(town, needs, true)` with the town's own unchanged needs, each had the cargo list of its type and an empty input stock for each cargo ([`../api/builder-proposals.md`](../api/builder-proposals.md#swapping-a-constructions-file-by-script)). The ones followed longest still had them 93 days later.
+- The town's own nearest building of each seed's type had the same cargo list and stocks after the needs were sent as before the swap (**game**, 2026-12-30, by Daniel).
 - No cargo was seen to arrive at a swapped building: every stock read was empty.
