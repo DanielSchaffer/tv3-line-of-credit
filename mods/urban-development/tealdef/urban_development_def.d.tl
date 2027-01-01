@@ -91,6 +91,7 @@ global record TownControlConfig
 	STOP_SEARCH_RADIUS : number
 	LINES_RECHECK_MS : number
 	LINES_PER_SAMPLE : integer
+	ROAD_LOCK_RADIUS : number
 	DEVELOP_STREETS : boolean
 	UPGRADE_BUILDINGS : boolean
 	DENSITY_MIN_BUILDINGS : integer
@@ -194,6 +195,7 @@ global record TownControlEntry
 	xpExpected : number         -- the base experience value we expect after our last pass-on
 	xpMisses : integer
 	seedCursor : integer
+	roads : integer             -- country roads around the town: 0 not locked yet, 1 locks sent, 2 checked
 	pendingCalls : integer      -- calls made at the last visit, not yet settled
 	buildingsAtCall : integer
 	calls : integer             -- all calls made
@@ -314,6 +316,13 @@ global record TownControlState
 	usageMs : number        -- game time of the last stop sample (the gate for the one copy that samples)
 	searchCursor : integer  -- which controlled town the next sample searches around
 	topUpBroken : boolean
+	lockedRoads : {string : boolean}   -- country road sections the mod locked, by their two nodes "low:high"
+end
+
+global record TownRoadLock
+	open : function(x : number, y : number, radius : number) : {Engine.Entity}
+	lock : function(x : number, y : number, radius : number, locked : {string : boolean}, save : function()) : integer, string
+	unlock : function(locked : {string : boolean}) : integer, string
 end
 
 global record TownControlStateLogic

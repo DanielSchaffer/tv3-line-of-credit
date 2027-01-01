@@ -65,6 +65,14 @@ No script in base sources implements fund checks; insufficient cash is **engine-
 - **`proposal.makeProposalData(proposal).errorState` tells why a swap was refused** (**files**).
 - **`refreshConstruction` has no argument for params** (**files**). A town building's stocks are made from `params.cargoTypes`, one input stock per entry (`townbuildingutil.lua`), and `makeTownUpdateCargoNeedsCmd(town, needs, true)` "updates all buildings immediately" (`cmd.d.tl`) (**files**). Sending a town the needs it already has gave each of four swapped buildings the town's cargo list and input stocks for its new type within a day; the town's own nearest building of that type kept its cargo list in all four (**game**, 2026-12-30, by Daniel). Other buildings were not compared.
 
+## Changing a road by script
+
+Everything here is read from files; none of it is tried in game.
+
+- No command sets a field of an existing street segment. A script builds it again: a `SimpleProposal` with the segment in `streetProposal.edgesToRemove` and a `SegmentAndEntity` in `edgesToAdd` (`entity = -1`, `comp` the changed `BaseEdge`, `streetEdge` its `BaseEdgeStreet`, `type = 0` for a street), sent with `makeWorldBuildProposalCmd(proposal, nil, false, false)`. The game's `mission/tasks/auto_builder/electrify.tl` changes rail segments this way.
+- The segment gets a new entity. Its nodes are the same ones (**inferred**).
+- `SegmentAndEntity.playerOwned` is optional; left unset, the segment belongs to nobody. With no build context and `playerInitiated` false, no charge is expected (**inferred**).
+
 ## A station needs a terminal
 
 - **A construction with a station subconstruction that has no terminals crashes the game when placed** (**game**, 2026-12-28): `Assertion '!subconstruction.station->terminals.empty()' failed` (`create_proposal_data.cpp`).

@@ -8,12 +8,12 @@ local M : TownControlStateLogic = {}
 local ENTRY_DEFAULTS : {string : number} = {
   takenAtMs = 0, lastMs = 0, xpPending = 0, xpCarry = 0, xpMisses = 0, seedCursor = 0,
   pendingCalls = 0, buildingsAtCall = 0, calls = 0, added = 0, empty = 0, streak = 0, noRoad = 0, lastLogMs = 0, steered = 0, unsteered = 0,
-  pendingHeld = 0, held = 0, lastDensityMs = 0,
+  pendingHeld = 0, held = 0, lastDensityMs = 0, roads = 0,
 }
 
 function M.fresh(version : integer) : TownControlState
   return { version = version, towns = {}, stops = {}, usageMs = 0, searchCursor = 0, topUpBroken = false,
-    districts = { seen = {}, notes = {}, seeds = {} } }
+    districts = { seen = {}, notes = {}, seeds = {} }, lockedRoads = {} }
 end
 
 -- The state at `current`. A missing state is fresh; any other state, whatever its version, keeps its towns, so a
@@ -26,6 +26,7 @@ function M.migrate(s : TownControlState, current : integer) : TownControlState
   out.searchCursor = type(s.searchCursor) == "number" and s.searchCursor or 0
   out.stops = type(s.stops) == "table" and s.stops or {}
   if type(s.districts) == "table" then out.districts = s.districts end
+  if type(s.lockedRoads) == "table" then out.lockedRoads = s.lockedRoads end
   for e, entry in pairs(s.towns) do
     -- Whatever is saved for a town, it stays in the list: a town in it is switched off, and must be given back. A
     -- malformed entry becomes a minimal one (defaults, no saved initial), and give-back falls back to an estimate.

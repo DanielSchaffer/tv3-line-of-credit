@@ -24,7 +24,7 @@ local OPTIONAL = { ["GAME_SCRIPT.state"] = true, ["GAME_SCRIPT.state_native"] = 
 
 -- The scripts that keep engine data in module variables: loaded again for every world.
 local ENGINE_MODULES = {
-  "depots.script.tl", "district_seeds.tl", "held_places_window.script.tl", "timing.tl", "town_growth.script.tl", "town_label.script.tl",
+  "depots.script.tl", "district_seeds.tl", "road_lock.tl", "held_places_window.script.tl", "timing.tl", "town_growth.script.tl", "town_label.script.tl",
   "town_reputation.script.tl", "transport_reader.tl",
 }
 
@@ -181,13 +181,24 @@ end
 
 function World:removeIndustry(id) self:remove(id); self:remove(id + 1000) end
 
--- A street segment of no length. type: 0 normal, 1 bridge, 2 tunnel.
-function World:addEdge(id, x, y, kind)
-  self:add(id, {
-    BASE_EDGE = { node0 = id, node1 = id, type = kind or 0, roadDevelopmentLocked = false, position0 = { x = x, y = y },
-      position1 = { x = x, y = y } },
+-- A street segment of no length, its two nodes both its first id. type: 0 normal, 1 bridge, 2 tunnel. opts: country (the
+-- template), locked, owned (by the player), construction (the entity it belongs to).
+function World:addEdge(id, x, y, kind, opts)
+  opts = opts or {}
+  local components = self:add(id, {
+    BASE_EDGE = { node0 = id, node1 = id, type = kind or 0, roadDevelopmentLocked = opts.locked or false, position0 = { x = x, y = y },
+      position1 = { x = x, y = y }, roadTemplate = opts.country and "country" or "town" },
     BASE_EDGE_STREET = {}, TRANSPORT_NETWORK = { edges = {} }, BOUNDING_VOLUME = box(x, y),
   })
+  if opts.owned then components.PLAYER_OWNED = { player = PLAYER } end
+  self.edgeConstructions[id] = opts.construction
+end
+
+-- The BaseEdge of the segment at the node `node`, whatever entity it is now.
+function World:edgeAt(node)
+  for _, c in pairs(self.entities) do
+    if c.BASE_EDGE and c.BASE_EDGE.node0 == node then return c.BASE_EDGE end
+  end
 end
 
 -- opts: x, y, lines (ids), overflow, capacity
@@ -263,6 +274,12 @@ local function makeApi(g)
     return -1   -- [files] the base scripts test for < 0
   end
 
+  -- A road component is a copy, as the engine hands out: changing it changes no road. [inferred]
+  local function componentCopy(e, kind)
+    local component = getComponent(e, kind)
+    if kind == "BASE_EDGE" and component then return setmetatable(copy(component), getmetatable(component)) end
+    return component
+  end
   local function command(kind, fields)
     fields.kind = kind
     return fields
@@ -279,6 +296,17 @@ local function makeApi(g)
     initial = function(c) g.entities[c.e].TOWN.initialLandUseCapacities = copy(c.v) end,
     modifiers = function(c) g.entities[c.e].STOCK_LIST.modifiers = { productivity = c.value } end,
     stockAmount = function(c) g.entities[c.e].stockCounts[c.index] = c.n end,
+    -- The segment is built anew: a new entity between the same nodes, not player owned. [inferred]
+    road = function(c)
+      local sp = c.p.streetProposal
+      for i, old in ipairs(sp.edgesToRemove) do
+        local components = g.entities[old]
+        g.entities[old] = nil
+        g.nextEdge = g.nextEdge + 1
+        components.BASE_EDGE = copy(sp.edgesToAdd[i].comp)
+        g.entities[g.nextEdge] = components
+      end
+    end,
     -- The construction stays and gets the other file; the building gets its type and level. [game] docs/api/builder-proposals.md
     proposal = function(c)
       if g.refuseProposals then return end
@@ -300,12 +328,14 @@ local function makeApi(g)
     },
     type = {
       ComponentType = names([[BASE_EDGE BASE_EDGE_STREET BOUNDING_VOLUME CONSTRUCTION GAME_SCRIPT GAME_TIME INDUSTRY LINE
-        PERSON_CAPACITY SIM_CARGO SIM_PERSON STATION STOCK_LIST TOWN TOWN_BUILDING TRANSPORT_NETWORK TRANSPORT_VEHICLE]]),
+        PERSON_CAPACITY PLAYER_OWNED SIM_CARGO SIM_PERSON STATION STOCK_LIST TOWN TOWN_BUILDING TRANSPORT_NETWORK TRANSPORT_VEHICLE]]),
       Vec2f = { new = function(x, y) return { x = x, y = y } end },
       Clock = { new = function() return { getTime = function() return 0 end } end },   -- microseconds [game]
       StockList = { Modifiers = { new = function() return {} end } },
       EmissionGrid = { Type = { Noise = 0 } },
       enum = copy(M.ENUM),
+      SegmentAndEntity = { new = function() return {} end },
+      SimpleProposal = { new = function() return { streetProposal = {} } end },
     },
     util = {
       getDefaultDayDuration = function() return 1000 end,
@@ -313,6 +343,8 @@ local function makeApi(g)
       formatDate = function(date) return date end,
     },
     res = {
+      -- `country` marks country road and highway templates. [files] the street templates
+      streetTemplateRep = { find = function(name) return name end, get = function(name) return { country = name == "country" } end },
       getBaseConfig = function()
         return { economyId = "economy", economy = { townDevelopment = { townGrowthMinDistrictFraction = 0 } } }
       end,
@@ -344,7 +376,7 @@ local function makeApi(g)
       },
     },
     engine = {
-      getComponent = getComponent,
+      getComponent = componentCopy,
       entityExists = function(e) return g.entities[e] ~= nil end,
       -- Only the types our scripts loop over. The game refuses PERSON_CAPACITY [game] and LINE [inferred: seen through
       -- getEntitiesWithComponent, docs/api/transport-signals.md]. An error in `fn` is logged, and the caller only gets
@@ -431,7 +463,19 @@ local function makeApi(g)
         gameScriptSystem = { getEntityForGameScript = function(name)
           return g.scripts[name] or unrecorded("getEntityForGameScript(" .. tostring(name) .. ")")
         end },
-        streetSystem = { getNode2StreetEdgeMap = function() return {} end },
+        streetSystem = { getNode2StreetEdgeMap = function()
+          local out = {}
+          for _, e in ipairs(sortedKeys(g.entities)) do
+            local edge = g.entities[e].BASE_EDGE
+            if edge then
+              out[edge.node0] = out[edge.node0] or {}
+              table.insert(out[edge.node0], e)
+            end
+          end
+          return out
+        end },
+        -- Negative for a road of no construction. [files] view_manager_util.tl, mission_savegame_util.tl
+        streetConnectorSystem = { getConstructionEntityForEdge = function(e) return g.edgeConstructions[e] or -1 end },
         townBuildingSystem = { getTown2BuildingMap = function()
           local out = {}
           for _, e in ipairs(sortedKeys(g.entities)) do
@@ -474,7 +518,7 @@ local function makeApi(g)
       -- Throws for nil, which refreshConstruction gives when it fails. [game] docs/api/builder-proposals.md
       makeWorldBuildProposalCmd = function(p)
         if p == nil then error("Error decoding argument #2", 0) end
-        return command("proposal", { p = p })
+        return command(p.streetProposal and "road" or "proposal", { p = p })
       end,
       makeScriptingSendEventCmd = function(_, id, name, param)
         return command("event", { id = id, name = name, param = param, e = param.entity })
@@ -703,7 +747,7 @@ function M.new()
     entities = {}, scripts = {}, sent = {}, log = {}, searches = {}, usageReads = 0, baseCalls = {}, now = 0, updateCount = 0,
     balance = 1000, modParams = { [""] = {}, [OUR_MOD] = {} }, constructions = {}, lineProblems = {},
     cargoIds = strict("cargo type", {}), expBaseTownLevel = 1000,
-    noiseRating = 1, deliveryLevel = 3, severed = {}, refuseProposals = false,
+    noiseRating = 1, deliveryLevel = 3, severed = {}, refuseProposals = false, edgeConstructions = {}, nextEdge = 70000,
     refuse = function() return false end,   -- (kind, entity, active): whether a command throws
     uiStates = {}, stateIndex = 0,
   }, World)
