@@ -25,6 +25,7 @@
         "urban_development/market.con.lua",
         "urban_development/pace.tl",
         "urban_development/reputation_hook.script.tl",
+        "urban_development/road_lock.tl",
         "urban_development/roads.tl",
         "urban_development/site.script.lua",
         "urban_development/site_needs.tl",

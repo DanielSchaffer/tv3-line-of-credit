@@ -16,6 +16,7 @@ local steering = ug_require "trexarming_urban_development::/urban_development/ty
 local districts = ug_require "trexarming_urban_development::/urban_development/districts.tl" as TownDistricts
 local density = ug_require "trexarming_urban_development::/urban_development/density.tl" as TownDensity
 local heldPlaces = ug_require "trexarming_urban_development::/urban_development/held_places.tl" as TownHeldPlaces
+local roadLock = ug_require "trexarming_urban_development::/urban_development/road_lock.tl" as TownRoadLock
 local districtSeeds = ug_require "trexarming_urban_development::/urban_development/district_seeds.tl" as TownDistrictSeeds
 local reader = ug_require "trexarming_urban_development::/urban_development/transport_reader.tl" as TownTransportReader
 local gstate = ug_require "trexarming_urban_development::/urban_development/growth_state.tl" as TownControlStateLogic
@@ -182,6 +183,16 @@ local function giveBack(s : TownControlState, e : Engine.Entity)
   local town = townOf(e)
   local built = demand.totals(api.engine.util.town.computeActualTownBuildingCapacityPerType(e))
   api.cmd.sendCommand(api.cmd.makeTownSetInitialLandUseCapacitiesCmd(e, gstate.giveBackInitial(built as {number}, town.sizeFactors as {number}, entry.initial)))
+end
+
+local function unlockRoads(s : TownControlState)
+  local ok, err = pcall(function() : string
+    local sent, failure = roadLock.unlock(s.lockedRoads)
+    if sent > 0 then say(string.format("%s ROADS unlocked %d country road sections", glog.PREFIX, sent)) end
+    if failure then problem("unlock", "unlocking a country road failed: " .. failure) end
+    return ""
+  end)
+  if not ok then problem("unlock", "unlocking country roads failed: " .. tostring(err)) end
 end
 
 local function giveAllBack(s : TownControlState, why : string)
@@ -547,6 +558,26 @@ local function chooseSites(ctx : StepContext, s : TownControlState, e : Engine.E
   return picks
 end
 
+-- ---- country roads ---------------------------------------------------------------------------------------------
+
+-- Locks the country roads around a town once, before the first call for it. True when locks were sent: the town is
+-- then built for from its next visit. That visit logs how many are still open.
+local function lockRoads(state : GameScriptState<TownControlState>, s : TownControlState, e : Engine.Entity, entry : TownControlEntry) : boolean
+  if entry.roads == 2 then return false end
+  local at = entity_util.getPosition(e)
+  local name = api.engine.util.getEntityName(e)
+  if entry.roads == 1 then
+    entry.roads = 2
+    say(string.format("%s ROADS %s: %d country road sections still unlocked", glog.PREFIX, name, #roadLock.open(at.x, at.y, config.ROAD_LOCK_RADIUS)))
+    return false
+  end
+  entry.roads = 1
+  local sent, failure = roadLock.lock(at.x, at.y, config.ROAD_LOCK_RADIUS, s.lockedRoads, function() timing.set(state, s) end)
+  say(string.format("%s ROADS %s: locked %d country road sections", glog.PREFIX, name, sent))
+  if failure then problem("lock", "locking a country road failed: " .. failure) end
+  return sent > 0
+end
+
 -- ---- experience ------------------------------------------------------------------------------------------------
 
 -- Passes on the experience worked out since the last visit, after checking that the last pass-on arrived.
@@ -586,12 +617,13 @@ end
 
 -- ---- one visit -------------------------------------------------------------------------------------------------
 
-local function visit(s : TownControlState, ctx : StepContext, e : Engine.Entity, entry : TownControlEntry)
+local function visit(state : GameScriptState<TownControlState>, s : TownControlState, ctx : StepContext, e : Engine.Entity, entry : TownControlEntry)
   local town = ctx.towns[e]
   local vanilla = vanillaTownData(e)
   if vanilla == nil then return end   -- the base script has not seen this town yet; try again next step
   entry.lastMs = ctx.now
   if entry.landUse == nil then entry.landUse = currentLandUse(town) end   -- an entry rebuilt by migrate
+  if lockRoads(state, s, e, entry) then return end
 
   local buildingList = ctx.buildings[e] or {}
   local buildingsNow = #buildingList
@@ -724,6 +756,7 @@ local function runStep(state : GameScriptState<TownControlState>, now : number)
   end
 
   if not readOption() then
+    unlockRoads(s)
     giveAllBack(s, "option is off")
     timing.set(state, s)
     return
@@ -766,7 +799,7 @@ local function runStep(state : GameScriptState<TownControlState>, now : number)
         initial = copyNumbers(town.initialLandUseCapacities as {number}), landUse = currentLandUse(town), takenAtMs = now, confirmedOff = false,
         xpPending = 0, xpCarry = 0, xpMisses = 0, seedCursor = 0, pendingCalls = 0, buildingsAtCall = 0,
         calls = 0, added = 0, empty = 0, streak = 0, noRoad = 0, lastLogMs = now, steered = 0, unsteered = 0,
-        pendingHeld = 0, held = 0, lastDensityMs = 0,
+        pendingHeld = 0, held = 0, lastDensityMs = 0, roads = 0,
       }
       taken[#taken + 1] = e
     end
@@ -843,7 +876,7 @@ local function runStep(state : GameScriptState<TownControlState>, now : number)
       for _, id in ipairs(due) do
         local e = id as Engine.Entity
         since = timing.ms()
-        visit(s, ctx, e, s.towns[e])
+        visit(state, s, ctx, e, s.towns[e])
         timing.slow("visit", since, e)
       end
     end)
